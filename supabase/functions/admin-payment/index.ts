@@ -49,11 +49,16 @@ Deno.serve(async (req) => {
   });
 
   // Confirm admin allow-list membership (never trust the client).
-  const { data: adminRow } = await admin
+  const { data: adminRow, error: adminLookupError } = await admin
     .from("admin_users")
     .select("user_id")
     .eq("user_id", userData.user.id)
     .maybeSingle();
+  if (adminLookupError) {
+    // A backend/privilege failure must not look like "not an admin".
+    console.error("admin_users lookup failed", adminLookupError.message);
+    return errorResponse("Could not verify admin access.", 500);
+  }
   if (!adminRow) {
     return errorResponse("Forbidden: admin access required.", 403);
   }
@@ -72,7 +77,7 @@ Deno.serve(async (req) => {
   const { data: payment, error: payError } = await admin
     .from("payments")
     .select(
-      "id, team_id, transaction_id, screenshot_path, payment_status, amount",
+      "id, team_id, transaction_id, screenshot_path, payment_status, amount, round",
     )
     .eq("id", paymentId)
     .maybeSingle();
@@ -102,6 +107,7 @@ Deno.serve(async (req) => {
     return errorResponse("Payment has already been finalized.", 409);
   }
 
+  const isRound2 = payment.round === 2;
   const newStatus = action === "approve" ? "approved" : "rejected";
   const registrationStatus = action === "approve" ? "confirmed" : "rejected";
   const reason =
@@ -109,7 +115,9 @@ Deno.serve(async (req) => {
       ? body.reason.trim().slice(0, 500)
       : null;
 
-  const { error: updatePayError } = await admin
+  // The status filter makes this an atomic claim: when two admins decide at the
+  // same moment only one update matches a row, the other gets a 409.
+  const { data: claimedRows, error: updatePayError } = await admin
     .from("payments")
     .update({
       payment_status: newStatus,
@@ -118,25 +126,47 @@ Deno.serve(async (req) => {
       reviewed_at: new Date().toISOString(),
     })
     .eq("id", paymentId)
-    .in("payment_status", ["pending", "under_review"]);
+    .in("payment_status", ["pending", "under_review"])
+    .select("id");
   if (updatePayError) {
     console.error("payment update failed", updatePayError);
     return errorResponse("Could not update payment.", 500);
   }
+  if (!claimedRows || claimedRows.length === 0) {
+    return errorResponse("Payment has already been finalized.", 409);
+  }
 
-  const { error: updateTeamError } = await admin
-    .from("teams")
-    .update({ registration_status: registrationStatus })
-    .eq("id", payment.team_id);
+  // Only the Round 1 payment decides the registration. A Round 2 decision
+  // leaves a confirmed registration as it is.
+  const { error: updateTeamError } = isRound2
+    ? { error: null }
+    : await admin
+        .from("teams")
+        .update({ registration_status: registrationStatus })
+        .eq("id", payment.team_id);
   if (updateTeamError) {
     console.error("team update failed", updateTeamError);
+    // Release the decision so the admin can retry; otherwise the payment would
+    // be final while the team stays pending forever.
+    const { error: revertError } = await admin
+      .from("payments")
+      .update({
+        payment_status: payment.payment_status,
+        rejection_reason: null,
+        reviewed_by: null,
+        reviewed_at: null,
+      })
+      .eq("id", paymentId);
+    if (revertError) console.error("payment revert failed", revertError);
     return errorResponse("Could not update registration status.", 500);
   }
 
   // Trigger the matching n8n notification (idempotent, server-side only).
   const { data: team } = await admin
     .from("teams")
-    .select("id, team_id, team_name, domain_id, problem_statement_id")
+    .select(
+      "id, team_id, team_name, team_size, registration_status, domain_id, problem_statement_id",
+    )
     .eq("id", payment.team_id)
     .maybeSingle();
   const { data: leader } = await admin
@@ -150,7 +180,11 @@ Deno.serve(async (req) => {
     await triggerN8nEvent(
       admin,
       team.id,
-      action === "approve" ? "payment_approved" : "payment_rejected",
+      isRound2
+        ? // A rejected Round 2 payment can be resubmitted, so each decided
+          // transaction is its own event.
+          `round2_payment_${newStatus}:${payment.transaction_id}`
+        : `payment_${newStatus}`,
       {
         teamId: team.team_id,
         teamName: team.team_name,
@@ -172,6 +206,8 @@ Deno.serve(async (req) => {
         leaderName: leader.full_name,
         teamName: team.team_name,
         teamCode: team.team_id,
+        round: isRound2 ? (2 as const) : (1 as const),
+        teamSize: Number(team.team_size),
         amount: payment.amount != null ? Number(payment.amount) : null,
         transactionId: payment.transaction_id,
         rejectionReason: reason,
@@ -182,7 +218,8 @@ Deno.serve(async (req) => {
           : paymentRejectedEmail(emailData);
       await sendNotification({
         admin,
-        emailType: action === "approve" ? "payment_approved" : "payment_rejected",
+        emailType:
+          action === "approve" ? "payment_approved" : "payment_rejected",
         teamRowId: team.id,
         teamCode: team.team_id,
         paymentId: paymentId,
@@ -192,7 +229,9 @@ Deno.serve(async (req) => {
         html: template.html,
         text: template.text,
         // One notification per payment decision type per payment.
-        dedupeKey: `payment:${paymentId}`,
+        dedupeKey: isRound2
+          ? `payment:${paymentId}:${payment.transaction_id}`
+          : `payment:${paymentId}`,
       });
     } catch (err) {
       console.error("payment decision email error", err);
@@ -202,6 +241,6 @@ Deno.serve(async (req) => {
   return jsonResponse({
     ok: true,
     paymentStatus: newStatus,
-    registrationStatus,
+    registrationStatus: team?.registration_status ?? registrationStatus,
   });
 });

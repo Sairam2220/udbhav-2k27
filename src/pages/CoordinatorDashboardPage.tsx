@@ -23,6 +23,7 @@ import {
   adminInputClass,
   adminLabelClass,
 } from "@/components/admin/AdminShell";
+import { CoordinatorTeams } from "@/components/admin/CoordinatorTeams";
 import {
   coordinatorApi,
   fileToBase64,
@@ -339,6 +340,10 @@ export function CoordinatorDashboardPage() {
 
         {success ? <Alert tone="success">{success}</Alert> : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
+
+        {profile ? (
+          <CoordinatorTeams domains={profile.assigned_domains ?? []} />
+        ) : null}
 
         {/* Task adder form */}
         <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">

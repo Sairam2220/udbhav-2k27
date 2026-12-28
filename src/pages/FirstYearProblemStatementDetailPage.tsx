@@ -112,7 +112,7 @@ export function FirstYearProblemStatementDetailPage() {
 
   return (
     <div
-      className="domain-scope relative flex flex-1 flex-col bg-obsidian"
+      className="domain-scope relative flex flex-1 flex-col"
       style={domainStyleVars(FIRST_YEAR_THEME)}
     >
       <section className="relative flex-1 overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-24">

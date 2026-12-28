@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { Link } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 
 export interface BreadcrumbItem {
   label: string;
@@ -12,12 +12,15 @@ interface BreadcrumbsProps {
 
 export function Breadcrumbs({ items }: BreadcrumbsProps) {
   return (
-    <nav aria-label="Breadcrumb" className="mb-8">
+    <nav aria-label="Breadcrumb" className="mb-5">
       <ol className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-sage-dim sm:text-sm">
         {items.map((item, index) => {
           const isLast = index === items.length - 1;
           return (
-            <li key={`${item.label}-${index}`} className="inline-flex items-center gap-1.5">
+            <li
+              key={`${item.label}-${index}`}
+              className="inline-flex items-center gap-1.5"
+            >
               {item.to && !isLast ? (
                 <Link
                   to={item.to}
@@ -27,8 +30,8 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
                 </Link>
               ) : (
                 <span
-                  aria-current={isLast ? 'page' : undefined}
-                  className={isLast ? 'text-emerald-300' : undefined}
+                  aria-current={isLast ? "page" : undefined}
+                  className={isLast ? "text-emerald-300" : undefined}
                 >
                   {item.label}
                 </span>

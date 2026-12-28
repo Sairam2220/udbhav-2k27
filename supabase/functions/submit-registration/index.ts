@@ -12,37 +12,27 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
 import { triggerN8nEvent } from "../_shared/n8n.ts";
-import { registrationConfirmationEmail, sendNotification } from "../_shared/email.ts";
 import {
-  ACCEPTED_IMAGE_TYPES,
-  MAX_SCREENSHOT_BYTES,
+  registrationConfirmationEmail,
+  sendNotification,
+} from "../_shared/email.ts";
+import {
+  readScreenshot,
+  removeScreenshot,
+  storeScreenshot,
+} from "../_shared/screenshot.ts";
+import {
+  REGISTRATION_CLOSED_MESSAGE,
+  registrationClosed,
   validateRegistration,
 } from "../_shared/validation.ts";
-
-const BUCKET = "payment-screenshots";
-
-function base64ToBytes(b64: string): Uint8Array {
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-function safeExt(mime: string): string {
-  if (mime === "image/png") return "png";
-  if (mime === "image/webp") return "webp";
-  return "jpg";
-}
-
-function randomId(): string {
-  const bytes = new Uint8Array(12);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+  if (registrationClosed()) {
+    return errorResponse(REGISTRATION_CLOSED_MESSAGE, 403);
+  }
 
   let body: Record<string, unknown>;
   try {
@@ -57,49 +47,9 @@ Deno.serve(async (req) => {
   }
   const payload = result.normalized;
 
-  // Screenshot: uploaded as base64 in `payment.screenshotBase64` with mime type.
-  const rawPayment = (body.payment ?? {}) as Record<string, unknown>;
-  const screenshotBase64 =
-    typeof rawPayment.screenshotBase64 === "string"
-      ? rawPayment.screenshotBase64
-      : "";
-  const screenshotMime =
-    typeof rawPayment.screenshotMime === "string"
-      ? rawPayment.screenshotMime
-      : "";
-
-  if (!screenshotBase64) {
-    return errorResponse("Validation failed.", 422, [
-      "screenshot: payment screenshot is required.",
-    ]);
-  }
-  if (
-    !ACCEPTED_IMAGE_TYPES.includes(
-      screenshotMime as (typeof ACCEPTED_IMAGE_TYPES)[number],
-    )
-  ) {
-    return errorResponse("Validation failed.", 422, [
-      "screenshot: unsupported image type (PNG, JPEG or WebP only).",
-    ]);
-  }
-
-  let fileBytes: Uint8Array;
-  try {
-    fileBytes = base64ToBytes(screenshotBase64);
-  } catch {
-    return errorResponse("Validation failed.", 422, [
-      "screenshot: invalid image data.",
-    ]);
-  }
-  if (fileBytes.byteLength > MAX_SCREENSHOT_BYTES) {
-    return errorResponse("Validation failed.", 422, [
-      "screenshot: image must be 5 MB or smaller.",
-    ]);
-  }
-  if (fileBytes.byteLength === 0) {
-    return errorResponse("Validation failed.", 422, [
-      "screenshot: empty file.",
-    ]);
+  const screenshot = readScreenshot(body.payment);
+  if (!screenshot.ok) {
+    return errorResponse("Validation failed.", 422, [screenshot.error]);
   }
 
   const supabase = createClient(
@@ -108,16 +58,8 @@ Deno.serve(async (req) => {
     { auth: { persistSession: false } },
   );
 
-  // Store screenshot at a safe, collision-proof path (never uses user input).
-  const screenshotPath = `registrations/${new Date().toISOString().slice(0, 10)}/${randomId()}.${safeExt(screenshotMime)}`;
-  const { error: uploadError } = await supabase.storage
-    .from(BUCKET)
-    .upload(screenshotPath, fileBytes, {
-      contentType: screenshotMime,
-      upsert: false,
-    });
-  if (uploadError) {
-    console.error("screenshot upload failed", uploadError);
+  const screenshotPath = await storeScreenshot(supabase, screenshot);
+  if (!screenshotPath) {
     return errorResponse("Could not store payment screenshot.", 500);
   }
 
@@ -175,7 +117,7 @@ Deno.serve(async (req) => {
 
   if (rpcError || !rpcData || rpcData.length === 0) {
     // Roll back the orphaned screenshot.
-    await supabase.storage.from(BUCKET).remove([screenshotPath]);
+    await removeScreenshot(supabase, screenshotPath);
     console.error("register_team rpc failed", rpcError);
     const msg = rpcError?.message ?? "";
     if (msg.includes("duplicate key") && msg.includes("transaction_id")) {
@@ -226,6 +168,7 @@ Deno.serve(async (req) => {
       .from("payments")
       .select("id, amount, transaction_id")
       .eq("team_id", row.team_row_id)
+      .eq("round", 1)
       .maybeSingle();
     const template = registrationConfirmationEmail({
       leaderName: leader.fullName,
@@ -234,8 +177,7 @@ Deno.serve(async (req) => {
       teamSize: payload.team.teamSize,
       domainId: payload.team.domainId,
       problemStatementId: payload.team.problemStatementId,
-      amount:
-        payment.data?.amount != null ? Number(payment.data.amount) : null,
+      amount: payment.data?.amount != null ? Number(payment.data.amount) : null,
       transactionId:
         payment.data?.transaction_id ?? payload.payment.transactionId,
     });

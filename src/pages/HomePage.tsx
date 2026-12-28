@@ -1,27 +1,25 @@
 import { HeroSection } from "@/components/sections/HeroSection";
-import {
-  EventHighlights,
-  HomeJourney,
-} from "@/components/sections/EventHighlights";
+import { HomeJourney } from "@/components/sections/HomeJourney";
+import { ImportantDates } from "@/components/sections/ImportantDates";
+import { HomeCta } from "@/components/sections/HomeCta";
+import { EventHighlights } from "@/components/sections/EventHighlights";
 import { HomeDomainsShowcase } from "@/components/sections/HomeDomainsShowcase";
 import { HomeGallery } from "@/components/sections/HomeGallery";
-import { HomeCta } from "@/components/sections/HomeCta";
 
 /**
- * Homepage layout:
- * Navbar, the fixed left-side Register Now tab and Footer live in RootLayout.
- * HeroSection → EventHighlights → HomeJourney → HomeDomainsShowcase →
- * HomeGallery → HomeCta.
+ * Homepage layout. Navbar, the Register Now edge tab and Footer live in
+ * RootLayout, so the gallery is second-last and the footer last on the page.
  */
 export function HomePage() {
   return (
     <>
       <HeroSection />
-      <EventHighlights />
       <HomeJourney />
+      <ImportantDates />
+      <HomeCta />
+      <EventHighlights />
       <HomeDomainsShowcase />
       <HomeGallery />
-      <HomeCta />
     </>
   );
 }

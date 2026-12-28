@@ -1,8 +1,7 @@
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export type ApiResult<T> =
-  | { ok: true; data: T }
-  | { ok: false; errors: string[] };
+  { ok: true; data: T } | { ok: false; errors: string[] };
 
 async function invoke<T>(
   fn: string,
@@ -12,7 +11,9 @@ async function invoke<T>(
     return {
       ok: false,
       errors: [
-        "Service is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY and rebuild.",
+        import.meta.env.DEV
+          ? "Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then restart the dev server."
+          : "This service is not available right now. Please check back soon.",
       ],
     };
   }
@@ -64,6 +65,8 @@ export interface AdminOverviewStats {
   pendingPayments: number;
   approvedPayments: number;
   rejectedPayments: number;
+  round1Revenue: number;
+  round2Revenue: number;
   totalRevenue: number;
 }
 
@@ -75,6 +78,8 @@ export interface AdminTeamRow {
   domain_id: string;
   problem_statement_id: string;
   registration_status: string;
+  /** Set when the team is shortlisted for Round 2. */
+  shortlisted_at: string | null;
   created_at: string;
 }
 
@@ -96,6 +101,7 @@ export interface AdminMemberRow {
 export interface AdminPaymentRow {
   id: string;
   team_id: string;
+  round: 1 | 2;
   transaction_id: string;
   screenshot_path: string | null;
   amount: number | null;
@@ -103,6 +109,16 @@ export interface AdminPaymentRow {
   rejection_reason: string | null;
   reviewed_at: string | null;
   created_at: string;
+}
+
+/** One round's payments, keyed by team. */
+export function paymentsByTeam(
+  payments: readonly AdminPaymentRow[],
+  round: 1 | 2,
+): Map<string, AdminPaymentRow> {
+  return new Map(
+    payments.filter((p) => p.round === round).map((p) => [p.team_id, p]),
+  );
 }
 
 export interface DomainAnalyticsRow {
@@ -124,17 +140,15 @@ export interface CoordinatorRow {
   full_name: string;
   phone: string | null;
   is_active: boolean;
+  /** Domains whose teams this coordinator may view. */
+  assigned_domains: string[];
   created_at: string;
   last_login_at: string | null;
   deactivated_at: string | null;
 }
 
 export type PptStatus =
-  | "draft"
-  | "approved"
-  | "published"
-  | "expired"
-  | "deactivated";
+  "draft" | "approved" | "published" | "expired" | "deactivated";
 export interface PptRow {
   id: string;
   title: string;
@@ -155,12 +169,7 @@ export interface PptRow {
 }
 
 export type TaskStatus =
-  | "pending"
-  | "approved"
-  | "rejected"
-  | "published"
-  | "expired"
-  | "withdrawn";
+  "pending" | "approved" | "rejected" | "published" | "expired" | "withdrawn";
 export interface TaskHistoryRow {
   id: string;
   task_id: string;
@@ -249,6 +258,7 @@ export interface CertificateRow {
   sent_to: string | null;
   last_error: string | null;
   send_attempts: number;
+  updated_at: string;
   created_at: string;
 }
 
@@ -283,6 +293,11 @@ export const adminApi = {
       members: AdminMemberRow[];
       payments: AdminPaymentRow[];
     }>("admin-api", { action: "export" }),
+  teamShortlist: (id: string, shortlisted: boolean) =>
+    invoke<{ team: Pick<AdminTeamRow, "id" | "team_id" | "shortlisted_at"> }>(
+      "admin-api",
+      { action: "team_shortlist", id, shortlisted },
+    ),
 
   coordinatorsList: () =>
     invoke<{ coordinators: CoordinatorRow[] }>("admin-api", {
@@ -303,6 +318,7 @@ export const adminApi = {
     fullName?: string;
     phone?: string;
     isActive?: boolean;
+    assignedDomains?: string[];
   }) =>
     invoke<{ coordinator: CoordinatorRow }>("admin-api", {
       action: "coordinator_update",
@@ -421,13 +437,15 @@ export interface EmailStats {
 }
 
 export const emailAdminApi = {
-  list: (params: {
-    status?: string;
-    type?: string;
-    search?: string;
-    page?: number;
-    pageSize?: number;
-  } = {}) =>
+  list: (
+    params: {
+      status?: string;
+      type?: string;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    } = {},
+  ) =>
     invoke<{
       smtpConfigured: boolean;
       stats: EmailStats;
@@ -467,6 +485,7 @@ export const certificateApi = {
   generateBulk: (memberIds?: string[]) =>
     invoke<{
       total: number;
+      remaining: number;
       generated: number;
       failed: number;
       results: {
@@ -492,6 +511,7 @@ export const certificateApi = {
   sendBulk: (certificateIds?: string[]) =>
     invoke<{
       total: number;
+      remaining: number;
       sent: number;
       failed: number;
       results: {
@@ -516,7 +536,27 @@ export interface CoordinatorProfile {
   full_name: string;
   phone: string | null;
   is_active: boolean;
+  assigned_domains: string[];
   created_at: string;
+}
+
+export interface CoordinatorTeamRow {
+  id: string;
+  team_id: string;
+  team_name: string;
+  team_size: number;
+  domain_id: string;
+  problem_statement_id: string;
+  registration_status: string;
+  created_at: string;
+  team_members: {
+    member_number: number;
+    full_name: string;
+    year_of_study: string;
+    branch: string;
+    college_type: string;
+    college_name: string | null;
+  }[];
 }
 
 export const coordinatorApi = {
@@ -531,6 +571,10 @@ export const coordinatorApi = {
         withdrawn: number;
       };
     }>("coordinator-api", { action: "me" }),
+  teamsList: () =>
+    invoke<{ teams: CoordinatorTeamRow[] }>("coordinator-api", {
+      action: "teams_list",
+    }),
   tasksList: () =>
     invoke<{ tasks: CoordinatorTaskRow[] }>("coordinator-api", {
       action: "tasks_list",

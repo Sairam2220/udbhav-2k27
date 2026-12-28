@@ -94,8 +94,8 @@ export const OFFICIAL_DOMAINS: readonly OfficialDomain[] = [
   {
     id: "aiml",
     code: "AIML",
-    name: "Artificial Intelligence & Machine Learning",
-    shortName: "AI & ML",
+    name: "Artificial Intelligence (AI)",
+    shortName: "AI",
     tagline: "Applied intelligence built for real-world decisions.",
     description:
       "Build intelligent systems that turn raw data into useful decisions — across predictive modeling, computer vision, local-language AI, and responsible machine learning.",

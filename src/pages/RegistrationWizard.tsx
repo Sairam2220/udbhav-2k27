@@ -1,3 +1,9 @@
+import { siteConfig } from "@/config/site";
+import {
+  PaymentQr,
+  ScreenshotField,
+  checkScreenshot,
+} from "@/components/registration/PaymentFields";
 import {
   useCallback,
   useEffect,
@@ -24,13 +30,11 @@ import {
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
-  Upload,
-  X,
   XCircle,
 } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
+import { useNow } from "@/hooks/useNow";
 import { isSupabaseConfigured } from "@/lib/supabase";
-import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { EnergySparks } from "@/components/ui/EnergyField";
 import {
   FieldShell,
@@ -39,16 +43,17 @@ import {
 } from "@/components/registration/FormField";
 import { MemberFormSection } from "@/components/registration/MemberFormSection";
 import {
-  ACCEPTED_SCREENSHOT_TYPES,
   FEE_PER_MEMBER,
-  MAX_SCREENSHOT_BYTES,
   PAYMENT_STATUS_LABELS,
   TEAM_SIZES,
   YEAR_OPTIONS,
+  findDuplicateStudents,
   formatInr,
   getPaymentInstructions,
-  getPaymentQrSrc,
-  getRegistrationDeadline,
+  REGISTRATION_DEADLINE,
+  REGISTRATION_DEADLINE_LABEL,
+  ROUND_2_TEAM_FEE,
+  isRegistrationClosed,
   getTeamFee,
   getWhatsAppGroupUrl,
   getYearOptionsForLeader,
@@ -64,11 +69,11 @@ import {
   type TeamSize,
 } from "@/lib/registration/data";
 import {
-  OFFICIAL_DOMAINS,
-  getDomainById,
-  getProblemStatementById,
-  getProblemStatementsByDomain,
-} from "@/data/problemStatements";
+  EVENT_DOMAINS,
+  FIRST_YEAR_DOMAIN_ID,
+  findDomain,
+  findProblemStatement,
+} from "@/data/heroDomains";
 import {
   fileToBase64,
   generateTeamId,
@@ -131,7 +136,8 @@ const INITIAL_STATE: WizardState = {
 interface TeamIdState {
   teamId: string | null;
   claimToken: string | null;
-  generatedFor: string | null;
+  /** Team name of the last failed request, so it is not retried in a loop. */
+  failedFor: string | null;
   loading: boolean;
   error: string | null;
 }
@@ -139,7 +145,7 @@ interface TeamIdState {
 const INITIAL_TEAM_ID: TeamIdState = {
   teamId: null,
   claimToken: null,
-  generatedFor: null,
+  failedFor: null,
   loading: false,
   error: null,
 };
@@ -152,7 +158,14 @@ interface StoredTeamId {
   claimToken: string;
   teamName: string;
   teamSize: number;
+  /** When the ID was reserved (ms). Reservations expire on the backend. */
+  reservedAt: number;
 }
+
+/** Slightly under the 7-day reservation lifetime used by generate-team-id. */
+const RESERVATION_MAX_AGE_MS = 6 * 24 * 60 * 60 * 1000;
+/** Wait for a pause in typing before reserving a Team ID. */
+const TEAM_ID_DEBOUNCE_MS = 700;
 
 function readStoredTeamId(): StoredTeamId | null {
   try {
@@ -163,7 +176,8 @@ function readStoredTeamId(): StoredTeamId | null {
       typeof parsed.teamId === "string" &&
       typeof parsed.claimToken === "string" &&
       typeof parsed.teamName === "string" &&
-      typeof parsed.teamSize === "number"
+      (TEAM_SIZES as readonly number[]).includes(Number(parsed.teamSize)) &&
+      typeof parsed.reservedAt === "number"
     ) {
       return parsed as StoredTeamId;
     }
@@ -213,6 +227,7 @@ export function RegisterPage() {
   const submitLock = useRef(false);
   const teamIdLock = useRef(false);
   const restoredRef = useRef(false);
+  const reservedAtRef = useRef<number | null>(null);
 
   const patch = (p: Partial<WizardState>) => setState((s) => ({ ...s, ...p }));
 
@@ -221,7 +236,6 @@ export function RegisterPage() {
   const teamNameTrimmed = state.teamName.trim();
   const teamNameValid =
     teamNameTrimmed.length >= 2 && teamNameTrimmed.length <= 60;
-  const teamDetailsValid = teamNameValid;
 
   const requestTeamId = useCallback(
     async (teamName: string, teamSize: TeamSize) => {
@@ -234,8 +248,7 @@ export function RegisterPage() {
         setTeamId({
           teamId: null,
           claimToken: null,
-          // Remember which team failed so the effect does not auto-retry it.
-          generatedFor: teamName,
+          failedFor: teamName,
           loading: false,
           error:
             res.errors[0] ?? "Could not generate a Team ID. Please try again.",
@@ -245,71 +258,82 @@ export function RegisterPage() {
       const next: TeamIdState = {
         teamId: res.data.teamId,
         claimToken: res.data.claimToken,
-        generatedFor: teamName,
+        failedFor: null,
         loading: false,
         error: null,
       };
       setTeamId(next);
-      writeStoredTeamId({
-        teamId: next.teamId!,
-        claimToken: next.claimToken!,
-        teamName,
-        teamSize,
-      });
     },
     [],
   );
 
-  // Restore the team details saved in this browser session (e.g. after a
-  // reload). The stored claim token is NOT trusted on its own: a reservation
-  // can expire or have already been consumed by a previous submission, and a
-  // stale token would make the final submit fail. Clearing it here lets the
-  // auto-generation effect reserve a fresh, valid Team ID for the restored
-  // team name (single source of truth: the backend).
+  // Restore the reservation saved in this browser session (e.g. after a reload)
+  // so the team keeps the ID it has already seen. Should the reservation have
+  // been used or expired in the meantime, submit-registration ignores the token
+  // and allocates a fresh ID; the ID it returns is always the one displayed.
   useEffect(() => {
     if (restoredRef.current) return;
     restoredRef.current = true;
     const stored = readStoredTeamId();
     if (!stored) return;
-    writeStoredTeamId(null);
+    if (Date.now() - stored.reservedAt < RESERVATION_MAX_AGE_MS) {
+      reservedAtRef.current = stored.reservedAt;
+      setTeamId({
+        ...INITIAL_TEAM_ID,
+        teamId: stored.teamId,
+        claimToken: stored.claimToken,
+      });
+    } else {
+      writeStoredTeamId(null);
+    }
     setState((s) => ({
       ...s,
       teamName: s.teamName || stored.teamName,
       teamSize: stored.teamSize as TeamSize,
-      members:
-        s.members.length === stored.teamSize
-          ? s.members
-          : Array.from(
-              { length: stored.teamSize },
-              (_, i) => s.members[i] ?? emptyMember(i + 1),
-            ),
+      members: Array.from(
+        { length: stored.teamSize },
+        (_, i) => s.members[i] ?? emptyMember(i + 1),
+      ),
     }));
   }, []);
 
   /**
-   * Whenever the team details are valid and no Team ID has been generated for
-   * the current team, generate one automatically. It is then kept stable for
-   * the rest of the wizard (Next / Back / step changes never regenerate it).
+   * Reserve one Team ID as soon as the team name is valid and typing pauses.
+   * The reservation is independent of the name, so correcting the name or size
+   * afterwards keeps the same ID instead of using up another one.
    */
   useEffect(() => {
-    if (!teamDetailsValid) return;
-    if (teamId.teamId && teamId.generatedFor === teamNameTrimmed) return;
-    if (teamId.loading) return;
+    if (!teamNameValid || teamId.teamId || teamId.loading) return;
     // After a failed attempt, wait for the explicit Retry / a changed name so
     // we do not hammer the function in a loop.
-    if (teamId.error && teamId.generatedFor === teamNameTrimmed) return;
-    // A different name was entered → request a fresh ID for it.
-    void requestTeamId(teamNameTrimmed, state.teamSize);
+    if (teamId.error && teamId.failedFor === teamNameTrimmed) return;
+    const timer = window.setTimeout(
+      () => void requestTeamId(teamNameTrimmed, state.teamSize),
+      TEAM_ID_DEBOUNCE_MS,
+    );
+    return () => window.clearTimeout(timer);
   }, [
-    teamDetailsValid,
+    teamNameValid,
     teamNameTrimmed,
     teamId.teamId,
-    teamId.generatedFor,
+    teamId.failedFor,
     teamId.loading,
     teamId.error,
     requestTeamId,
     state.teamSize,
   ]);
+
+  // Keep the stored copy in step with the reservation and the team details.
+  useEffect(() => {
+    if (!teamId.teamId || !teamId.claimToken) return;
+    writeStoredTeamId({
+      teamId: teamId.teamId,
+      claimToken: teamId.claimToken,
+      teamName: teamNameTrimmed,
+      teamSize: state.teamSize,
+      reservedAt: (reservedAtRef.current ??= Date.now()),
+    });
+  }, [teamId.teamId, teamId.claimToken, teamNameTrimmed, state.teamSize]);
 
   /* ---------------- Members / year logic ---------------- */
 
@@ -362,14 +386,13 @@ export function RegisterPage() {
     });
   };
 
-  const domain = useMemo(() => getDomainById(state.domainId), [state.domainId]);
+  const domain = useMemo(() => findDomain(state.domainId), [state.domainId]);
   const domainProblemStatements = useMemo(
-    () => (domain ? getProblemStatementsByDomain(domain.id) : []),
+    () => domain?.problemStatements ?? [],
     [domain],
   );
 
   const fee = getTeamFee(state.teamSize);
-  const qrSrc = getPaymentQrSrc();
   const paymentInstructions = getPaymentInstructions();
   const whatsappUrl = getWhatsAppGroupUrl();
   const leaderYearOfStudy = state.members[0]?.yearOfStudy ?? "";
@@ -378,6 +401,27 @@ export function RegisterPage() {
   const memberYearOptions = getYearOptionsForLeader(leaderYearOfStudy);
 
   /* ---------------- validation per step ---------------- */
+
+  function validateDomain(): ErrorMap {
+    const e: ErrorMap = {};
+    if (!state.domainId) {
+      e.domainId = "Select a domain.";
+    } else if (state.domainId === FIRST_YEAR_DOMAIN_ID && !isFirstYear) {
+      e.domainId = "The First-Year UI/UX Track is only for 1st Year teams.";
+    }
+    if (!state.problemStatementId) {
+      e.problemStatementId = "Select a problem statement.";
+    } else {
+      const ps = findProblemStatement(state.problemStatementId);
+      if (!ps) {
+        e.problemStatementId = "Unknown problem statement ID.";
+      } else if (ps.domainId !== state.domainId) {
+        e.problemStatementId =
+          "Selected problem statement does not belong to the selected domain.";
+      }
+    }
+    return e;
+  }
 
   function validateStep(stepNumber: number): ErrorMap {
     if (stepNumber === 1) {
@@ -399,23 +443,11 @@ export function RegisterPage() {
           validateMember(m, { leaderYearOfStudy, isLeader: false }, `m${i}`),
         );
       }
+      Object.assign(e, findDuplicateStudents(state.members));
       return e;
     }
     if (stepNumber === 4) {
-      const e: ErrorMap = {};
-      if (!state.domainId) e.domainId = "Select a domain.";
-      if (!state.problemStatementId) {
-        e.problemStatementId = "Select a problem statement.";
-      } else {
-        const ps = getProblemStatementById(state.problemStatementId);
-        if (!ps) {
-          e.problemStatementId = "Unknown problem statement ID.";
-        } else if (ps.domainId !== state.domainId) {
-          e.problemStatementId =
-            "Selected problem statement does not belong to the selected domain.";
-        }
-      }
-      return e;
+      return validateDomain();
     }
     if (stepNumber === 5) {
       return validatePayment({
@@ -436,16 +468,7 @@ export function RegisterPage() {
       }),
     );
     Object.assign(e, validateMembers(state.teamSize, state.members));
-    if (!state.domainId) e.domainId = "Select a domain.";
-    if (!state.problemStatementId) {
-      e.problemStatementId = "Select a problem statement.";
-    } else {
-      const ps = getProblemStatementById(state.problemStatementId);
-      if (!ps || ps.domainId !== state.domainId) {
-        e.problemStatementId =
-          "Problem statement does not match the selected domain.";
-      }
-    }
+    Object.assign(e, validateDomain());
     Object.assign(
       e,
       validatePayment({
@@ -506,21 +529,9 @@ export function RegisterPage() {
       patch({ screenshot: null });
       return;
     }
-    const typeOk = (ACCEPTED_SCREENSHOT_TYPES as readonly string[]).includes(
-      file.type,
-    );
-    if (!typeOk) {
-      setErrors((e) => ({
-        ...e,
-        screenshot: "Only PNG, JPEG or WebP images are accepted.",
-      }));
-      return;
-    }
-    if (file.size > MAX_SCREENSHOT_BYTES) {
-      setErrors((e) => ({
-        ...e,
-        screenshot: "Image must be 5 MB or smaller.",
-      }));
+    const screenshotError = checkScreenshot(file);
+    if (screenshotError) {
+      setErrors((e) => ({ ...e, screenshot: screenshotError }));
       return;
     }
     setErrors((e) => {
@@ -533,6 +544,10 @@ export function RegisterPage() {
 
   async function handleSubmit() {
     if (submitLock.current || submitting) return;
+    if (isRegistrationClosed()) {
+      setSubmitErrors(["Registrations for UDBHAV 2K27 are now closed."]);
+      return;
+    }
     const e = validateAll();
     if (Object.keys(e).length > 0) {
       setErrors(e);
@@ -570,7 +585,7 @@ export function RegisterPage() {
         setTeamId({
           teamId: reservation.data.teamId,
           claimToken: reservation.data.claimToken,
-          generatedFor: teamNameTrimmed,
+          failedFor: null,
           loading: false,
           error: null,
         });
@@ -601,7 +616,11 @@ export function RegisterPage() {
       // The claim token has been consumed by the successful registration —
       // drop the stored reservation so a revisit cannot reuse a stale token.
       writeStoredTeamId(null);
-      setTeamId((t) => ({ ...t, teamId: result.data.teamId, claimToken: null }));
+      setTeamId((t) => ({
+        ...t,
+        teamId: result.data.teamId,
+        claimToken: null,
+      }));
       setSubmitted({
         teamId: result.data.teamId,
         paymentStatus: (result.data.paymentStatus ??
@@ -655,6 +674,8 @@ export function RegisterPage() {
   }, [submitted, refreshStatus]);
 
   const isSubmitted = submitted !== null;
+  // Re-checked regularly, so a page left open closes at the deadline too.
+  const isClosed = isRegistrationClosed(useNow(5000));
   const copyTeamId = async (value: string) => {
     try {
       await navigator.clipboard.writeText(value);
@@ -669,43 +690,26 @@ export function RegisterPage() {
 
   return (
     <div className="relative">
-      {/* Fixed full-page background — consistent while scrolling */}
-      <div className="registration-backdrop" aria-hidden="true" />
-
-      <div className="relative z-10">
-        <section className="relative pt-10 pb-6 sm:pt-14">
+      <div className="relative">
+        <section className="relative pt-6 pb-6 sm:pt-8">
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
-            <Breadcrumbs
-              items={[
-                { label: "Home", to: ROUTES.HOME },
-                { label: "Registration" },
-              ]}
-            />
-            <div className="animate-hero-enter inline-flex items-center gap-2.5 rounded-full border border-emerald-400/25 bg-emerald-950/55 px-4 py-1.5 backdrop-blur-md">
-              <span
-                className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"
-                aria-hidden="true"
-              />
-              <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-emerald-200 uppercase">
-                05 // Team Registration
-              </span>
-            </div>
-            <h1 className="animate-hero-enter-delay-1 mt-4 font-display text-3xl leading-[1.08] font-bold tracking-[-0.03em] text-sage-bright sm:text-4xl lg:text-5xl">
-              Register for{" "}
-              <span className="bg-gradient-to-r from-emerald-200 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                UDBHAV 2K27
-              </span>
+            <h1 className="font-display text-3xl leading-[1.08] font-bold tracking-[-0.02em] text-white sm:text-4xl lg:text-5xl">
+              Register for UDBHAV 2K27
             </h1>
-            <p className="animate-hero-enter-delay-2 mt-3 max-w-xl text-sm leading-relaxed text-sage-muted sm:text-base">
-              Assemble your squad of 4–6 members, choose an official domain and
-              problem statement, and complete your team payment.
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-sage-bright/90 sm:text-base">
+              Assemble your squad of 4–6 members, choose a domain and problem
+              statement, and complete your team payment by{" "}
+              <strong className="font-semibold text-white">
+                {REGISTRATION_DEADLINE_LABEL}
+              </strong>
+              .
             </p>
           </div>
         </section>
 
         {!isSupabaseConfigured ? (
           <section
-            className="relative pb-2"
+            className="relative pb-6"
             aria-label="Registration service status"
           >
             <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
@@ -719,14 +723,12 @@ export function RegisterPage() {
                 />
                 <div>
                   <p className="font-semibold">
-                    Registration service is not connected yet.
+                    Online registration is not available right now.
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-amber-100/80">
-                    This build has no Supabase configuration, so Team IDs cannot
-                    be generated and registrations cannot be submitted. Set
-                    VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, deploy the
-                    Supabase functions (generate-team-id, submit-registration)
-                    and rebuild.
+                    {import.meta.env.DEV
+                      ? "Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY, then restart the dev server."
+                      : "Please check back soon or contact the organisers using the details below."}
                   </p>
                 </div>
               </div>
@@ -738,7 +740,7 @@ export function RegisterPage() {
           <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               {/* Form panel (left) */}
-              <div className="lg:col-span-7 xl:col-span-7">
+              <div className="lg:col-span-8">
                 <div className="register-glass relative overflow-hidden rounded-[2rem] p-5 sm:p-8">
                   <span
                     aria-hidden="true"
@@ -763,156 +765,206 @@ export function RegisterPage() {
                     ]}
                   />
 
-                  <div className="relative">
-                    <Stepper
-                      step={step}
-                      onStepClick={isSubmitted ? undefined : goToStep}
-                    />
-                  </div>
-
-                  <div key={step} className="animate-step-enter relative mt-7">
-                    {step === 1 ? (
-                      <StepTeam
-                        state={state}
-                        errors={errors}
-                        teamId={teamId}
-                        onName={(v) => patch({ teamName: v })}
-                        onSize={handleTeamSizeChange}
-                        onRetryTeamId={() =>
-                          void requestTeamId(teamNameTrimmed, state.teamSize)
-                        }
-                      />
-                    ) : null}
-
-                    {step === 2 ? (
-                      <StepLeader
-                        state={state}
-                        errors={errors}
-                        yearOptions={YEAR_OPTIONS}
-                        onChange={(u) => patchMember(1, u)}
-                      />
-                    ) : null}
-
-                    {step === 3 ? (
-                      <StepMembers
-                        state={state}
-                        errors={errors}
-                        yearOptions={memberYearOptions}
-                        onChange={patchMember}
-                      />
-                    ) : null}
-
-                    {step === 4 ? (
-                      <StepDomain
-                        state={state}
-                        errors={errors}
-                        domainProblemStatements={domainProblemStatements}
-                        onDomain={handleDomainChange}
-                        onProblem={(v) => patch({ problemStatementId: v })}
-                      />
-                    ) : null}
-
-                    {step === 5 ? (
-                      <StepPayment
-                        state={state}
-                        errors={errors}
-                        fee={fee}
-                        qrSrc={qrSrc}
-                        instructions={paymentInstructions}
-                        teamId={teamId.teamId}
-                        whatsappUrl={whatsappUrl}
-                        onTransactionId={(v) => patch({ transactionId: v })}
-                        onFile={handleFile}
-                      />
-                    ) : null}
-
-                    {step === 6 ? (
-                      <StepReview
-                        state={state}
-                        fee={fee}
-                        teamId={teamId.teamId}
-                        submitted={submitted}
-                        submitting={submitting}
-                        submitErrors={submitErrors}
-                        onSubmit={handleSubmit}
-                        onEdit={goToStep}
-                        onRefreshStatus={refreshStatus}
-                        whatsappUrl={whatsappUrl}
-                        onCopyTeamId={copyTeamId}
-                        copiedTeamId={copiedTeamId}
-                      />
-                    ) : null}
-                  </div>
-
-                  {/* Navigation */}
-                  {step !== 6 ? (
-                    <div className="relative mt-8 flex items-center justify-between gap-3">
-                      <button
-                        type="button"
-                        onClick={goBack}
-                        disabled={step === 1}
-                        className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-950/40 px-5 py-2.5 text-sm font-medium text-sage-muted transition-all duration-200 hover:border-emerald-400/55 hover:text-sage-bright disabled:cursor-not-allowed disabled:opacity-35"
-                      >
-                        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        Back
-                      </button>
-                      <button
-                        type="button"
-                        onClick={goNext}
-                        className="cta-energy group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-2.5 text-sm font-bold tracking-wide text-emerald-950 uppercase shadow-[0_0_24px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_32px_-4px_rgba(52,211,153,1)] active:scale-[0.97]"
-                      >
-                        Continue
-                        <ArrowRight
-                          className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
-                          aria-hidden="true"
-                        />
-                      </button>
+                  {isClosed && !isSubmitted ? (
+                    <div className="relative py-6 text-center sm:py-10">
+                      <h2 className="font-display text-2xl font-bold text-white sm:text-3xl">
+                        Registrations are closed
+                      </h2>
+                      <p className="mx-auto mt-3 max-w-md text-base leading-relaxed text-sage-bright/90">
+                        Registration for UDBHAV 2K27 closed on{" "}
+                        {REGISTRATION_DEADLINE_LABEL}. For questions, write to{" "}
+                        <a
+                          href={`mailto:${siteConfig.contact.email}`}
+                          className="font-medium text-emerald-300 underline underline-offset-4"
+                        >
+                          {siteConfig.contact.email}
+                        </a>
+                        .
+                      </p>
                     </div>
-                  ) : null}
+                  ) : (
+                    <>
+                      <div className="relative">
+                        <Stepper
+                          step={step}
+                          onStepClick={isSubmitted ? undefined : goToStep}
+                        />
+                      </div>
+
+                      <div
+                        key={step}
+                        className="animate-step-enter relative mt-7"
+                      >
+                        {step === 1 ? (
+                          <StepTeam
+                            state={state}
+                            errors={errors}
+                            teamId={teamId}
+                            onName={(v) => patch({ teamName: v })}
+                            onSize={handleTeamSizeChange}
+                            onRetryTeamId={() =>
+                              void requestTeamId(
+                                teamNameTrimmed,
+                                state.teamSize,
+                              )
+                            }
+                          />
+                        ) : null}
+
+                        {step === 2 ? (
+                          <StepLeader
+                            state={state}
+                            errors={errors}
+                            yearOptions={YEAR_OPTIONS}
+                            onChange={(u) => patchMember(1, u)}
+                          />
+                        ) : null}
+
+                        {step === 3 ? (
+                          <StepMembers
+                            state={state}
+                            errors={errors}
+                            yearOptions={memberYearOptions}
+                            onChange={patchMember}
+                          />
+                        ) : null}
+
+                        {step === 4 ? (
+                          <StepDomain
+                            state={state}
+                            errors={errors}
+                            isFirstYear={isFirstYear}
+                            domainProblemStatements={domainProblemStatements}
+                            onDomain={handleDomainChange}
+                            onProblem={(v) => patch({ problemStatementId: v })}
+                          />
+                        ) : null}
+
+                        {step === 5 ? (
+                          <StepPayment
+                            state={state}
+                            errors={errors}
+                            fee={fee}
+                            instructions={paymentInstructions}
+                            teamId={teamId.teamId}
+                            whatsappUrl={whatsappUrl}
+                            onTransactionId={(v) => patch({ transactionId: v })}
+                            onFile={handleFile}
+                          />
+                        ) : null}
+
+                        {step === 6 ? (
+                          <StepReview
+                            state={state}
+                            fee={fee}
+                            teamId={teamId.teamId}
+                            submitted={submitted}
+                            submitting={submitting}
+                            submitErrors={submitErrors}
+                            onSubmit={handleSubmit}
+                            onEdit={goToStep}
+                            onRefreshStatus={refreshStatus}
+                            whatsappUrl={whatsappUrl}
+                            onCopyTeamId={copyTeamId}
+                            copiedTeamId={copiedTeamId}
+                          />
+                        ) : null}
+                      </div>
+
+                      {/* Navigation */}
+                      {step !== 6 ? (
+                        <div className="relative mt-8 flex items-center justify-between gap-3">
+                          <button
+                            type="button"
+                            onClick={goBack}
+                            disabled={step === 1}
+                            className="inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-950/40 px-5 py-2.5 text-sm font-medium text-sage-muted transition-all duration-200 hover:border-emerald-400/55 hover:text-sage-bright disabled:cursor-not-allowed disabled:opacity-35"
+                          >
+                            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                            Back
+                          </button>
+                          <button
+                            type="button"
+                            onClick={goNext}
+                            className="cta-energy group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-2.5 text-sm font-bold tracking-wide text-emerald-950 uppercase shadow-[0_0_24px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_32px_-4px_rgba(52,211,153,1)] active:scale-[0.97]"
+                          >
+                            Continue
+                            <ArrowRight
+                              className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                              aria-hidden="true"
+                            />
+                          </button>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
                 </div>
               </div>
 
               {/* Side info panel (right on desktop, below the form on mobile) */}
-              <aside className="lg:col-span-5 xl:col-span-5">
+              <aside className="lg:col-span-4">
                 <div className="space-y-4 lg:sticky lg:top-28">
                   <RegistrationDeadlineAlert />
-                  <div className="relative overflow-hidden rounded-2xl border border-emerald-400/15 bg-emerald-950/30 px-5 py-4">
-                    <div className="flex items-start gap-3">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/10 text-emerald-300"
-                        aria-hidden="true"
-                      >
-                        <Fingerprint className="h-6 w-6" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="font-mono text-[10px] tracking-[0.16em] text-sage-dim uppercase">
-                          Your Team ID
-                        </p>
-                        {teamId.teamId ? (
-                          <p className="mt-0.5 font-mono text-lg font-bold tracking-wide text-emerald-100">
-                            {teamId.teamId}
-                          </p>
-                        ) : (
-                          <p className="mt-0.5 text-sm text-sage-muted">
-                            {teamId.loading
-                              ? "Generating…"
-                              : "Enter your team details to generate it."}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <p className="mt-3 border-t border-emerald-400/10 pt-3 text-xs leading-relaxed text-sage-muted">
-                      Your Team ID is generated automatically as soon as your
-                      team details are entered. Use a valid email address — your
-                      Team ID and payment status updates will be shared there.
-                    </p>
-                  </div>
+                  {isClosed && !isSubmitted ? null : (
+                    <TeamSummary
+                      teamId={teamId.teamId}
+                      teamSize={state.teamSize}
+                      fee={fee}
+                    />
+                  )}
                 </div>
               </aside>
             </div>
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+/** Side panel: the team's own details so far. */
+function TeamSummary({
+  teamId,
+  teamSize,
+  fee,
+}: {
+  teamId: string | null;
+  teamSize: TeamSize;
+  fee: number;
+}) {
+  const rows = [
+    { label: "Team ID", value: teamId ?? "—", mono: true },
+    { label: "Team size", value: `${teamSize} members` },
+    {
+      label: "Round 1 fee",
+      value: `${formatInr(fee)} (${teamSize} × ${formatInr(FEE_PER_MEMBER)})`,
+    },
+    {
+      label: "Round 2 fee",
+      value: `${formatInr(ROUND_2_TEAM_FEE)} per team, if shortlisted`,
+    },
+    { label: "Event dates", value: siteConfig.event.dates },
+  ];
+  return (
+    <div className="register-glass rounded-2xl p-5 sm:p-6">
+      <h2 className="font-display text-lg font-semibold text-white">
+        Your Team
+      </h2>
+      <dl className="mt-3 divide-y divide-emerald-300/15">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="flex items-baseline justify-between gap-4 py-2.5 last:pb-0"
+          >
+            <dt className="text-sm text-sage-muted">{row.label}</dt>
+            <dd
+              className={`text-right font-semibold text-white ${row.mono ? "font-mono text-base" : "text-sm"}`}
+            >
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
@@ -930,52 +982,40 @@ function Stepper({
 }) {
   return (
     <nav aria-label="Registration progress">
-      <ol className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none sm:gap-2">
-        {STEPS.map((s, index) => {
+      <ol className="grid grid-cols-6">
+        {STEPS.map((s) => {
           const done = step > s.id;
           const active = step === s.id;
-          const clickable = Boolean(onStepClick) && s.id < step;
           return (
-            <li
-              key={s.id}
-              className="flex shrink-0 items-center gap-1.5 sm:gap-2"
-            >
+            <li key={s.id}>
               <button
                 type="button"
-                disabled={!clickable}
+                disabled={!onStepClick || !done}
                 onClick={() => onStepClick?.(s.id)}
                 aria-current={active ? "step" : undefined}
-                className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1.5 text-[11px] font-medium whitespace-nowrap transition-all duration-200 sm:px-3 sm:text-xs ${
-                  active
-                    ? "border-emerald-400/60 bg-emerald-500/20 text-emerald-100 shadow-[0_0_18px_-6px_rgba(16,185,129,0.8)]"
-                    : done
-                      ? "border-emerald-400/40 bg-emerald-500/10 text-emerald-300"
-                      : "border-emerald-400/15 bg-transparent text-sage-dim"
-                } ${clickable ? "cursor-pointer hover:border-emerald-400/55" : "cursor-default"}`}
+                className="group flex w-full flex-col items-center gap-1.5 rounded-lg px-0.5 py-1 text-center disabled:cursor-default"
               >
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors duration-200 ${
-                    done || active
-                      ? "bg-emerald-400 text-emerald-950"
-                      : "bg-emerald-950 text-sage-dim"
+                  className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm font-bold ${
+                    active
+                      ? "border-emerald-200 bg-emerald-400 text-emerald-950"
+                      : done
+                        ? "border-emerald-400/60 bg-emerald-500/25 text-emerald-200 group-enabled:group-hover:border-emerald-200"
+                        : "border-emerald-300/25 text-sage-muted"
                   }`}
                 >
                   {done ? (
-                    <Check className="h-3 w-3" aria-hidden="true" />
+                    <Check className="h-4 w-4" aria-hidden="true" />
                   ) : (
                     s.id
                   )}
                 </span>
-                <span className="hidden sm:inline">{s.label}</span>
-              </button>
-              {index < STEPS.length - 1 ? (
                 <span
-                  aria-hidden="true"
-                  className={`h-px w-3 sm:w-5 ${
-                    done ? "bg-emerald-400/60" : "bg-emerald-400/15"
-                  }`}
-                />
-              ) : null}
+                  className={`text-xs leading-tight font-medium max-sm:sr-only ${active ? "text-white" : "text-sage-muted"}`}
+                >
+                  {s.label}
+                </span>
+              </button>
             </li>
           );
         })}
@@ -998,9 +1038,6 @@ function Stepper({
           Step {step} of {STEPS.length}
         </p>
       </div>
-      <p className="mt-1 font-mono text-[11px] tracking-wide text-emerald-300/80">
-        {STEPS[step - 1]!.label}
-      </p>
     </nav>
   );
 }
@@ -1009,28 +1046,9 @@ function Stepper({
 /* Registration Deadline Alert                                         */
 /* ------------------------------------------------------------------ */
 
-const DEADLINE_DATE_FORMAT = new Intl.DateTimeFormat("en-IN", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-const DEADLINE_TIME_FORMAT = new Intl.DateTimeFormat("en-IN", {
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-function useNow(intervalMs = 1000): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
-  return now;
-}
-
 function CountdownUnit({ value, label }: { value: number; label: string }) {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-emerald-400/20 bg-[#03100a]/75 px-1.5 py-2">
+    <div className="flex flex-col items-center rounded-xl border border-emerald-400/20 bg-[#052419]/75 px-1.5 py-2">
       <span className="font-display text-lg leading-none font-bold tabular-nums text-emerald-100 sm:text-xl">
         {String(value).padStart(2, "0")}
       </span>
@@ -1041,17 +1059,11 @@ function CountdownUnit({ value, label }: { value: number; label: string }) {
   );
 }
 
-/**
- * Compact Registration Alert card (replaces the old summary panel).
- * Uses the deadline configured via VITE_REGISTRATION_DEADLINE; when no
- * deadline is configured nothing is invented — the configured event dates are
- * shown as a neutral notice with no countdown.
- */
+/** Registration deadline with a live countdown. */
 function RegistrationDeadlineAlert() {
-  const deadline = useMemo(() => getRegistrationDeadline(), []);
   const now = useNow(1000);
-  const diff = deadline ? deadline.getTime() - now : 0;
-  const expired = deadline !== null && diff <= 0;
+  const diff = REGISTRATION_DEADLINE.getTime() - now;
+  const expired = isRegistrationClosed(now);
   const days = Math.floor(diff / 86_400_000);
   const hours = Math.floor((diff % 86_400_000) / 3_600_000);
   const minutes = Math.floor((diff % 3_600_000) / 60_000);
@@ -1107,44 +1119,9 @@ function RegistrationDeadlineAlert() {
           </div>
         </div>
 
-        {deadline ? (
-          <>
-            <div className="mt-4 flex items-start gap-2.5">
-              <CalendarClock
-                className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-mono text-[10px] tracking-[0.16em] text-sage-dim uppercase">
-                  Registrations Close
-                </p>
-                <p className="mt-0.5 text-sm font-semibold text-sage-bright">
-                  {DEADLINE_DATE_FORMAT.format(deadline)} ·{" "}
-                  {DEADLINE_TIME_FORMAT.format(deadline)}
-                </p>
-              </div>
-            </div>
-            {expired ? (
-              <p
-                role="status"
-                className="mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200"
-              >
-                Registrations for UDBHAV 2K27 are now closed.
-              </p>
-            ) : (
-              <div className="mt-3" role="timer" aria-live="off">
-                <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-                  <CountdownUnit value={days} label="Days" />
-                  <CountdownUnit value={hours} label="Hrs" />
-                  <CountdownUnit value={minutes} label="Min" />
-                  <CountdownUnit value={seconds} label="Sec" />
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
+        <>
           <div className="mt-4 flex items-start gap-2.5">
-            <Hourglass
+            <CalendarClock
               className="mt-0.5 h-5 w-5 shrink-0 text-emerald-300"
               aria-hidden="true"
             />
@@ -1153,11 +1130,28 @@ function RegistrationDeadlineAlert() {
                 Registrations Close
               </p>
               <p className="mt-0.5 text-sm font-semibold text-sage-bright">
-                Closing date to be announced
+                {REGISTRATION_DEADLINE_LABEL}
               </p>
             </div>
           </div>
-        )}
+          {expired ? (
+            <p
+              role="status"
+              className="mt-4 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-medium text-rose-200"
+            >
+              Registrations for UDBHAV 2K27 are now closed.
+            </p>
+          ) : (
+            <div className="mt-3" role="timer" aria-live="off">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+                <CountdownUnit value={days} label="Days" />
+                <CountdownUnit value={hours} label="Hrs" />
+                <CountdownUnit value={minutes} label="Min" />
+                <CountdownUnit value={seconds} label="Sec" />
+              </div>
+            </div>
+          )}
+        </>
       </div>
     </div>
   );
@@ -1213,7 +1207,7 @@ function StepTeam({
 
       {/* Team ID — generated automatically as soon as the team details exist */}
       <div
-        className="relative overflow-hidden rounded-2xl border border-emerald-400/30 bg-[#03100a]/70 p-4 sm:p-5"
+        className="relative overflow-hidden rounded-2xl border border-emerald-400/30 bg-[#052419]/70 p-4 sm:p-5"
         aria-live="polite"
       >
         <span
@@ -1266,13 +1260,12 @@ function StepTeam({
               Retry Team ID
             </button>
           </div>
-        ) : (
+        ) : teamId.teamId ? (
           <p className="relative mt-3 text-xs leading-relaxed text-sage-muted">
-            {teamId.teamId
-              ? "Keep this ID safe — it stays the same through every step and is saved with your registration."
-              : "Your Team ID is generated automatically once you enter a team name."}
+            Keep this ID safe. It stays the same through every step and is saved
+            with your registration.
           </p>
-        )}
+        ) : null}
       </div>
     </div>
   );
@@ -1352,41 +1345,45 @@ function StepMembers({
 function StepDomain({
   state,
   errors,
+  isFirstYear,
   domainProblemStatements,
   onDomain,
   onProblem,
 }: {
   state: WizardState;
   errors: ErrorMap;
+  isFirstYear: boolean;
   domainProblemStatements: readonly { id: string; title: string }[];
   onDomain: (v: string) => void;
   onProblem: (v: string) => void;
 }) {
   const selectedPs = state.problemStatementId
-    ? getProblemStatementById(state.problemStatementId)
+    ? findProblemStatement(state.problemStatementId)
     : undefined;
   return (
     <div className="space-y-5">
       <StepHeading
         title="Domain & Problem Statement"
-        subtitle="Pick one of the five official UDBHAV 2K27 domains and a problem statement."
+        subtitle="Pick one of the five domains, then a problem statement."
       />
 
       <FieldShell label="Domain" error={errors.domainId} hideLabel required>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {OFFICIAL_DOMAINS.map((d) => {
+          {EVENT_DOMAINS.map((d) => {
             const active = state.domainId === d.id;
+            const locked = d.id === FIRST_YEAR_DOMAIN_ID && !isFirstYear;
             const Icon = d.icon;
             return (
               <button
                 key={d.id}
                 type="button"
+                disabled={locked}
                 onClick={() => onDomain(d.id)}
                 aria-pressed={active}
-                className={`domain-scope flex items-center gap-3 rounded-xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 ${
+                className={`domain-scope flex items-center gap-3 rounded-xl border p-3 text-left transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-60 ${
                   active
                     ? "domain-chip-strong border-emerald-400/70"
-                    : "border-emerald-400/15 bg-[#03100a]/60 hover:border-emerald-400/40"
+                    : "border-emerald-400/15 bg-[#052419]/60 hover:border-emerald-400/40"
                 }`}
                 style={
                   {
@@ -1400,10 +1397,12 @@ function StepDomain({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-sage-bright">
-                    {d.shortName}
-                  </span>
-                  <span className="block truncate text-[11px] text-sage-dim">
                     {d.name}
+                  </span>
+                  <span className="block text-xs text-sage-muted">
+                    {locked
+                      ? "For teams with a 1st Year leader"
+                      : `${d.problemStatements.length} problem statements`}
                   </span>
                 </span>
               </button>
@@ -1426,7 +1425,7 @@ function StepDomain({
             disabled={!state.domainId}
             onChange={(e) => onProblem(e.target.value)}
             aria-invalid={Boolean(errors.problemStatementId)}
-            className={`w-full rounded-xl border bg-[#03100a]/80 px-4 py-3 text-sm text-sage-bright transition-colors duration-200 focus:ring-2 focus:ring-emerald-400/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+            className={`w-full rounded-xl border bg-[#052419]/80 px-4 py-3 text-sm text-sage-bright transition-colors duration-200 focus:ring-2 focus:ring-emerald-400/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
               errors.problemStatementId
                 ? "border-rose-400/50"
                 : "border-emerald-400/18 hover:border-emerald-400/35 focus:border-emerald-400/60"
@@ -1441,7 +1440,7 @@ function StepDomain({
               <option
                 key={ps.id}
                 value={ps.id}
-                className="bg-[#03100a] text-sage-bright"
+                className="bg-[#052419] text-sage-bright"
               >
                 {ps.id} — {ps.title}
               </option>
@@ -1472,7 +1471,6 @@ function StepPayment({
   state,
   errors,
   fee,
-  qrSrc,
   instructions,
   teamId,
   whatsappUrl,
@@ -1482,19 +1480,17 @@ function StepPayment({
   state: WizardState;
   errors: ErrorMap;
   fee: number;
-  qrSrc: string | null;
   instructions: string | null;
   teamId: string | null;
   whatsappUrl: string | null;
   onTransactionId: (v: string) => void;
   onFile: (f: File | null) => void;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className="space-y-5">
       <StepHeading
         title="Payment"
-        subtitle="Complete your team payment, then upload the screenshot and transaction ID."
+        subtitle="Pay the Round 1 fee, then upload the screenshot and transaction ID."
       />
 
       <div className="relative overflow-hidden rounded-2xl border border-emerald-400/25 bg-[linear-gradient(150deg,rgba(6,32,22,0.85)_0%,rgba(2,12,8,0.9)_100%)] p-5 sm:p-6">
@@ -1538,17 +1534,7 @@ function StepPayment({
 
           {/* QR + prominent amount */}
           <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-3">
-            {qrSrc ? (
-              <img
-                src={qrSrc}
-                alt="UDBHAV 2K27 payment QR code"
-                className="h-36 w-36 shrink-0 rounded-xl border border-emerald-400/30 bg-white p-1.5 object-contain shadow-[0_0_28px_-8px_rgba(52,211,153,0.8)] sm:h-40 sm:w-40"
-              />
-            ) : (
-              <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-xl border border-dashed border-emerald-400/30 bg-[#03100a]/60 p-2 text-center text-[10px] leading-snug text-sage-dim sm:h-40 sm:w-40">
-                QR code will be configured by the organisers
-              </div>
-            )}
+            <PaymentQr />
             <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-3 text-center shadow-[0_0_28px_-8px_rgba(16,185,129,0.9)] sm:w-full sm:px-5">
               <p className="font-mono text-[10px] tracking-[0.16em] text-emerald-200/90 uppercase">
                 Total Amount
@@ -1586,59 +1572,11 @@ function StepPayment({
         required
       />
 
-      <FieldShell
-        label="Payment Screenshot"
-        htmlFor="payment-screenshot"
+      <ScreenshotField
+        file={state.screenshot}
         error={errors.screenshot}
-        hint="PNG, JPEG or WebP — max 5 MB. Screenshot is stored privately."
-        required
-      >
-        <input
-          ref={inputRef}
-          id="payment-screenshot"
-          type="file"
-          accept={ACCEPTED_SCREENSHOT_TYPES.join(",")}
-          className="hidden"
-          onChange={(e) => onFile(e.target.files?.[0] ?? null)}
-        />
-        {state.screenshot ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-400/30 bg-emerald-950/40 px-4 py-3">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-sage-bright">
-                {state.screenshot.name}
-              </p>
-              <p className="text-xs text-sage-dim">
-                {(state.screenshot.size / 1024 / 1024).toFixed(2)} MB
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onFile(null);
-                if (inputRef.current) inputRef.current.value = "";
-              }}
-              className="rounded-lg border border-emerald-400/25 p-2 text-sage-muted transition-colors hover:border-rose-400/50 hover:text-rose-300"
-              aria-label="Remove screenshot"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-400/30 bg-[#03100a]/60 px-4 py-8 text-center transition-colors hover:border-emerald-400/55"
-          >
-            <Upload className="h-7 w-7 text-emerald-300" aria-hidden="true" />
-            <span className="text-sm font-medium text-sage-bright">
-              Click to upload payment screenshot
-            </span>
-            <span className="text-xs text-sage-dim">
-              PNG, JPEG or WebP up to 5 MB
-            </span>
-          </button>
-        )}
-      </FieldShell>
+        onFile={onFile}
+      />
 
       {/* Join UDBHAV 2K27 WhatsApp Group — shown once the payment details are
           entered (directly after the payment section) */}
@@ -1751,8 +1689,8 @@ function StepReview({
   onCopyTeamId: (value: string) => void;
   copiedTeamId: boolean;
 }) {
-  const domain = getDomainById(state.domainId);
-  const ps = getProblemStatementById(state.problemStatementId);
+  const domain = findDomain(state.domainId);
+  const ps = findProblemStatement(state.problemStatementId);
   const isSubmitted = submitted !== null;
   const paymentStatus: PaymentStatus = submitted?.paymentStatus ?? "pending";
   const statusStyle = PAYMENT_STATUS_STYLES[paymentStatus];
@@ -2014,10 +1952,10 @@ function StepReview({
               shared after payment approval. Please contact the UDBHAV 2K27 team
               at{" "}
               <a
-                href="mailto:srkrcsiofficial@gmail.com"
+                href={`mailto:${siteConfig.contact.email}`}
                 className="font-medium text-emerald-300 underline-offset-4 hover:underline"
               >
-                srkrcsiofficial@gmail.com
+                {siteConfig.contact.email}
               </a>
               .
             </p>
@@ -2084,7 +2022,7 @@ function ReviewBlock({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-emerald-400/14 bg-[#020a07]/55 p-5">
+    <div className="rounded-2xl border border-emerald-400/14 bg-[#052419]/55 p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="font-display text-sm font-semibold tracking-wide text-emerald-200 uppercase">
           {title}
@@ -2118,5 +2056,3 @@ function ReviewRow({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-
-

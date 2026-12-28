@@ -10,9 +10,9 @@ export function TeamPage() {
   const { ref, isVisible } = useReveal<HTMLDivElement>(0.05);
 
   return (
-    <div className="relative flex flex-1 flex-col bg-obsidian">
+    <div className="relative flex flex-1 flex-col">
       {/* Header Banner */}
-      <section className="relative overflow-hidden pt-14 pb-16 sm:pt-20 sm:pb-20">
+      <section className="relative overflow-hidden pt-8 pb-12 sm:pt-10 sm:pb-14">
         <div
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_66%_56%_at_78%_16%,rgba(36,110,76,0.4),rgba(8,44,28,0.2)_52%,transparent_80%)]"
           aria-hidden="true"
@@ -58,10 +58,7 @@ export function TeamPage() {
 
           <div className="animate-hero-enter-delay-3 mt-8 flex flex-wrap items-center gap-3 text-xs text-sage-dim">
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-950/40 px-4 py-2 font-mono tracking-wide text-emerald-200">
-              <Users
-                className="h-4 w-4 text-emerald-400"
-                aria-hidden="true"
-              />
+              <Users className="h-4 w-4 text-emerald-400" aria-hidden="true" />
               {EBM_MEMBERS.length} Executive Board Members
             </span>
           </div>
@@ -72,7 +69,7 @@ export function TeamPage() {
       <section
         id="executive-board"
         aria-label="Executive Board Members"
-        className="relative flex-1 overflow-hidden border-t border-emerald-400/12 bg-[linear-gradient(170deg,#020c09_0%,#041a13_46%,#020d0a_100%)] py-16 sm:py-24"
+        className="relative flex-1 overflow-hidden surface-mist py-16 sm:py-24"
       >
         <div
           className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.12]"
@@ -80,7 +77,7 @@ export function TeamPage() {
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#020c09]/90 via-[#041a13]/78 to-[#020d0a]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-obsidian/30 via-transparent to-obsidian/30"
           aria-hidden="true"
         />
         <div
@@ -103,8 +100,6 @@ export function TeamPage() {
               <TeamMemberCard key={member.id} member={member} />
             ))}
           </div>
-
-
         </div>
       </section>
     </div>

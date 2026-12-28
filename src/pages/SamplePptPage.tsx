@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { EnergyBoundary, EnergySparks } from "@/components/ui/EnergyField";
+import { EnergySparks } from "@/components/ui/EnergyField";
 import {
   publicContentApi,
   formatBytes,
@@ -62,7 +62,7 @@ export function SamplePptPage() {
   };
 
   return (
-    <div className="relative flex flex-1 flex-col bg-obsidian">
+    <div className="relative flex flex-1 flex-col">
       <section className="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-28">
         <div
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_78%_12%,rgba(36,110,76,0.38),rgba(8,44,28,0.2)_50%,transparent_80%)]"
@@ -76,7 +76,6 @@ export function SamplePptPage() {
           className="pointer-events-none absolute inset-0 bg-tech-dots opacity-40"
           aria-hidden="true"
         />
-        <EnergyBoundary />
         <EnergySparks
           sparks={[
             { left: "10%", top: "24%", size: 2, delay: "0s", duration: "5.4s" },

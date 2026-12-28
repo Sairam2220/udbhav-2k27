@@ -1,0 +1,70 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import { siteConfig } from "@/config/site";
+import { ROUTES } from "@/constants/routes";
+import { findDomain, findProblemStatement } from "@/data/heroDomains";
+
+const SITE = "UDBHAV 2K27";
+const DEFAULT = {
+  title: `${SITE} | National Level Hackathon | SRKR CSI Club`,
+  description: siteConfig.description,
+};
+
+function metaFor(pathname: string): { title: string; description: string } {
+  const page = (name: string, description: string = DEFAULT.description) => ({
+    title: `${name} | ${SITE}`,
+    description,
+  });
+  switch (pathname.replace(/(.)\/$/, "$1")) {
+    case ROUTES.HOME:
+      return DEFAULT;
+    case ROUTES.DOMAINS:
+      return page(
+        "Problem Statements",
+        "All UDBHAV 2K27 problem statements across five hackathon domains.",
+      );
+    case ROUTES.FIRST_YEAR: {
+      const track = findDomain("first-year")!;
+      return page(track.name, track.description);
+    }
+    case ROUTES.TEAM:
+      return page("Our Team");
+    case ROUTES.REGISTER:
+      return page(
+        "Register",
+        "Register your team of 4–6 members for UDBHAV 2K27.",
+      );
+    case ROUTES.ROUND_2:
+      return page(
+        "Round 2 Payment",
+        "Round 2 payment for teams shortlisted in UDBHAV 2K27: ₹800 per team.",
+      );
+    case ROUTES.SAMPLE_PPT:
+      return page("Sample PPT");
+    case ROUTES.TASKS:
+      return page("Tasks");
+  }
+  // Detail pages end in a problem statement or domain ID.
+  const id = pathname.split("/").filter(Boolean).at(-1);
+  const ps = findProblemStatement(id);
+  if (ps) return page(ps.title, `${ps.id}: ${ps.title}`);
+  const domain = findDomain(id);
+  if (domain) return page(domain.name, domain.description);
+  return page("Page not found");
+}
+
+/** Keeps the document title and description in step with the public route. */
+export function usePageMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const { title, description } = metaFor(pathname);
+    document.title = title;
+    for (const [selector, value] of [
+      ['meta[name="description"]', description],
+      ['meta[property="og:title"]', title],
+      ['meta[property="og:description"]', description],
+    ]) {
+      document.querySelector(selector!)?.setAttribute("content", value!);
+    }
+  }, [pathname]);
+}

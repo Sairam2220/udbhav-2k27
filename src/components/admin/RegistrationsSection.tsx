@@ -7,20 +7,22 @@ import {
   adminInputClass,
   adminLabelClass,
 } from "@/components/admin/AdminShell";
+import { Pager, usePager } from "@/components/admin/Pager";
 import {
   adminApi,
   downloadCsv,
   formatDate,
   formatDateTime,
+  paymentsByTeam,
   type AdminMemberRow,
   type AdminPaymentRow,
   type AdminTeamRow,
 } from "@/lib/adminApi";
 import {
-  OFFICIAL_DOMAINS,
-  getDomainById,
-  getProblemStatementById,
-} from "@/data/problemStatements";
+  ALL_DOMAINS,
+  findDomain,
+  findProblemStatement,
+} from "@/data/heroDomains";
 import { memberHeading, PAYMENT_STATUS_LABELS } from "@/lib/registration/data";
 import type { PaymentStatus } from "@/lib/registration/data";
 
@@ -33,7 +35,7 @@ interface Props {
   onRefresh: () => void;
 }
 
-export function RegistrationsSection({ data }: Props) {
+export function RegistrationsSection({ data, onRefresh }: Props) {
   const [search, setSearch] = useState("");
   const [domain, setDomain] = useState("all");
   const [status, setStatus] = useState("all");
@@ -41,11 +43,27 @@ export function RegistrationsSection({ data }: Props) {
   const [dateTo, setDateTo] = useState("");
   const [selectedTeam, setSelectedTeam] = useState<AdminTeamRow | null>(null);
 
-  const paymentByTeam = useMemo(() => {
-    const m = new Map<string, AdminPaymentRow>();
-    for (const p of data.payments) m.set(p.team_id, p);
-    return m;
-  }, [data.payments]);
+  const [shortlist, setShortlist] = useState("all");
+  const [busyTeam, setBusyTeam] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const paymentByTeam = useMemo(
+    () => paymentsByTeam(data.payments, 1),
+    [data.payments],
+  );
+  const round2ByTeam = useMemo(
+    () => paymentsByTeam(data.payments, 2),
+    [data.payments],
+  );
+
+  const handleShortlist = async (team: AdminTeamRow) => {
+    setBusyTeam(team.id);
+    setError(null);
+    const res = await adminApi.teamShortlist(team.id, !team.shortlisted_at);
+    setBusyTeam(null);
+    if (res.ok) onRefresh();
+    else setError(res.errors[0] ?? "Could not update the shortlist.");
+  };
 
   const leadersByTeam = useMemo(() => {
     const m = new Map<string, AdminMemberRow>();
@@ -81,13 +99,20 @@ export function RegistrationsSection({ data }: Props) {
         const matchesDomain = domain === "all" || t.domain_id === domain;
         const matchesStatus =
           status === "all" || (pay?.payment_status ?? "pending") === status;
-        const created = t.created_at.slice(0, 10);
+        const matchesShortlist =
+          shortlist === "all" ||
+          Boolean(t.shortlisted_at) === (shortlist === "yes");
+        // The date picker means calendar days in India.
+        const created = new Date(t.created_at).toLocaleDateString("en-CA", {
+          timeZone: "Asia/Kolkata",
+        });
         const matchesFrom = !dateFrom || created >= dateFrom;
         const matchesTo = !dateTo || created <= dateTo;
         return (
           matchesQuery &&
           matchesDomain &&
           matchesStatus &&
+          matchesShortlist &&
           matchesFrom &&
           matchesTo
         );
@@ -100,14 +125,17 @@ export function RegistrationsSection({ data }: Props) {
     search,
     domain,
     status,
+    shortlist,
     dateFrom,
     dateTo,
   ]);
+  const { pageRows, pager } = usePager(filtered);
 
   const clearFilters = () => {
     setSearch("");
     setDomain("all");
     setStatus("all");
+    setShortlist("all");
     setDateFrom("");
     setDateTo("");
   };
@@ -124,24 +152,36 @@ export function RegistrationsSection({ data }: Props) {
         "PS ID",
         "Problem Statement",
         "Registration Date",
-        "Payment Status",
+        "Round 1 Payment",
+        "Round 1 Amount",
+        "Shortlisted for Round 2",
+        "Round 2 Payment",
+        "Round 2 Amount",
       ],
       ...filtered.map((t) => {
         const leader = leadersByTeam.get(t.id);
         const pay = paymentByTeam.get(t.id);
+        const round2 = round2ByTeam.get(t.id);
         return [
           t.team_id,
           t.team_name,
           t.team_size,
           leader?.full_name ?? "",
           leader?.email ?? "",
-          getDomainById(t.domain_id)?.name ?? t.domain_id,
+          findDomain(t.domain_id)?.name ?? t.domain_id,
           t.problem_statement_id,
-          getProblemStatementById(t.problem_statement_id)?.title ?? "",
+          findProblemStatement(t.problem_statement_id)?.title ?? "",
           t.created_at,
           PAYMENT_STATUS_LABELS[
             (pay?.payment_status ?? "pending") as PaymentStatus
           ] ?? "Pending",
+          pay?.amount ?? "",
+          t.shortlisted_at ? "Yes" : "No",
+          round2
+            ? (PAYMENT_STATUS_LABELS[round2.payment_status as PaymentStatus] ??
+              round2.payment_status)
+            : "",
+          round2?.amount ?? "",
         ];
       }),
     ];
@@ -195,6 +235,7 @@ export function RegistrationsSection({ data }: Props) {
 
   return (
     <div className="space-y-5">
+      {error ? <Alert tone="error">{error}</Alert> : null}
       <AdminCard
         title="Team Registrations"
         subtitle={`${filtered.length} of ${data.teams.length} teams`}
@@ -219,7 +260,7 @@ export function RegistrationsSection({ data }: Props) {
           </>
         }
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
             <label htmlFor="reg-search" className={adminLabelClass}>
               Search
@@ -250,7 +291,7 @@ export function RegistrationsSection({ data }: Props) {
               className={adminInputClass}
             >
               <option value="all">All domains</option>
-              {OFFICIAL_DOMAINS.map((d) => (
+              {ALL_DOMAINS.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.shortName}
                 </option>
@@ -259,7 +300,7 @@ export function RegistrationsSection({ data }: Props) {
           </div>
           <div>
             <label htmlFor="reg-status" className={adminLabelClass}>
-              Payment Status
+              Round 1 Payment
             </label>
             <select
               id="reg-status"
@@ -274,7 +315,22 @@ export function RegistrationsSection({ data }: Props) {
               <option value="rejected">Rejected</option>
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label htmlFor="reg-shortlist" className={adminLabelClass}>
+              Round 2
+            </label>
+            <select
+              id="reg-shortlist"
+              value={shortlist}
+              onChange={(e) => setShortlist(e.target.value)}
+              className={adminInputClass}
+            >
+              <option value="all">All teams</option>
+              <option value="yes">Shortlisted</option>
+              <option value="no">Not shortlisted</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2 lg:col-span-2">
             <div>
               <label htmlFor="reg-from" className={adminLabelClass}>
                 From
@@ -304,6 +360,7 @@ export function RegistrationsSection({ data }: Props) {
         {(search ||
           domain !== "all" ||
           status !== "all" ||
+          shortlist !== "all" ||
           dateFrom ||
           dateTo) && (
           <button
@@ -328,7 +385,8 @@ export function RegistrationsSection({ data }: Props) {
                 <th className="px-3 py-3 font-medium">Domain</th>
                 <th className="px-3 py-3 font-medium">PS ID</th>
                 <th className="px-3 py-3 font-medium">Registered</th>
-                <th className="px-3 py-3 font-medium">Payment</th>
+                <th className="px-3 py-3 font-medium">Round 1 Payment</th>
+                <th className="px-3 py-3 font-medium">Round 2</th>
                 <th className="px-3 py-3 font-medium text-right">Details</th>
               </tr>
             </thead>
@@ -336,7 +394,7 @@ export function RegistrationsSection({ data }: Props) {
               {filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={10}
+                    colSpan={11}
                     className="px-3 py-10 text-center text-sm text-slate-500"
                   >
                     {data.teams.length === 0
@@ -345,7 +403,8 @@ export function RegistrationsSection({ data }: Props) {
                   </td>
                 </tr>
               ) : (
-                filtered.map((t) => {
+                pageRows.map((t) => {
+                  const round2 = round2ByTeam.get(t.id);
                   const leader = leadersByTeam.get(t.id);
                   const pay = paymentByTeam.get(t.id);
                   return (
@@ -353,7 +412,7 @@ export function RegistrationsSection({ data }: Props) {
                       key={t.id}
                       className="border-t border-slate-800/70 hover:bg-slate-800/30"
                     >
-                      <td className="px-3 py-2.5 font-mono text-xs text-emerald-300">
+                      <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-emerald-300">
                         {t.team_id}
                       </td>
                       <td className="px-3 py-2.5 font-medium text-slate-100">
@@ -369,7 +428,7 @@ export function RegistrationsSection({ data }: Props) {
                         {leader?.email ?? "—"}
                       </td>
                       <td className="px-3 py-2.5 text-slate-300">
-                        {getDomainById(t.domain_id)?.shortName ?? t.domain_id}
+                        {findDomain(t.domain_id)?.shortName ?? t.domain_id}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-xs text-slate-300">
                         {t.problem_statement_id}
@@ -381,6 +440,22 @@ export function RegistrationsSection({ data }: Props) {
                         <StatusBadge
                           status={pay?.payment_status ?? "pending"}
                         />
+                      </td>
+                      <td className="px-3 py-2.5">
+                        {round2 ? (
+                          <StatusBadge status={round2.payment_status} />
+                        ) : t.registration_status === "confirmed" ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleShortlist(t)}
+                            disabled={busyTeam === t.id}
+                            className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-slate-200 hover:border-emerald-500/40 hover:text-emerald-300 disabled:opacity-50"
+                          >
+                            {t.shortlisted_at ? "Undo shortlist" : "Shortlist"}
+                          </button>
+                        ) : (
+                          <span className="text-slate-500">—</span>
+                        )}
                       </td>
                       <td className="px-3 py-2.5 text-right">
                         <button
@@ -399,6 +474,7 @@ export function RegistrationsSection({ data }: Props) {
             </tbody>
           </table>
         </div>
+        <Pager {...pager} />
       </AdminCard>
 
       {selectedTeam ? (
@@ -406,6 +482,7 @@ export function RegistrationsSection({ data }: Props) {
           team={selectedTeam}
           members={membersByTeam.get(selectedTeam.id) ?? []}
           payment={paymentByTeam.get(selectedTeam.id) ?? null}
+          round2Payment={round2ByTeam.get(selectedTeam.id) ?? null}
           onClose={() => setSelectedTeam(null)}
         />
       ) : null}
@@ -417,15 +494,17 @@ function TeamDetailModal({
   team,
   members,
   payment,
+  round2Payment,
   onClose,
 }: {
   team: AdminTeamRow;
   members: AdminMemberRow[];
   payment: AdminPaymentRow | null;
+  round2Payment: AdminPaymentRow | null;
   onClose: () => void;
 }) {
-  const domain = getDomainById(team.domain_id);
-  const ps = getProblemStatementById(team.problem_statement_id);
+  const domain = findDomain(team.domain_id);
+  const ps = findProblemStatement(team.problem_statement_id);
   return (
     <div
       className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto p-4 sm:p-8"
@@ -470,13 +549,30 @@ function TeamDetailModal({
           />
           <InfoTile label="Team Size" value={`${team.team_size} members`} />
           <InfoTile
-            label="Payment Status"
+            label="Round 1 Payment"
             value={
               PAYMENT_STATUS_LABELS[
                 (payment?.payment_status ?? "pending") as PaymentStatus
               ] ?? "Pending"
             }
             sub={payment?.amount != null ? `₹${payment.amount}` : undefined}
+          />
+          <InfoTile
+            label="Round 2 Payment"
+            value={
+              round2Payment
+                ? (PAYMENT_STATUS_LABELS[
+                    round2Payment.payment_status as PaymentStatus
+                  ] ?? round2Payment.payment_status)
+                : team.shortlisted_at
+                  ? "Shortlisted, not paid yet"
+                  : "Not shortlisted"
+            }
+            sub={
+              round2Payment?.amount != null
+                ? `₹${round2Payment.amount}`
+                : undefined
+            }
           />
         </div>
 
@@ -565,7 +661,3 @@ function DetailRow({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
-
-// Imported here to avoid an unused-import lint at the top in some setups.
-void adminApi;
-void Alert;

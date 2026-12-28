@@ -80,7 +80,10 @@ export async function requireCoordinator(
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) {
-    console.error("requireCoordinator: coordinators lookup failed", error.message);
+    console.error(
+      "requireCoordinator: coordinators lookup failed",
+      error.message,
+    );
     throw new Error("COORDINATOR_LOOKUP_FAILED");
   }
   if (!data || !data.is_active) return null;

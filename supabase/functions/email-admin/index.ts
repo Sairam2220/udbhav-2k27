@@ -120,24 +120,30 @@ Deno.serve(async (req) => {
         }
 
         // Delivery statistics across ALL logs (not just the filtered page).
-        const { data: statRows, error: statErr } = await admin
-          .from("email_logs")
-          .select("status");
+        // Counted in the database so the totals stay right past 1000 rows.
+        const counts = await Promise.all(
+          statuses.map((value) =>
+            admin
+              .from("email_logs")
+              .select("id", { count: "exact", head: true })
+              .eq("status", value),
+          ),
+        );
+        const statErr = counts.find((c) => c.error)?.error;
         if (statErr) {
           console.error("email_logs stats failed", statErr);
           return errorResponse("Could not load email statistics.", 500);
         }
+        const [pending, sending, sent, failed] = counts.map(
+          (c) => c.count ?? 0,
+        );
         const stats = {
-          total: statRows?.length ?? 0,
-          pending: 0,
-          sending: 0,
-          sent: 0,
-          failed: 0,
+          total: pending + sending + sent + failed,
+          pending,
+          sending,
+          sent,
+          failed,
         };
-        for (const r of statRows ?? []) {
-          const key = String(r.status) as keyof typeof stats;
-          if (key in stats && key !== "total") stats[key] += 1;
-        }
 
         return jsonResponse({
           ok: true,

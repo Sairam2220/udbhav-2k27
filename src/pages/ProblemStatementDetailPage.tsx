@@ -109,19 +109,19 @@ export function ProblemStatementDetailPage() {
 
   return (
     <div
-      className="domain-scope relative flex flex-1 flex-col bg-obsidian"
+      className="domain-scope relative flex flex-1 flex-col"
       style={domainStyleVars(theme)}
     >
       <section className="relative flex-1 overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-24">
         {domain ? (
           <>
             <div
-              className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-20"
+              className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-45"
               style={{ backgroundImage: `url('${domain.image}')` }}
               aria-hidden="true"
             />
             <div
-              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-obsidian via-[#030b07]/85 to-obsidian"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-obsidian/55 via-obsidian/35 to-transparent"
               aria-hidden="true"
             />
           </>
@@ -168,7 +168,7 @@ export function ProblemStatementDetailPage() {
           />
 
           {/* Main Problem Card — accented in the statement's domain colour */}
-          <article className="relative overflow-hidden rounded-3xl border bg-[linear-gradient(180deg,rgba(9,24,17,0.82)_0%,rgba(4,12,8,0.92)_100%)] p-7 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)] sm:p-10 lg:p-12">
+          <article className="relative overflow-hidden rounded-3xl border border-[color:rgb(var(--d-rgb)/0.35)] bg-[linear-gradient(180deg,rgba(9,24,17,0.82)_0%,rgba(4,12,8,0.92)_100%)] p-7 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)] sm:p-10 lg:p-12">
             <span
               aria-hidden="true"
               className="domain-hairline pointer-events-none absolute inset-x-0 top-0 h-px"
@@ -216,7 +216,7 @@ export function ProblemStatementDetailPage() {
                 className="font-mono text-xs font-medium tracking-[0.18em] uppercase transition-opacity hover:opacity-80"
                 style={{ color: "var(--d-primary)" }}
               >
-                {ps.domainName} ({ps.domainCode})
+                {domain?.name ?? ps.domainName} · {ps.domainCode}
               </Link>
             </div>
 

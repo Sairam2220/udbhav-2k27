@@ -1,17 +1,9 @@
 import { useMemo, useState } from "react";
-import { Camera, ImageIcon, Maximize2 } from "lucide-react";
+import { Camera, Maximize2 } from "lucide-react";
 import { GALLERY_PHOTOS } from "@/data/gallery";
 import { GalleryLightbox } from "@/components/ui/GalleryLightbox";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { EnergySparks } from "@/components/ui/EnergyField";
 import { useReveal } from "@/hooks/useReveal";
-
-const GALLERY_SPARKS = [
-  { left: "8%", top: "18%", size: 2, delay: "0s", duration: "5.6s" },
-  { left: "32%", top: "76%", size: 2.5, delay: "1.5s", duration: "6.2s" },
-  { left: "68%", top: "14%", size: 2, delay: "2.7s", duration: "5.8s" },
-  { left: "92%", top: "62%", size: 2.5, delay: "0.9s", duration: "6.4s" },
-] as const;
 
 /**
  * Homepage gallery — the SRKR CSI Club event photographs moved from the old
@@ -39,36 +31,15 @@ export function HomeGallery() {
     <section
       ref={ref}
       id="home-gallery"
-      className="relative overflow-hidden border-t border-emerald-400/12 bg-[linear-gradient(160deg,#020c09_0%,#052018_45%,#03140f_100%)] py-20 sm:py-28"
+      className="surface-rock relative overflow-hidden py-16 sm:py-24"
     >
-      {/* Section 05 atmosphere */}
-      <div
-        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-[0.1]"
-        style={{ backgroundImage: "url('/images/section-bg.jpg')" }}
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#030b07]/88 via-[#04160f]/80 to-[#020806]"
-        aria-hidden="true"
-      />
-      <div
-        className="animate-aurora pointer-events-none absolute top-1/2 left-1/2 h-[30rem] w-[52rem] max-w-[130vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(52,211,153,0.14),rgba(15,90,60,0.08)_50%,transparent_74%)] blur-[90px]"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-0 bg-tech-dots opacity-40"
-        aria-hidden="true"
-      />
-      <EnergySparks sparks={GALLERY_SPARKS} />
-
       <div
         className={`reveal relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10 ${
           isVisible ? "is-visible" : ""
         }`}
       >
         <SectionHeading
-          eyebrow="04 // Event Gallery"
-          title="Moments from SRKR CSI Club."
+          title="Our Moments"
           description="A curated look at the hackathons, workshops and energy behind the club."
           align="center"
         />
@@ -107,7 +78,7 @@ export function HomeGallery() {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-5 lg:gap-6">
-              {GALLERY_PHOTOS.map((slot, index) => (
+              {GALLERY_PHOTOS.slice(0, 6).map((slot) => (
                 <div
                   key={slot.id}
                   className="reveal-child gallery-card surface-card group relative flex aspect-[16/10] w-full flex-col items-center justify-center overflow-hidden rounded-2xl border-dashed p-4 text-center sm:rounded-3xl sm:p-5"
@@ -127,28 +98,13 @@ export function HomeGallery() {
                       aria-hidden="true"
                     />
                   </span>
-                  <p className="mt-3 font-mono text-[10px] font-medium tracking-[0.2em] text-emerald-300/80 uppercase">
-                    Photo {String(index + 1).padStart(2, "0")}
-                  </p>
-                  <p className="mt-1.5 hidden text-xs text-sage-dim sm:block">
-                    Archive slot
+                  <p className="mt-3 text-sm text-sage-muted">
+                    Photo coming soon
                   </p>
                 </div>
               ))}
             </div>
           )}
-        </div>
-
-        <div className="mt-12 flex flex-col items-center gap-4 text-center">
-          <p className="inline-flex items-center gap-2 font-mono text-[11px] tracking-wide text-sage-dim">
-            <ImageIcon
-              className="h-4 w-4 text-emerald-400/70"
-              aria-hidden="true"
-            />
-            {hasAnyRealPhotos
-              ? `${realPhotos.length} verified event photograph${realPhotos.length === 1 ? "" : "s"}`
-              : "Verified SRKR CSI Club event photos will appear here as the archive is curated."}
-          </p>
         </div>
       </div>
 

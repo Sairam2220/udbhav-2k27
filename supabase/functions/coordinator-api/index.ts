@@ -2,17 +2,20 @@
 // Restricted gateway for the /task_adder interface. Verifies the caller's
 // Supabase Auth JWT and confirms an ACTIVE coordinators row before doing any
 // work. Coordinators can only submit and manage their OWN pending tasks.
+// They can view (never change) teams in the domains an admin assigned to them.
 // They cannot approve, publish, read other coordinators' tasks, or touch
 // anything outside their own rows.
 //
 // Actions (POST JSON, { action }):
 //   me              — profile + summary counts
+//   teams_list      — teams in the caller's admin-assigned domains (read-only)
 //   tasks_list      — only the caller's own tasks
 //   task_create     — submit a new task (status = pending)
 //   task_update     — edit one of the caller's own PENDING tasks
 //   task_withdraw   — withdraw one of the caller's own PENDING tasks
 //   attachment_url  — short-lived signed URL for an attachment on own task
 
+import { fetchAll } from "../_shared/db.ts";
 import {
   errorResponse,
   forbidden,
@@ -134,7 +137,9 @@ Deno.serve(async (req) => {
       case "me": {
         const { data, error } = await admin
           .from("coordinators")
-          .select("id, email, full_name, phone, is_active, created_at")
+          .select(
+            "id, email, full_name, phone, is_active, assigned_domains, created_at",
+          )
           .eq("id", coord.id)
           .single();
         if (error) return errorResponse("Could not load profile.", 500);
@@ -156,6 +161,32 @@ Deno.serve(async (req) => {
             withdrawn: list.filter((t) => t.status === "withdrawn").length,
           },
         });
+      }
+
+      case "teams_list": {
+        // Read-only view of teams in the caller's assigned domains. Contact
+        // details, registration numbers and payment data are not included.
+        const { data: me, error: meErr } = await admin
+          .from("coordinators")
+          .select("assigned_domains")
+          .eq("id", coord.id)
+          .single();
+        if (meErr) return errorResponse("Could not load your domains.", 500);
+        const domains: string[] = me.assigned_domains ?? [];
+        if (domains.length === 0) return jsonResponse({ ok: true, teams: [] });
+        const { data, error } = await fetchAll((from, to) =>
+          admin
+            .from("teams")
+            .select(
+              "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, created_at, team_members(member_number, full_name, year_of_study, branch, college_type, college_name)",
+            )
+            .in("domain_id", domains)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        );
+        if (error) return errorResponse("Could not load teams.", 500);
+        return jsonResponse({ ok: true, teams: data ?? [] });
       }
 
       case "tasks_list": {

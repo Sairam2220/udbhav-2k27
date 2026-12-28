@@ -1,8 +1,21 @@
 import { useEffect, useState } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { NAV_ITEMS, siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
+
+/** A page link is active on its page; a section link only with its hash. */
+function isNavActive(to: string, pathname: string, hash: string): boolean {
+  const [path = "", section] = to.split("#");
+  if (section) return pathname === path && hash === `#${section}`;
+  if (path === ROUTES.HOME) {
+    return (
+      pathname === path &&
+      !NAV_ITEMS.some((item) => hash !== "" && item.to.endsWith(hash))
+    );
+  }
+  return pathname === path || pathname.startsWith(`${path}/`);
+}
 
 /**
  * Sticky top navigation.
@@ -23,7 +36,7 @@ export function Navbar() {
 
   useEffect(() => {
     setMenuOpen(false);
-  }, [location.pathname]);
+  }, [location.key]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -38,17 +51,17 @@ export function Navbar() {
     <header
       className={`sticky top-0 z-50 w-full transition-all duration-300 ${
         scrolled || menuOpen
-          ? "border-b border-emerald-400/15 bg-[#020705]/88 backdrop-blur-xl"
-          : "border-b border-emerald-400/8 bg-[#020705]/55 backdrop-blur-md"
+          ? "bg-[#06251b]/92 backdrop-blur-xl"
+          : "bg-[#06251b]/60 backdrop-blur-md"
       }`}
     >
       <div className="mx-auto max-w-[90rem] px-4 sm:px-6 lg:px-10">
-        <div className="flex h-[4.5rem] items-center justify-between gap-4 sm:h-20">
+        <div className="flex h-[4.5rem] items-center justify-between gap-2 min-[400px]:gap-4 sm:h-20">
           {/* LEFT: SRKR crest (enlarged) + college identity */}
           <Link
             to={ROUTES.HOME}
             aria-label={`${siteConfig.organizer} — Home`}
-            className="group inline-flex min-w-0 shrink-0 items-center gap-3"
+            className="group inline-flex min-w-0 items-center gap-2 min-[400px]:gap-3 sm:shrink-0"
           >
             <img
               src="/images/logo-srkr.png"
@@ -58,7 +71,7 @@ export function Navbar() {
               className="h-11 w-11 object-contain drop-shadow-[0_0_14px_rgba(16,185,129,0.45)] transition-transform duration-300 group-hover:scale-105 sm:h-14 sm:w-14"
             />
             <span className="flex min-w-0 flex-col leading-tight">
-              <span className="font-display text-[10px] font-semibold tracking-[0.18em] text-emerald-300/90 uppercase sm:text-[11px]">
+              <span className="font-display text-[10px] font-semibold tracking-[0.1em] min-[400px]:tracking-[0.18em] text-emerald-300/90 uppercase sm:text-[11px]">
                 {siteConfig.collegeName}
               </span>
               <span className="hidden truncate text-[11px] font-medium text-sage-muted sm:block">
@@ -68,40 +81,41 @@ export function Navbar() {
           </Link>
 
           {/* RIGHT cluster: desktop nav + club identity; mobile menu toggle */}
-          <div className="flex items-center gap-4 lg:gap-6">
+          <div className="flex shrink-0 items-center gap-3 min-[400px]:gap-4 lg:gap-6">
             {/* Desktop primary navigation */}
             <nav
               aria-label="Primary"
               className="hidden items-center gap-0.5 xl:flex"
             >
-              {NAV_ITEMS.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === ROUTES.HOME}
-                  className={({ isActive }) =>
-                    `group relative px-3 py-2 text-[13px] font-medium tracking-wide whitespace-nowrap transition-colors duration-200 ${
+              {NAV_ITEMS.map((item) => {
+                const isActive = isNavActive(
+                  item.to,
+                  location.pathname,
+                  location.hash,
+                );
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    aria-current={isActive ? "page" : undefined}
+                    className={`group relative px-3 py-2 text-[13px] font-medium tracking-wide whitespace-nowrap transition-colors duration-200 ${
                       isActive
                         ? "text-emerald-300"
                         : "text-sage-muted hover:text-sage-bright"
-                    }`
-                  }
-                >
-                  {({ isActive }) => (
-                    <>
-                      <span>{item.label}</span>
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute right-3 bottom-0.5 left-3 h-px bg-gradient-to-r from-transparent via-emerald-400 to-transparent transition-all duration-300 ${
-                          isActive
-                            ? "scale-x-100 opacity-100"
-                            : "scale-x-0 opacity-0 group-hover:scale-x-75 group-hover:opacity-60"
-                        }`}
-                      />
-                    </>
-                  )}
-                </NavLink>
-              ))}
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute right-3 bottom-0.5 left-3 h-px bg-gradient-to-r from-transparent via-emerald-400 to-transparent transition-all duration-300 ${
+                        isActive
+                          ? "scale-x-100 opacity-100"
+                          : "scale-x-0 opacity-0 group-hover:scale-x-75 group-hover:opacity-60"
+                      }`}
+                    />
+                  </Link>
+                );
+              })}
             </nav>
 
             {/* Desktop Register Now — prominent emerald pill in the main navbar, same flow as the fixed pill */}
@@ -164,32 +178,37 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Navigation Drawer */}
+      {/* Mobile drawer: overlays the page, so closing it never shifts the content */}
       <nav
         id="mobile-navigation"
         aria-label="Mobile"
-        className={`overflow-hidden border-t border-emerald-400/10 bg-[#020705]/95 backdrop-blur-xl transition-[max-height,opacity] duration-300 ease-out xl:hidden ${
-          menuOpen ? "max-h-[32rem] opacity-100" : "max-h-0 opacity-0"
+        className={`absolute inset-x-0 top-full overflow-hidden border-emerald-400/10 bg-[#06251b] transition-[max-height,opacity] duration-300 ease-out xl:hidden ${
+          menuOpen ? "max-h-[32rem] border-t opacity-100" : "max-h-0 opacity-0"
         }`}
       >
         <div className="mx-auto flex max-w-[90rem] flex-col gap-1 px-4 py-4 sm:px-6">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === ROUTES.HOME}
-              tabIndex={menuOpen ? 0 : -1}
-              className={({ isActive }) =>
-                `rounded-xl px-4 py-3 text-sm font-medium transition-colors duration-200 ${
+          {NAV_ITEMS.map((item) => {
+            const isActive = isNavActive(
+              item.to,
+              location.pathname,
+              location.hash,
+            );
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={isActive ? "page" : undefined}
+                tabIndex={menuOpen ? 0 : -1}
+                className={`rounded-xl px-4 py-3 text-sm font-medium transition-colors duration-200 ${
                   isActive
                     ? "border border-emerald-400/25 bg-emerald-500/10 text-emerald-300"
                     : "border border-transparent text-sage-muted hover:bg-emerald-950/50 hover:text-sage-bright"
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
           <Link
             to={ROUTES.REGISTER}
             aria-label="Register Now for UDBHAV 2K27"

@@ -21,30 +21,37 @@ export const siteConfig = {
   copyrightYear: 2027,
 
   // Official configurable event facts — update here if any details change.
-  // Missing venue/schedule details are intentionally left unset (null) rather than invented.
+  // Missing schedule details are intentionally left unset (null) rather than invented.
   event: {
     dates: "19th–20th February",
     dateShort: "19–20 February",
+    /**
+     * Countdown target. The reporting time is not announced yet, so this is the
+     * start of the first event day (IST). Set VITE_EVENT_START once it is known.
+     */
+    startsAt:
+      (import.meta.env.VITE_EVENT_START as string | undefined) ||
+      "2027-02-19T00:00:00+05:30",
+    endsAt: "2027-02-21T00:00:00+05:30",
     teamSize: "4–6 Members",
     teamSizeShort: "4–6",
     prizePoolAmount: "₹60,000",
-    venue: null as string | null,
     scheduleNote:
-      "Detailed venue information, reporting times, and round-wise schedule will be officially announced closer to the event.",
+      "Reporting times will be officially announced closer to the event.",
     rounds: [
       {
-        number: "01",
         label: "Round 1",
-        title: "Ideation & Concept Screening",
+        title: "Online PPT Submission",
+        fee: "₹50 per member",
         summary:
-          "Teams choose one of the five official domains, define a clear problem approach, and present their proposed idea and roadmap for shortlisting.",
+          "Participants submit their innovative ideas through PPT. Ideas are reviewed based on innovation, feasibility, and impact. Shortlisted teams advance to the next round.",
       },
       {
-        number: "02",
         label: "Round 2",
-        title: "Build Sprint & Final Showcase",
+        title: "Build Your Prototype & Showcase",
+        fee: "₹800 per team",
         summary:
-          "Shortlisted squads build a working prototype, refine it through focused iteration, and deliver a live demonstration before the judging panel.",
+          "Shortlisted teams develop working prototypes and present them to the evaluation panel.",
       },
     ],
   },
@@ -53,26 +60,21 @@ export const siteConfig = {
   prizePool: {
     amount: "₹60,000" as string | null,
     teaserLabel: "To Be Announced",
-    subtitle:
-      "Exciting cash rewards, recognition, and opportunities for standout teams.",
     tiers: [
       { label: "Champion Award", detail: "Grand Prize & Trophy" },
       { label: "Runner-Up Awards", detail: "Cash Rewards & Recognition" },
-      { label: "Special Tracks", detail: "Domain Excellence Honors" },
+      { label: "Special Prizes", detail: "Domain Excellence Honors" },
     ],
   },
 
-  /**
-   * Official contact details (source: https://srkrcodingclub.in).
-   * The club identity of the event remains SRKR CSI Club.
-   */
+  /** Official event contact details. */
   contact: {
-    email: "srkrcsiofficial@gmail.com" as string | null,
+    email: "srkreccsibody@gmail.com" as string | null,
     phones: [
       { label: "Phone 1", value: "+91 8500216667" },
       { label: "Phone 2", value: "+91 7997266366" },
     ] as readonly { label: string; value: string }[],
-    location: "SRKR Engineering College, Bhimavaram",
+    location: "IT Block, SRKR Engineering College, Bhimavaram",
   },
 
   /**
@@ -89,5 +91,6 @@ export const siteConfig = {
 export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Home", to: ROUTES.HOME },
   { label: "Problem Statements", to: ROUTES.DOMAINS },
+  { label: "Important Dates", to: ROUTES.IMPORTANT_DATES },
   { label: "Our Team", to: ROUTES.TEAM },
 ] as const;

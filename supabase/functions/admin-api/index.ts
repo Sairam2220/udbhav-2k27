@@ -27,6 +27,7 @@
 //   feature_set           — select sample_ppt / tasks / none
 //   audit_list            — recent audit log
 
+import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import {
   errorResponse,
@@ -36,6 +37,7 @@ import {
   requireAdmin,
   serviceClient,
 } from "../_shared/auth.ts";
+import { fetchAll, todayInIndia } from "../_shared/db.ts";
 import { triggerN8nEvent } from "../_shared/n8n.ts";
 
 const PPT_BUCKET = "sample-ppt";
@@ -111,7 +113,7 @@ async function audit(
 /** Public-visibility resolution for the homepage feature slot (shared logic). */
 async function resolveFeature(admin: ReturnType<typeof serviceClient>) {
   const nowIso = new Date().toISOString();
-  const today = nowIso.slice(0, 10);
+  const today = todayInIndia();
 
   const { data: cfg } = await admin
     .from("homepage_feature")
@@ -119,9 +121,7 @@ async function resolveFeature(admin: ReturnType<typeof serviceClient>) {
     .eq("id", 1)
     .maybeSingle();
   const selected = (cfg?.selected_feature ?? "none") as
-    | "sample_ppt"
-    | "tasks"
-    | "none";
+    "sample_ppt" | "tasks" | "none";
   const fallback = Boolean(cfg?.fallback_to_other ?? true);
 
   const { data: ppts } = await admin
@@ -190,13 +190,19 @@ Deno.serve(async (req) => {
       /* ---------------- overview / analytics / export ---------------- */
       case "overview": {
         const [teamsRes, paymentsRes, membersRes] = await Promise.all([
-          admin
-            .from("teams")
-            .select(
-              "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, created_at",
-            ),
-          admin.from("payments").select("id, team_id, amount, payment_status"),
-          admin.from("team_members").select("id, team_id, member_number"),
+          fetchAll((a, b) =>
+            admin.from("teams").select("id").order("id").range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("payments")
+              .select("id, amount, payment_status, round")
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin.from("team_members").select("id").order("id").range(a, b),
+          ),
         ]);
         if (teamsRes.error || paymentsRes.error || membersRes.error) {
           return errorResponse("Could not load overview.", 500);
@@ -207,10 +213,12 @@ Deno.serve(async (req) => {
         const approved = payments.filter(
           (p) => p.payment_status === "approved",
         );
-        const revenue = approved.reduce(
-          (sum, p) => sum + Number(p.amount ?? 0),
-          0,
-        );
+        const revenueOf = (round: number) =>
+          approved
+            .filter((p) => p.round === round)
+            .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+        const round1Revenue = revenueOf(1);
+        const round2Revenue = revenueOf(2);
         return jsonResponse({
           ok: true,
           stats: {
@@ -225,20 +233,37 @@ Deno.serve(async (req) => {
             rejectedPayments: payments.filter(
               (p) => p.payment_status === "rejected",
             ).length,
-            totalRevenue: revenue,
+            round1Revenue,
+            round2Revenue,
+            totalRevenue: round1Revenue + round2Revenue,
           },
         });
       }
 
       case "analytics": {
         const [teamsRes, paymentsRes, membersRes] = await Promise.all([
-          admin
-            .from("teams")
-            .select(
-              "id, team_id, team_size, domain_id, problem_statement_id, registration_status, created_at",
-            ),
-          admin.from("payments").select("team_id, amount, payment_status"),
-          admin.from("team_members").select("id, team_id, member_number"),
+          fetchAll((a, b) =>
+            admin
+              .from("teams")
+              .select("id, domain_id, problem_statement_id")
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("payments")
+              .select("team_id, amount, payment_status")
+              .eq("round", 1)
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("team_members")
+              .select("team_id")
+              .order("id")
+              .range(a, b),
+          ),
         ]);
         if (teamsRes.error || paymentsRes.error || membersRes.error) {
           return errorResponse("Could not load analytics.", 500);
@@ -308,21 +333,33 @@ Deno.serve(async (req) => {
 
       case "export": {
         const [teamsRes, membersRes, paymentsRes] = await Promise.all([
-          admin
-            .from("teams")
-            .select(
-              "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, created_at",
-            )
-            .order("created_at", { ascending: false }),
-          admin
-            .from("team_members")
-            .select("*")
-            .order("member_number", { ascending: true }),
-          admin
-            .from("payments")
-            .select(
-              "id, team_id, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, created_at",
-            ),
+          fetchAll((a, b) =>
+            admin
+              .from("teams")
+              .select(
+                "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
+              )
+              .order("created_at", { ascending: false })
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("team_members")
+              .select("*")
+              .order("member_number", { ascending: true })
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("payments")
+              .select(
+                "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, created_at",
+              )
+              .order("id")
+              .range(a, b),
+          ),
         ]);
         if (teamsRes.error || membersRes.error || paymentsRes.error) {
           return errorResponse("Could not export data.", 500);
@@ -335,12 +372,58 @@ Deno.serve(async (req) => {
         });
       }
 
+      /* ---------------- Round 2 shortlist ---------------- */
+      case "team_shortlist": {
+        const id = s(body.id);
+        if (!id || typeof body.shortlisted !== "boolean")
+          return errorResponse("id and shortlisted are required.", 400);
+        if (!body.shortlisted) {
+          const { data: paid, error: paidErr } = await admin
+            .from("payments")
+            .select("id")
+            .eq("team_id", id)
+            .eq("round", 2)
+            .maybeSingle();
+          if (paidErr) return errorResponse("Could not update the team.", 500);
+          if (paid)
+            return errorResponse(
+              "This team already submitted a Round 2 payment.",
+              409,
+            );
+        }
+        // Only a team whose Round 1 payment is approved can be shortlisted.
+        const { data, error } = await admin
+          .from("teams")
+          .update({
+            shortlisted_at: body.shortlisted ? new Date().toISOString() : null,
+          })
+          .eq("id", id)
+          .eq("registration_status", "confirmed")
+          .select("id, team_id, shortlisted_at")
+          .maybeSingle();
+        if (error) return errorResponse("Could not update the team.", 500);
+        if (!data)
+          return errorResponse(
+            "Approve the team's Round 1 payment before shortlisting it.",
+            409,
+          );
+        await audit(
+          admin,
+          actor,
+          body.shortlisted ? "team_shortlisted" : "team_shortlist_removed",
+          "teams",
+          id,
+          { team_id: data.team_id },
+        );
+        return jsonResponse({ ok: true, team: data });
+      }
+
       /* ---------------- coordinators ---------------- */
       case "coordinators_list": {
         const { data, error } = await admin
           .from("coordinators")
           .select(
-            "id, user_id, email, full_name, phone, is_active, created_at, last_login_at, deactivated_at",
+            "id, user_id, email, full_name, phone, is_active, assigned_domains, created_at, last_login_at, deactivated_at",
           )
           .order("created_at", { ascending: false });
         if (error) return errorResponse("Could not load coordinators.", 500);
@@ -381,7 +464,9 @@ Deno.serve(async (req) => {
             phone: phone || null,
             created_by: actor.id,
           })
-          .select("id, user_id, email, full_name, phone, is_active, created_at")
+          .select(
+            "id, user_id, email, full_name, phone, is_active, assigned_domains, created_at",
+          )
           .single();
         if (rowErr) {
           // roll back the auth user so no orphan account remains
@@ -413,6 +498,15 @@ Deno.serve(async (req) => {
             ? null
             : new Date().toISOString();
         }
+        if (body.assignedDomains !== undefined) {
+          const list = body.assignedDomains;
+          if (
+            !Array.isArray(list) ||
+            !list.every((d) => typeof d === "string" && DOMAIN_IDS.includes(d))
+          )
+            return errorResponse("Unknown domain.", 422);
+          updates.assigned_domains = [...new Set(list)];
+        }
         if (Object.keys(updates).length === 0)
           return errorResponse("Nothing to update.", 400);
         const { data, error } = await admin
@@ -420,7 +514,7 @@ Deno.serve(async (req) => {
           .update(updates)
           .eq("id", id)
           .select(
-            "id, user_id, email, full_name, phone, is_active, created_at, deactivated_at",
+            "id, user_id, email, full_name, phone, is_active, assigned_domains, created_at, deactivated_at",
           )
           .single();
         if (error) return errorResponse("Could not update coordinator.", 500);
@@ -1010,17 +1104,15 @@ Deno.serve(async (req) => {
           typeof body.fallbackToOther === "boolean"
             ? body.fallbackToOther
             : true;
-        const { error } = await admin
-          .from("homepage_feature")
-          .upsert(
-            {
-              id: 1,
-              selected_feature: feature,
-              fallback_to_other: fallback,
-              updated_by: actor.id,
-            },
-            { onConflict: "id" },
-          );
+        const { error } = await admin.from("homepage_feature").upsert(
+          {
+            id: 1,
+            selected_feature: feature,
+            fallback_to_other: fallback,
+            updated_by: actor.id,
+          },
+          { onConflict: "id" },
+        );
         if (error)
           return errorResponse("Could not update homepage feature.", 500);
         await audit(

@@ -44,6 +44,7 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, formatdate, make_msgid
+from html import escape
 from pathlib import Path
 from typing import Any
 
@@ -338,7 +339,7 @@ def build_email(
         f"Congratulations on participating in {event_name} at {college_name}, "
         f"organised by {club_name}.\n\n"
         f"Your participation certificate (ID: {cert.cert_id}) is attached to this "
-        f"email. You can also download it from the certificate link on our website.\n\n"
+        f"email.\n\n"
         f"Team: {cert.team_name}\n"
         f"Certificate ID: {cert.cert_id}\n\n"
         f"Keep this certificate ID for verification.\n\n"
@@ -355,16 +356,16 @@ def build_email(
           <table role="presentation" width="620" cellspacing="0" cellpadding="0" style="max-width:620px;background:#041a13;border:1px solid #0f3d2e;border-radius:16px;overflow:hidden;">
             <tr>
               <td style="padding:28px 32px 8px 32px;">
-                <p style="margin:0;font-size:12px;letter-spacing:3px;color:#6ee7b7;text-transform:uppercase;">{event_name}</p>
+                <p style="margin:0;font-size:12px;letter-spacing:3px;color:#6ee7b7;text-transform:uppercase;">{escape(event_name)}</p>
                 <h1 style="margin:8px 0 0 0;font-size:24px;color:#ecfdf5;">Your Participation Certificate</h1>
               </td>
             </tr>
             <tr>
               <td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
-                <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">{cert.full_name}</strong>,</p>
+                <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">{escape(cert.full_name)}</strong>,</p>
                 <p style="margin:0 0 12px 0;">
-                  Congratulations on participating in <strong>{event_name}</strong> at
-                  {college_name}, organised by {club_name}. Your participation
+                  Congratulations on participating in <strong>{escape(event_name)}</strong> at
+                  {escape(college_name)}, organised by {escape(club_name)}. Your participation
                   certificate is attached to this email.
                 </p>
               </td>
@@ -374,11 +375,11 @@ def build_email(
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="background:#020c09;border-radius:12px;border:1px solid #0f3d2e;">
                   <tr>
                     <td style="color:#94a3b8;font-size:13px;">Certificate ID</td>
-                    <td style="color:#6ee7b7;font-size:13px;font-family:monospace;">{cert.cert_id}</td>
+                    <td style="color:#6ee7b7;font-size:13px;font-family:monospace;">{escape(cert.cert_id)}</td>
                   </tr>
                   <tr>
                     <td style="color:#94a3b8;font-size:13px;">Team</td>
-                    <td style="color:#e2e8f0;font-size:13px;">{cert.team_name}</td>
+                    <td style="color:#e2e8f0;font-size:13px;">{escape(cert.team_name)}</td>
                   </tr>
                 </table>
               </td>
@@ -386,7 +387,7 @@ def build_email(
             <tr>
               <td style="padding:20px 32px 28px 32px;color:#94a3b8;font-size:13px;line-height:1.6;">
                 <p style="margin:0 0 6px 0;">Keep this certificate ID for verification.</p>
-                <p style="margin:0;">Warm regards,<br /><strong style="color:#ecfdf5;">{club_name}</strong><br />{college_name}</p>
+                <p style="margin:0;">Warm regards,<br /><strong style="color:#ecfdf5;">{escape(club_name)}</strong><br />{escape(college_name)}</p>
               </td>
             </tr>
           </table>
@@ -397,8 +398,12 @@ def build_email(
 </html>
 """
 
-    msg.attach(MIMEText(plain, "plain", "utf-8"))
-    msg.attach(MIMEText(html, "html", "utf-8"))
+    # Plain text and HTML are two versions of one body, so they belong in an
+    # "alternative" part; directly under "mixed" some clients show both.
+    alternative = MIMEMultipart("alternative")
+    alternative.attach(MIMEText(plain, "plain", "utf-8"))
+    alternative.attach(MIMEText(html, "html", "utf-8"))
+    msg.attach(alternative)
 
     png_bytes = Path(png_path).read_bytes()
     attachment = MIMEImage(png_bytes, _subtype="png")

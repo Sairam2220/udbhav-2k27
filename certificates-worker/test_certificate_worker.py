@@ -83,7 +83,7 @@ def test_email_attachment(workdir: Path, png_path: str) -> None:
     msg = build_email(cfg, cert, png_path, recipient="participant@example.com")
     assert msg["Subject"] == "Your UDBHAV 2K27 Participation Certificate"
     assert "participant@example.com" in msg["To"]
-    parts = msg.get_payload()
+    parts = list(msg.walk())
     html = next(p for p in parts if p.get_content_type() == "text/html")
     plain = next(p for p in parts if p.get_content_type() == "text/plain")
     image = next(p for p in parts if p.get_content_type() == "image/png")
@@ -94,6 +94,19 @@ def test_email_attachment(workdir: Path, png_path: str) -> None:
     disposition = image.get("Content-Disposition", "")
     assert "attachment" in disposition
     assert "UDB27-CERT-1001" in disposition
+    assert msg.get_payload()[0].get_content_type() == "multipart/alternative"
+
+
+def test_email_escapes_names(workdir: Path, png_path: str) -> None:
+    cfg = _worker_config(workdir / "template.png")
+    cert = CertificateInput(
+        full_name="<b>Sai</b> & Ram", team_name="<script>x</script>", cert_id="UDB27-CERT-1002"
+    )
+    msg = build_email(cfg, cert, png_path, recipient="participant@example.com")
+    html = next(p for p in msg.walk() if p.get_content_type() == "text/html")
+    body = html.get_payload(decode=True).decode("utf-8")
+    assert "&lt;b&gt;Sai&lt;/b&gt; &amp; Ram" in body
+    assert "<script>" not in body
 
 
 def test_dry_run_send(workdir: Path, png_path: str) -> None:
@@ -110,6 +123,7 @@ def main() -> None:
         workdir = Path(tmp)
         result = test_render(workdir)
         test_email_attachment(workdir, result["png_path"])
+        test_email_escapes_names(workdir, result["png_path"])
         test_dry_run_send(workdir, result["png_path"])
         print("ALL CERTIFICATE WORKER TESTS PASSED")
         print("rendered:", result["width"], "x", result["height"], "bytes:", result["file_size"])

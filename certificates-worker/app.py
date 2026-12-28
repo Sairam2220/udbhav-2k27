@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hmac
 import json
 import os
 import re
@@ -100,7 +101,7 @@ class Handler(BaseHTTPRequestHandler):
             self._error(500, "WORKER_SECRET is not configured on the worker")
             return False
         provided = self.headers.get("X-Worker-Secret", "")
-        if provided != expected:
+        if not hmac.compare_digest(provided.encode(), expected.encode()):
             self._error(401, "Unauthorized")
             return False
         return True

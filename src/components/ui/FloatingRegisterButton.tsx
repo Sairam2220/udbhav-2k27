@@ -9,7 +9,8 @@ type FeatureKey = "sample_ppt" | "tasks" | "none";
 /**
  * Fixed left-side vertical button group.
  *
- * 1) Register Now — the existing emerald pill, exactly as before.
+ * 1) Register Now — an emerald edge tab. The tabs are vertical and narrower
+ *    than the page gutter so they never cover content.
  * 2) Dynamic feature button — appears IMMEDIATELY BELOW Register Now, in the
  *    same column, with the same width/alignment/style. It shows "Sample PPT"
  *    or "Tasks" depending on the admin's Homepage Feature Control selection,
@@ -44,14 +45,13 @@ export function LeftRegisterButton() {
 
   return (
     <div className="fixed top-1/2 left-0 z-40 hidden -translate-y-1/2 flex-col items-start gap-3 lg:flex">
-      {/* Existing Register Now button — unchanged position / size / design. */}
       <Link
         to={ROUTES.REGISTER}
         aria-label="Register Now for UDBHAV 2K27"
         className="group block"
       >
-        <span className="cta-energy relative flex items-center gap-2 rounded-r-full border border-l-0 border-emerald-300/50 bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 py-2.5 pr-5 pl-4 text-emerald-950 shadow-[0_0_28px_-4px_rgba(16,185,129,0.95)] transition-all duration-300 group-hover:pr-6 group-hover:shadow-[0_0_38px_-2px_rgba(52,211,153,1)] group-active:scale-[0.97]">
-          <span className="relative text-[12px] font-bold tracking-[0.1em] whitespace-nowrap uppercase xl:text-[13px]">
+        <span className="cta-energy relative flex w-9 flex-row items-center justify-center gap-2 rounded-r-xl border border-l-0 border-emerald-300/50 bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-1.5 py-4 [writing-mode:vertical-rl] text-emerald-950 shadow-[0_0_28px_-4px_rgba(16,185,129,0.95)] transition-all duration-300 group-hover:shadow-[0_0_38px_-2px_rgba(52,211,153,1)] group-active:scale-[0.97]">
+          <span className="relative rotate-180 text-[11px] leading-none font-bold tracking-[0.12em] whitespace-nowrap uppercase">
             Register Now
           </span>
           <ArrowUpRight
@@ -70,12 +70,12 @@ export function LeftRegisterButton() {
           data-feature="sample_ppt"
           className="group block"
         >
-          <span className="relative flex items-center gap-2 rounded-r-full border border-l-0 border-emerald-300/40 bg-[#03120c]/90 py-2.5 pr-5 pl-4 text-emerald-200 shadow-[0_0_22px_-8px_rgba(52,211,153,0.8)] backdrop-blur-md transition-all duration-300 group-hover:border-emerald-200/70 group-hover:pr-6 group-hover:text-white group-hover:shadow-[0_0_32px_-4px_rgba(52,211,153,0.95)] group-active:scale-[0.97]">
+          <span className="relative flex w-9 flex-row items-center justify-center gap-2 rounded-r-xl border border-l-0 border-emerald-300/40 bg-[#03120c]/90 px-1.5 py-4 [writing-mode:vertical-rl] text-emerald-200 shadow-[0_0_22px_-8px_rgba(52,211,153,0.8)] backdrop-blur-md transition-all duration-300 group-hover:border-emerald-200/70 group-hover:text-white group-hover:shadow-[0_0_32px_-4px_rgba(52,211,153,0.95)] group-active:scale-[0.97]">
             <FileText
               className="relative h-4 w-4 shrink-0 text-emerald-300"
               aria-hidden="true"
             />
-            <span className="relative text-[12px] font-bold tracking-[0.1em] whitespace-nowrap uppercase xl:text-[13px]">
+            <span className="relative rotate-180 text-[11px] leading-none font-bold tracking-[0.12em] whitespace-nowrap uppercase">
               Sample PPT
             </span>
           </span>
@@ -88,12 +88,12 @@ export function LeftRegisterButton() {
           data-feature="tasks"
           className="group block"
         >
-          <span className="relative flex items-center gap-2 rounded-r-full border border-l-0 border-emerald-300/40 bg-[#03120c]/90 py-2.5 pr-5 pl-4 text-emerald-200 shadow-[0_0_22px_-8px_rgba(52,211,153,0.8)] backdrop-blur-md transition-all duration-300 group-hover:border-emerald-200/70 group-hover:pr-6 group-hover:text-white group-hover:shadow-[0_0_32px_-4px_rgba(52,211,153,0.95)] group-active:scale-[0.97]">
+          <span className="relative flex w-9 flex-row items-center justify-center gap-2 rounded-r-xl border border-l-0 border-emerald-300/40 bg-[#03120c]/90 px-1.5 py-4 [writing-mode:vertical-rl] text-emerald-200 shadow-[0_0_22px_-8px_rgba(52,211,153,0.8)] backdrop-blur-md transition-all duration-300 group-hover:border-emerald-200/70 group-hover:text-white group-hover:shadow-[0_0_32px_-4px_rgba(52,211,153,0.95)] group-active:scale-[0.97]">
             <ListChecks
               className="relative h-4 w-4 shrink-0 text-emerald-300"
               aria-hidden="true"
             />
-            <span className="relative text-[12px] font-bold tracking-[0.1em] whitespace-nowrap uppercase xl:text-[13px]">
+            <span className="relative rotate-180 text-[11px] leading-none font-bold tracking-[0.12em] whitespace-nowrap uppercase">
               Tasks
             </span>
           </span>

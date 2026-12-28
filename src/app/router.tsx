@@ -3,30 +3,74 @@ import { useLocation, createBrowserRouter, Outlet } from "react-router-dom";
 import { RootLayout } from "@/components/layout/RootLayout";
 import { ROUTES } from "@/constants/routes";
 import { HomePage } from "@/pages/HomePage";
-import { DomainsPage } from "@/pages/DomainsPage";
-import { DomainDetailPage } from "@/pages/DomainDetailPage";
-import { ProblemStatementDetailPage } from "@/pages/ProblemStatementDetailPage";
-import { FirstYearPage } from "@/pages/FirstYearPage";
-import { FirstYearProblemStatementDetailPage } from "@/pages/FirstYearProblemStatementDetailPage";
-import { TeamPage } from "@/pages/TeamPage";
-import { RegisterPage } from "@/pages/RegisterPage";
-import { AdminLoginPage } from "@/pages/AdminLoginPage";
-import { AdminDashboardPage } from "@/pages/AdminDashboardPage";
-import { CoordinatorLoginPage } from "@/pages/CoordinatorLoginPage";
-import { CoordinatorDashboardPage } from "@/pages/CoordinatorDashboardPage";
-import { SamplePptPage } from "@/pages/SamplePptPage";
-import { TasksPage } from "@/pages/TasksPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+
+// Every page except the homepage is loaded on demand, so visitors do not
+// download the admin console and registration wizard with the first page.
+const domainsPage = async () => ({
+  Component: (await import("@/pages/DomainsPage")).DomainsPage,
+});
+const domainDetailPage = async () => ({
+  Component: (await import("@/pages/DomainDetailPage")).DomainDetailPage,
+});
+const problemStatementDetailPage = async () => ({
+  Component: (await import("@/pages/ProblemStatementDetailPage"))
+    .ProblemStatementDetailPage,
+});
+const firstYearPage = async () => ({
+  Component: (await import("@/pages/FirstYearPage")).FirstYearPage,
+});
+const firstYearProblemStatementDetailPage = async () => ({
+  Component: (await import("@/pages/FirstYearProblemStatementDetailPage"))
+    .FirstYearProblemStatementDetailPage,
+});
+const teamPage = async () => ({
+  Component: (await import("@/pages/TeamPage")).TeamPage,
+});
+const registerPage = async () => ({
+  Component: (await import("@/pages/RegisterPage")).RegisterPage,
+});
+const round2Page = async () => ({
+  Component: (await import("@/pages/Round2Page")).Round2Page,
+});
+const adminLoginPage = async () => ({
+  Component: (await import("@/pages/AdminLoginPage")).AdminLoginPage,
+});
+const adminDashboardPage = async () => ({
+  Component: (await import("@/pages/AdminDashboardPage")).AdminDashboardPage,
+});
+const coordinatorLoginPage = async () => ({
+  Component: (await import("@/pages/CoordinatorLoginPage"))
+    .CoordinatorLoginPage,
+});
+const coordinatorDashboardPage = async () => ({
+  Component: (await import("@/pages/CoordinatorDashboardPage"))
+    .CoordinatorDashboardPage,
+});
+const samplePptPage = async () => ({
+  Component: (await import("@/pages/SamplePptPage")).SamplePptPage,
+});
+const tasksPage = async () => ({
+  Component: (await import("@/pages/TasksPage")).TasksPage,
+});
 
 /**
  * Resets scroll position on every pathname change (including detail pages).
- * Uses instant scrolling so deep links and route changes always start at the top.
+ * Uses instant scrolling so deep links and route changes always start at the top,
+ * or at the section named in the URL hash.
  */
 function ScrollToTop() {
-  const { pathname } = useLocation();
+  const { pathname, hash, key } = useLocation();
   useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, [pathname]);
+    // The browser would otherwise put a reloaded page back at its old offset.
+    window.history.scrollRestoration = "manual";
+  }, []);
+  useEffect(() => {
+    const target = hash ? document.getElementById(hash.slice(1)) : null;
+    if (target) target.scrollIntoView();
+    else window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    // `key` changes on every navigation, so the same link works twice.
+  }, [pathname, hash, key]);
   return null;
 }
 
@@ -46,10 +90,10 @@ export const router = createBrowserRouter([
       </>
     ),
     children: [
-      { path: ROUTES.ADMIN_LOGIN, element: <AdminLoginPage /> },
-      { path: ROUTES.ADMIN_DASHBOARD, element: <AdminDashboardPage /> },
-      { path: ROUTES.TASK_ADDER_LOGIN, element: <CoordinatorLoginPage /> },
-      { path: ROUTES.TASK_ADDER, element: <CoordinatorDashboardPage /> },
+      { path: ROUTES.ADMIN_LOGIN, lazy: adminLoginPage },
+      { path: ROUTES.ADMIN_DASHBOARD, lazy: adminDashboardPage },
+      { path: ROUTES.TASK_ADDER_LOGIN, lazy: coordinatorLoginPage },
+      { path: ROUTES.TASK_ADDER, lazy: coordinatorDashboardPage },
     ],
   },
 
@@ -63,21 +107,22 @@ export const router = createBrowserRouter([
     ),
     children: [
       { path: ROUTES.HOME, element: <HomePage /> },
-      { path: ROUTES.DOMAINS, element: <DomainsPage /> },
-      { path: ROUTES.DOMAIN_DETAIL, element: <DomainDetailPage /> },
+      { path: ROUTES.DOMAINS, lazy: domainsPage },
+      { path: ROUTES.DOMAIN_DETAIL, lazy: domainDetailPage },
       {
         path: ROUTES.PROBLEM_STATEMENT_DETAIL,
-        element: <ProblemStatementDetailPage />,
+        lazy: problemStatementDetailPage,
       },
-      { path: ROUTES.FIRST_YEAR, element: <FirstYearPage /> },
+      { path: ROUTES.FIRST_YEAR, lazy: firstYearPage },
       {
         path: ROUTES.FIRST_YEAR_PS_DETAIL,
-        element: <FirstYearProblemStatementDetailPage />,
+        lazy: firstYearProblemStatementDetailPage,
       },
-      { path: ROUTES.TEAM, element: <TeamPage /> },
-      { path: ROUTES.REGISTER, element: <RegisterPage /> },
-      { path: ROUTES.SAMPLE_PPT, element: <SamplePptPage /> },
-      { path: ROUTES.TASKS, element: <TasksPage /> },
+      { path: ROUTES.TEAM, lazy: teamPage },
+      { path: ROUTES.REGISTER, lazy: registerPage },
+      { path: ROUTES.ROUND_2, lazy: round2Page },
+      { path: ROUTES.SAMPLE_PPT, lazy: samplePptPage },
+      { path: ROUTES.TASKS, lazy: tasksPage },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

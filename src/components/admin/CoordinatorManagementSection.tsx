@@ -13,6 +13,7 @@ import {
   adminInputClass,
   adminLabelClass,
 } from "@/components/admin/AdminShell";
+import { ALL_DOMAINS } from "@/data/heroDomains";
 import { adminApi, formatDateTime, type CoordinatorRow } from "@/lib/adminApi";
 
 export function CoordinatorManagementSection() {
@@ -103,6 +104,24 @@ export function CoordinatorManagementSection() {
     await load();
   };
 
+  const handleDomain = async (c: CoordinatorRow, domainId: string) => {
+    const current = c.assigned_domains ?? [];
+    setBusyId(c.id);
+    const res = await adminApi.coordinatorUpdate({
+      id: c.id,
+      assignedDomains: current.includes(domainId)
+        ? current.filter((d) => d !== domainId)
+        : [...current, domainId],
+    });
+    setBusyId(null);
+    if (!res.ok) {
+      setError(res.errors[0] ?? "Could not update domain access.");
+      return;
+    }
+    flash(`Domain access updated for ${c.full_name}.`);
+    await load();
+  };
+
   const handleReset = async () => {
     if (!resetTarget) return;
     if (newPassword.length < 8) {
@@ -131,7 +150,7 @@ export function CoordinatorManagementSection() {
 
       <AdminCard
         title="Add Coordinator"
-        subtitle="Coordinators sign in at /task_adder with these credentials. They can only submit and manage their own pending tasks."
+        subtitle="Coordinators sign in at /task_adder with these credentials. They manage their own pending tasks and can view teams only in the domains you assign below."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
@@ -234,12 +253,13 @@ export function CoordinatorManagementSection() {
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full min-w-[46rem] text-left text-sm">
+            <table className="w-full min-w-[62rem] text-left text-sm">
               <thead className="bg-slate-900/80 text-[11px] tracking-wide text-slate-400 uppercase">
                 <tr>
                   <th className="px-3 py-3 font-medium">Name</th>
                   <th className="px-3 py-3 font-medium">Email</th>
                   <th className="px-3 py-3 font-medium">Status</th>
+                  <th className="px-3 py-3 font-medium">Domain access</th>
                   <th className="px-3 py-3 font-medium">Created</th>
                   <th className="px-3 py-3 font-medium">Last Sign-in</th>
                   <th className="px-3 py-3 font-medium text-right">Actions</th>
@@ -261,6 +281,26 @@ export function CoordinatorManagementSection() {
                       >
                         {c.is_active ? "Active" : "Deactivated"}
                       </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex max-w-xs flex-wrap gap-1.5">
+                        {ALL_DOMAINS.map((d) => {
+                          const on = (c.assigned_domains ?? []).includes(d.id);
+                          return (
+                            <button
+                              key={d.id}
+                              type="button"
+                              aria-pressed={on}
+                              aria-label={`${d.name} access for ${c.full_name}`}
+                              disabled={busyId === c.id}
+                              onClick={() => void handleDomain(c, d.id)}
+                              className={`rounded-md border px-2 py-1 text-[11px] font-semibold disabled:opacity-50 ${on ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-200" : "border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200"}`}
+                            >
+                              {d.code}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </td>
                     <td className="px-3 py-2.5 text-xs text-slate-400">
                       {formatDateTime(c.created_at)}

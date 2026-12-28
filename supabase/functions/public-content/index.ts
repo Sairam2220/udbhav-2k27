@@ -7,6 +7,7 @@
 // is ever returned. Signed download URLs are short-lived and never expose
 // storage internals.
 
+import { todayInIndia } from "../_shared/db.ts";
 import {
   errorResponse,
   handleOptions,
@@ -33,7 +34,7 @@ Deno.serve(async (req) => {
 
   const admin = serviceClient();
   const nowIso = new Date().toISOString();
-  const today = nowIso.slice(0, 10);
+  const today = todayInIndia();
 
   const getActivePpt = async () => {
     const { data } = await admin
@@ -74,9 +75,7 @@ Deno.serve(async (req) => {
         .eq("id", 1)
         .maybeSingle();
       const selected = (cfg?.selected_feature ?? "none") as
-        | "sample_ppt"
-        | "tasks"
-        | "none";
+        "sample_ppt" | "tasks" | "none";
       const fallback = Boolean(cfg?.fallback_to_other ?? true);
       const [ppt, tasks] = await Promise.all([
         getActivePpt(),

@@ -40,7 +40,7 @@ export function MemberFormSection({
   return (
     <div
       data-member={n}
-      className="rounded-2xl border border-emerald-400/14 bg-[#020a07]/55 p-5 sm:p-6"
+      className="rounded-2xl border border-emerald-400/14 bg-[#052419]/55 p-5 sm:p-6"
     >
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-lg font-semibold tracking-tight text-sage-bright">

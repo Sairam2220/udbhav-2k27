@@ -120,7 +120,11 @@ export function EmailManagementSection() {
       await load();
       return;
     }
-    flash(`Email to ${log.recipient_email} sent successfully.`);
+    flash(
+      res.data.status === "skipped"
+        ? `Email to ${log.recipient_email} was already sent, so it was not sent again.`
+        : `Email to ${log.recipient_email} sent successfully.`,
+    );
     await load();
   };
 
@@ -155,8 +159,8 @@ export function EmailManagementSection() {
         <Alert tone="error">
           Gmail SMTP is not configured. Set the <code>GMAIL_USERNAME</code> and{" "}
           <code>GMAIL_APP_PASSWORD</code> Supabase function secrets, then
-          redeploy <code>submit-registration</code> and{" "}
-          <code>admin-payment</code>. Emails will be recorded as{" "}
+          redeploy <code>submit-registration</code>, <code>admin-payment</code>{" "}
+          and <code>email-admin</code>. Emails will be recorded as{" "}
           <strong>Failed</strong> until then and can be retried here.
         </Alert>
       ) : null}

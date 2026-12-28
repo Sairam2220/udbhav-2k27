@@ -13,13 +13,10 @@ import {
   FIRST_YEAR_PROBLEM_STATEMENTS,
   FIRST_YEAR_THEMES,
 } from "@/data/firstYearProblemStatements";
-import { FIRST_YEAR_THEME } from "@/data/problemStatements";
+import { FIRST_YEAR_EMERALD_THEME } from "@/data/problemStatements";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import {
-  EnergyBoundary,
-  EnergySparks,
-  EnergyWires,
-} from "@/components/ui/EnergyField";
+import { ProblemStatementList } from "@/components/ui/ProblemStatementList";
+import { EnergySparks, EnergyWires } from "@/components/ui/EnergyField";
 import { domainStyleVars } from "@/lib/domainTheme";
 
 const FIRST_YEAR_LIST_SPARKS = [
@@ -67,11 +64,11 @@ export function FirstYearPage() {
 
   return (
     <div
-      className="domain-scope relative flex flex-1 flex-col bg-obsidian"
-      style={domainStyleVars(FIRST_YEAR_THEME)}
+      className="domain-scope relative flex flex-1 flex-col"
+      style={domainStyleVars(FIRST_YEAR_EMERALD_THEME)}
     >
       {/* Header Banner — dark emerald atmosphere, consistent with the site */}
-      <section className="relative overflow-hidden pt-14 pb-12 sm:pt-20 sm:pb-16">
+      <section className="relative overflow-hidden pt-8 pb-12 sm:pt-10 sm:pb-14">
         <div
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_66%_56%_at_78%_14%,rgba(36,110,76,0.4),rgba(8,44,28,0.2)_52%,transparent_80%)]"
           aria-hidden="true"
@@ -111,7 +108,7 @@ export function FirstYearPage() {
                   aria-hidden="true"
                 />
                 <span className="font-mono text-[11px] font-medium tracking-[0.2em] text-emerald-200 uppercase">
-                  Separate Category · Not an Official Domain
+                  First-Year Students Only
                 </span>
               </div>
 
@@ -134,9 +131,9 @@ export function FirstYearPage() {
               </div>
 
               <h1 className="animate-hero-enter-delay-1 mt-5 font-display text-3xl leading-[1.1] font-bold tracking-[-0.03em] text-sage-bright sm:text-5xl">
-                First Year –{" "}
+                First-Year{" "}
                 <span className="bg-gradient-to-r from-emerald-200 via-emerald-400 to-teal-300 bg-clip-text text-transparent">
-                  UI-Based Innovation Challenge
+                  UI/UX Track
                 </span>
               </h1>
 
@@ -159,15 +156,14 @@ export function FirstYearPage() {
               className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-950/40 px-4 py-2 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/60 hover:text-white"
             >
               <ArrowRight className="h-4 w-4 rotate-180" aria-hidden="true" />
-              All Domains &amp; Categories
+              All Domains
             </Link>
           </div>
         </div>
       </section>
 
       {/* Search & Problem Statement Listings */}
-      <section className="relative flex-1 border-t border-emerald-400/12 bg-[linear-gradient(170deg,#020c09_0%,#041a13_46%,#020d0a_100%)] py-12 sm:py-16">
-        <EnergyBoundary />
+      <section className="relative flex-1 surface-mist py-12 sm:py-16">
         <div
           className="pointer-events-none absolute inset-0 bg-circuit-lines opacity-40"
           aria-hidden="true"
@@ -259,49 +255,15 @@ export function FirstYearPage() {
                     </h2>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                    {items.map((ps) => (
-                      <article
-                        key={ps.id}
-                        className="domain-card group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-[linear-gradient(180deg,rgba(9,24,17,0.78)_0%,rgba(4,12,8,0.9)_100%)] p-6 hover:-translate-y-0.5 sm:p-7"
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-300/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -top-20 -right-20 h-40 w-40 rounded-full bg-emerald-400/0 blur-3xl transition-all duration-500 group-hover:bg-emerald-400/14"
-                        />
-
-                        <div className="relative flex flex-wrap items-center gap-2.5">
-                          <span className="domain-chip rounded-lg border px-2.5 py-1 font-mono text-[11px] font-medium tracking-[0.12em]">
-                            {ps.id}
-                          </span>
-                        </div>
-
-                        <h3 className="relative mt-4 font-display text-xl font-semibold tracking-tight text-sage-bright transition-colors group-hover:text-emerald-100">
-                          {ps.title}
-                        </h3>
-
-                        <p className="relative mt-3 line-clamp-4 flex-1 text-sm leading-relaxed text-sage-muted">
-                          {ps.description}
-                        </p>
-
-                        <div className="relative mt-6 border-t border-emerald-400/12 pt-4">
-                          <Link
-                            to={buildFirstYearPsRoute(ps.id)}
-                            className="link-energy inline-flex items-center gap-2 text-sm font-medium text-emerald-300 transition-colors hover:text-white"
-                          >
-                            <span>View Details</span>
-                            <ArrowRight
-                              className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1"
-                              aria-hidden="true"
-                            />
-                          </Link>
-                        </div>
-                      </article>
-                    ))}
+                  <div className="mt-2">
+                    <ProblemStatementList
+                      items={items.map((ps) => ({
+                        id: ps.id,
+                        title: ps.title,
+                        to: buildFirstYearPsRoute(ps.id),
+                      }))}
+                      label={theme.name}
+                    />
                   </div>
                 </div>
               ))}

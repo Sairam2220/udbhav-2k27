@@ -1,4 +1,4 @@
-﻿// AUTO-GENERATED from src/data/ps/*.ts — do not edit by hand.
+﻿// AUTO-GENERATED from src/data/ps/*.ts and src/data/firstYearProblemStatements.ts — do not edit by hand.
 // Maps every official problem statement ID to its domain for server-side validation.
 export const PROBLEM_STATEMENT_DOMAIN: Record<string, string> = {
   "UDB27-AIML-001": "aiml",
@@ -101,6 +101,29 @@ export const PROBLEM_STATEMENT_DOMAIN: Record<string, string> = {
   "UDB27-HMA-018": "hma",
   "UDB27-HMA-019": "hma",
   "UDB27-HMA-020": "hma",
+  "UDB27-FY-001": "first-year",
+  "UDB27-FY-002": "first-year",
+  "UDB27-FY-003": "first-year",
+  "UDB27-FY-004": "first-year",
+  "UDB27-FY-005": "first-year",
+  "UDB27-FY-006": "first-year",
+  "UDB27-FY-007": "first-year",
+  "UDB27-FY-008": "first-year",
+  "UDB27-FY-009": "first-year",
+  "UDB27-FY-010": "first-year",
+  "UDB27-FY-011": "first-year",
+  "UDB27-FY-012": "first-year",
+  "UDB27-FY-013": "first-year",
+  "UDB27-FY-014": "first-year",
+  "UDB27-FY-015": "first-year",
+  "UDB27-FY-016": "first-year",
+  "UDB27-FY-017": "first-year",
+  "UDB27-FY-018": "first-year",
+  "UDB27-FY-019": "first-year",
+  "UDB27-FY-020": "first-year",
 };
 
-export const OFFICIAL_DOMAIN_IDS = ["aiml", "cyber", "iot", "web", "hma"] as const;
+/** Every domain ID a team or a coordinator assignment can use. */
+export const DOMAIN_IDS: readonly string[] = [
+  ...new Set(Object.values(PROBLEM_STATEMENT_DOMAIN)),
+];

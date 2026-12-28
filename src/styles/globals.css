@@ -1,8 +1,9 @@
 ﻿@import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, sans-serif;
+  --font-sans:
+    "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
   --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -13,8 +14,8 @@
   --color-emerald-glow: #10b981;
   --color-emerald-mist: #34d399;
   --color-sage-bright: #f0f7f3;
-  --color-sage-muted: #93aba0;
-  --color-sage-dim: #5d7469;
+  --color-sage-muted: #c3dacf;
+  --color-sage-dim: #a6c2b5;
 }
 
 @layer base {
@@ -23,13 +24,13 @@
     /* Keep anchor targets clear of the sticky navbar. */
     scroll-padding-top: 5.5rem;
     -webkit-text-size-adjust: 100%;
-    background-color: var(--color-obsidian);
+    background-color: #0b2e22;
     color-scheme: dark;
   }
 
   body {
     @apply min-h-screen overflow-x-clip font-sans antialiased;
-    background-color: var(--color-obsidian);
+    background-color: #0b2e22;
     color: var(--color-sage-bright);
   }
 
@@ -140,7 +141,8 @@
 }
 
 .animate-ember {
-  animation: ember-drift var(--duration, 7s) ease-in-out var(--delay, 0s) infinite;
+  animation: ember-drift var(--duration, 7s) ease-in-out var(--delay, 0s)
+    infinite;
 }
 
 .animate-hero-enter {
@@ -302,8 +304,16 @@
     linear-gradient(to right, rgba(52, 211, 153, 0.045) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(52, 211, 153, 0.045) 1px, transparent 1px);
   background-size: 64px 64px;
-  -webkit-mask-image: radial-gradient(ellipse 80% 65% at 50% 45%, #000 30%, transparent 90%);
-  mask-image: radial-gradient(ellipse 80% 65% at 50% 45%, #000 30%, transparent 90%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 80% 65% at 50% 45%,
+    #000 30%,
+    transparent 90%
+  );
+  mask-image: radial-gradient(
+    ellipse 80% 65% at 50% 45%,
+    #000 30%,
+    transparent 90%
+  );
 }
 
 /* Premium subtle surface card styling */
@@ -334,9 +344,9 @@
 .glass-panel {
   background: linear-gradient(
     145deg,
-    rgba(16, 52, 36, 0.42) 0%,
-    rgba(5, 18, 12, 0.58) 55%,
-    rgba(3, 10, 7, 0.66) 100%
+    rgba(16, 72, 52, 0.5) 0%,
+    rgba(8, 44, 32, 0.6) 55%,
+    rgba(6, 34, 25, 0.66) 100%
   );
   border: 1px solid rgba(110, 231, 183, 0.16);
   backdrop-filter: blur(14px);
@@ -353,8 +363,16 @@
     transparent 1px
   );
   background-size: 26px 26px;
-  -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 40%, #000 20%, transparent 92%);
-  mask-image: radial-gradient(ellipse 85% 70% at 50% 40%, #000 20%, transparent 92%);
+  -webkit-mask-image: radial-gradient(
+    ellipse 85% 70% at 50% 40%,
+    #000 20%,
+    transparent 92%
+  );
+  mask-image: radial-gradient(
+    ellipse 85% 70% at 50% 40%,
+    #000 20%,
+    transparent 92%
+  );
 }
 
 /* Diagonal circuit-like line texture */
@@ -449,7 +467,8 @@
 }
 
 .animate-particle-float {
-  animation: particle-float var(--pd, 10s) ease-in-out var(--pdelay, 0s) infinite;
+  animation: particle-float var(--pd, 10s) ease-in-out var(--pdelay, 0s)
+    infinite;
 }
 
 /* Section top hairline glow */
@@ -484,12 +503,24 @@
   animation: reveal-child-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.reveal.is-visible .reveal-child:nth-child(1) { animation-delay: 0.05s; }
-.reveal.is-visible .reveal-child:nth-child(2) { animation-delay: 0.14s; }
-.reveal.is-visible .reveal-child:nth-child(3) { animation-delay: 0.23s; }
-.reveal.is-visible .reveal-child:nth-child(4) { animation-delay: 0.32s; }
-.reveal.is-visible .reveal-child:nth-child(5) { animation-delay: 0.41s; }
-.reveal.is-visible .reveal-child:nth-child(6) { animation-delay: 0.5s; }
+.reveal.is-visible .reveal-child:nth-child(1) {
+  animation-delay: 0.05s;
+}
+.reveal.is-visible .reveal-child:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.reveal.is-visible .reveal-child:nth-child(3) {
+  animation-delay: 0.23s;
+}
+.reveal.is-visible .reveal-child:nth-child(4) {
+  animation-delay: 0.32s;
+}
+.reveal.is-visible .reveal-child:nth-child(5) {
+  animation-delay: 0.41s;
+}
+.reveal.is-visible .reveal-child:nth-child(6) {
+  animation-delay: 0.5s;
+}
 
 @keyframes reveal-child-in {
   from {
@@ -630,7 +661,11 @@
 
 .domain-button {
   border-color: rgb(var(--d-rgb) / 0.4);
-  background-color: rgb(var(--d-rgb) / 0.12);
+  background-color: color-mix(
+    in srgb,
+    rgb(var(--d-rgb)) 14%,
+    rgba(3, 20, 13, 0.82)
+  );
   color: var(--d-primary);
   transition:
     border-color 0.25s ease,
@@ -684,7 +719,8 @@
 }
 
 .animate-spark {
-  animation: spark-twinkle var(--sd, 4.2s) ease-in-out var(--sdelay, 0s) infinite;
+  animation: spark-twinkle var(--sd, 4.2s) ease-in-out var(--sdelay, 0s)
+    infinite;
 }
 
 /* Horizontal flowing energy line that connects section boundaries */
@@ -849,92 +885,13 @@
    UDBHAV 2K27 — Registration wizard
    ============================================================ */
 
-/* Full-page fixed registration backdrop: stays visually consistent while
-   scrolling. The character artwork sits on the right, the form on the left. */
-.registration-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  background-color: #010704;
-  pointer-events: none;
-}
-
-.registration-backdrop::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: url("/images/registration-bg.png.jpg");
-  background-repeat: no-repeat;
-  /* The artwork is 1920x1076 (16:9) and the character's eyes sit near its top
-     edge, which puts them right under the 80px navbar when the image fills
-     the viewport edge-to-edge. Rendering it at 88% of the viewport height and
-     anchoring it to the bottom moves the whole character further DOWN (the
-     eyes and face clearly clear the navbar) while keeping the full-body
-     character on the RIGHT side of the frame — no crop, stretch or distortion. */
-  background-size: auto 88%;
-  background-position: right bottom;
-  opacity: 0.92;
-}
-
-/* Left-to-right deep emerald wash so the form remains readable while the
-   character on the right stays clearly visible head-to-boots. */
-.registration-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      90deg,
-      rgba(2, 8, 5, 0.94) 0%,
-      rgba(2, 12, 8, 0.82) 34%,
-      rgba(3, 20, 14, 0.38) 58%,
-      rgba(2, 8, 5, 0.12) 78%,
-      rgba(2, 8, 5, 0.35) 100%
-    ),
-    linear-gradient(
-      180deg,
-      rgba(2, 6, 4, 0.55) 0%,
-      rgba(2, 6, 4, 0.1) 30%,
-      rgba(2, 6, 4, 0.55) 100%
-    );
-}
-
-@media (max-width: 1023px) {
-  .registration-backdrop::before {
-    /* Tablets: keep the character on the right side, shifted down so the
-       face and eyes clear the navbar, without cropping the full body. */
-    background-size: auto 84%;
-    background-position: right bottom;
-    opacity: 0.5;
-  }
-  .registration-backdrop::after {
-    background: linear-gradient(
-      180deg,
-      rgba(2, 8, 5, 0.82) 0%,
-      rgba(2, 10, 7, 0.9) 55%,
-      rgba(2, 8, 5, 0.95) 100%
-    );
-  }
-}
-
-@media (max-width: 639px) {
-  .registration-backdrop::before {
-    /* Mobile: character stays on the right, slightly smaller so the whole
-       body remains visible below the navbar. */
-    background-size: auto 72%;
-    background-position: right bottom;
-    opacity: 0.42;
-  }
-}
-
 /* Dark glassmorphism form container */
 .register-glass {
   background: linear-gradient(
     160deg,
-    rgba(6, 22, 15, 0.72) 0%,
-    rgba(3, 12, 8, 0.82) 55%,
-    rgba(2, 8, 5, 0.88) 100%
+    rgba(8, 48, 35, 0.84) 0%,
+    rgba(6, 36, 27, 0.88) 55%,
+    rgba(5, 30, 22, 0.9) 100%
   );
   border: 1px solid rgba(110, 231, 183, 0.22);
   backdrop-filter: blur(20px) saturate(140%);
@@ -1160,7 +1117,6 @@
   }
 }
 
-
 /* ============================================================
    UDBHAV 2K27 — Admin Console / Coordinator scope
    The admin and coordinator interfaces are visually independent of the public
@@ -1189,7 +1145,6 @@ body:has(.admin-scope) {
   background-color: #020617;
   color: #e2e8f0;
 }
-
 
 /* ============================================================
    UDBHAV 2K27 — Motion layer v2
@@ -1295,10 +1250,9 @@ body:has(.admin-scope) {
   }
 }
 
-
 /* ============================================================
    UDBHAV 2K27 — Hero: centred character presenting the glowing
-   24-HOUR HACKATHON hologram, with six domain icons orbiting the
+   24-HOUR HACKATHON hologram, with five domain icons orbiting the
    character's body (NOT the hand)
    ============================================================ */
 
@@ -1368,12 +1322,12 @@ body:has(.admin-scope) {
    character width; the stage height is derived from the orbit radius so both
    always stay in proportion at every breakpoint. */
 .hero-orbit-stage {
-  --char-w: 17.5rem;
+  --char-w: min(10.5rem, 42vw);
   /* Icons sit on a circle that comfortably clears the character's body. */
-  --orbit-radius: calc(var(--char-w) * 0.92);
+  --orbit-radius: min(10rem, calc(50vw - 3.75rem));
   --orbit-diameter: calc(var(--orbit-radius) * 2);
   /* Room for the icon circle + its label on both sides of the orbit. */
-  --orbit-pad: 3.5rem;
+  --orbit-pad: 3.25rem;
   --orbit-duration: 42s;
   /* Centred on the stage (same axis as the UDBHAV 2K27 title). */
   --orbit-cx: 50%;
@@ -1383,11 +1337,18 @@ body:has(.admin-scope) {
   height: calc(var(--orbit-diameter) + var(--orbit-pad) * 2);
 }
 
+@media (min-width: 640px) {
+  .hero-orbit-stage {
+    --char-w: 17.5rem;
+    --orbit-radius: calc(var(--char-w) * 0.88);
+  }
+}
+
 @media (min-width: 1024px) {
   .hero-orbit-stage {
     --char-w: 22rem;
-    --orbit-radius: calc(var(--char-w) * 0.86);
-    --orbit-pad: 4rem;
+    --orbit-radius: calc(var(--char-w) * 0.8);
+    --orbit-pad: 3.5rem;
     --orbit-duration: 46s;
   }
 }
@@ -1543,5 +1504,195 @@ body:has(.admin-scope) {
   .hero-orbit-layer.orbit-active,
   .hero-orbit-layer.orbit-active .orbit-counter {
     animation: none !important;
+  }
+}
+
+/* ============================================================
+   UDBHAV 2K27 — Emerald atmosphere
+   One fixed emerald mist sits behind every public page. Sections stay
+   translucent over it and vary only in tint, light or material, so they
+   read as one place. The hero adds its own artwork (rocks and light).
+   ============================================================ */
+
+.site-atmosphere {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #14493a url("/images/atmosphere-section.webp") center / cover;
+}
+
+.hero-atmosphere {
+  position: absolute;
+  inset: 0;
+  background: url("/images/atmosphere-hero.webp") center top / cover;
+  -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
+}
+
+.surface-mist {
+  background: rgba(5, 34, 25, 0.3);
+}
+
+.surface-journey {
+  background:
+    radial-gradient(
+      ellipse 60% 55% at 50% 42%,
+      rgba(52, 211, 153, 0.14),
+      transparent 75%
+    ),
+    rgba(5, 34, 25, 0.42);
+}
+
+.surface-glow {
+  background:
+    radial-gradient(
+      ellipse 46% 52% at 50% 44%,
+      rgba(74, 222, 128, 0.26),
+      transparent 74%
+    ),
+    rgba(5, 34, 25, 0.22);
+}
+
+.surface-rock {
+  background:
+    linear-gradient(rgba(6, 38, 28, 0.42), rgba(6, 38, 28, 0.42)),
+    url("/images/stone-texture.webp") center / 900px;
+}
+
+.surface-footer {
+  background: rgba(4, 26, 19, 0.72);
+}
+
+/* Journey: a line from each round marker to the next one */
+.journey-line > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 2rem;
+  left: 2rem;
+  width: 2px;
+  height: calc(100% + 3rem);
+  translate: -50% 0;
+  background: linear-gradient(180deg, #6ee7b7, rgba(110, 231, 183, 0.45));
+}
+
+@media (min-width: 768px) {
+  .journey-line > li:not(:last-child)::before {
+    top: 2.5rem;
+    left: 50%;
+    width: calc(100% + 2.5rem);
+    height: 2px;
+    translate: 0 -50%;
+    background: linear-gradient(
+      90deg,
+      #6ee7b7,
+      rgba(110, 231, 183, 0.45),
+      #6ee7b7
+    );
+  }
+}
+
+/* Hero countdown */
+.countdown-panel {
+  position: relative;
+  z-index: 1;
+  border: 1px solid rgba(110, 231, 183, 0.38);
+  background: rgba(3, 22, 15, 0.66);
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.22),
+    0 0 60px -20px rgba(52, 211, 153, 0.75);
+}
+
+/* Countdown-side character: a large background figure to the right. It is out
+   of flow, so it can never move the countdown off centre. The artwork carries
+   its own transparency; there is no box, border or backdrop to hide. */
+.hero-countdown-character {
+  position: absolute;
+  z-index: 0;
+  right: -2.5rem;
+  bottom: 0;
+  width: 17rem;
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Phones have no room beside the countdown, so the figure stands below it. */
+@media (max-width: 639.98px) {
+  .hero-countdown {
+    padding-bottom: 11.5rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .hero-countdown-character {
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    left: calc(50% + 6.5rem);
+    width: 31rem;
+    translate: 0 -25%;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-countdown-character {
+    left: calc(50% + 11.5rem);
+    width: 40rem;
+    translate: 0 -40%;
+  }
+}
+
+@media (min-width: 1280px) {
+  .hero-countdown-character {
+    left: calc(50% + 13.5rem);
+    width: 46rem;
+    translate: 0 -38%;
+  }
+}
+
+/* Problem statement rows: PS ID | name | link, stacked on phones */
+.ps-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem 1.5rem;
+  border-color: rgb(var(--d-rgb) / 0.22);
+}
+
+li.ps-row {
+  transition: background-color 0.2s ease;
+}
+
+li.ps-row:hover {
+  background-color: rgb(var(--d-rgb) / 0.08);
+}
+
+@media (min-width: 768px) {
+  .ps-row {
+    grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+    align-items: center;
+  }
+}
+
+/* Domain banner: image fully visible on the right, readable text on the left */
+.domain-banner-veil {
+  background: linear-gradient(
+    180deg,
+    rgba(3, 20, 14, 0.25) 0%,
+    rgba(3, 20, 14, 0.86) 78%
+  );
+}
+
+@media (min-width: 768px) {
+  .domain-banner-image {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 34%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 34%);
+  }
+  .domain-banner-veil {
+    background: linear-gradient(
+      90deg,
+      rgba(3, 20, 14, 0.6) 0%,
+      rgba(3, 20, 14, 0.3) 45%,
+      transparent 70%
+    );
   }
 }

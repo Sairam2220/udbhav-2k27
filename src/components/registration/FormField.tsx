@@ -48,7 +48,7 @@ export function FieldShell({
 }
 
 const inputBase =
-  "w-full rounded-xl border bg-[#03100a]/80 px-4 py-3 text-sm text-sage-bright placeholder:text-sage-dim/70 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full rounded-xl border bg-[#052419]/80 px-4 py-3 text-sm text-sage-bright placeholder:text-sage-dim/70 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-400/50 disabled:cursor-not-allowed disabled:opacity-60";
 
 function borderClass(error?: string) {
   return error
@@ -165,7 +165,7 @@ export function SelectField({
           <option
             key={opt}
             value={opt}
-            className="bg-[#03100a] text-sage-bright"
+            className="bg-[#052419] text-sage-bright"
           >
             {opt}
           </option>
@@ -214,7 +214,7 @@ export function RadioGroup({
               className={`rounded-xl border px-4 py-2.5 text-sm font-medium transition-all duration-200 ${
                 active
                   ? "border-emerald-400/70 bg-emerald-500/20 text-emerald-100 shadow-[0_0_20px_-6px_rgba(16,185,129,0.7)]"
-                  : "border-emerald-400/18 bg-[#03100a]/70 text-sage-muted hover:border-emerald-400/40 hover:text-sage-bright"
+                  : "border-emerald-400/18 bg-[#052419]/70 text-sage-muted hover:border-emerald-400/40 hover:text-sage-bright"
               }`}
             >
               {opt.label}

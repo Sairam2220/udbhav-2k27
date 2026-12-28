@@ -3,13 +3,14 @@
 // records the event in `email_events` BEFORE/after sending so the same
 // (team, event) is never dispatched twice.
 
-import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 
 export type EmailEventKey =
   | "registration_submitted"
   | "payment_under_review"
   | "payment_approved"
-  | "payment_rejected";
+  | "payment_rejected"
+  | `round2_payment_${"approved" | "rejected"}:${string}`;
 
 export interface EmailEventPayload {
   teamId: string; // human-readable Team ID (e.g. UDB27-T-0001)

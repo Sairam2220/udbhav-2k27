@@ -7,10 +7,10 @@ import {
   type AdminTeamRow,
 } from "@/lib/adminApi";
 import {
-  OFFICIAL_DOMAINS,
-  getDomainById,
-  getProblemStatementById,
-} from "@/data/problemStatements";
+  ALL_DOMAINS,
+  findDomain,
+  findProblemStatement,
+} from "@/data/heroDomains";
 import { Download, Users } from "lucide-react";
 
 interface Props {
@@ -24,7 +24,7 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
   const approvedTeamIds = useMemo(() => {
     const set = new Set<string>();
     for (const p of payments)
-      if (p.payment_status === "approved") set.add(p.team_id);
+      if (p.round === 1 && p.payment_status === "approved") set.add(p.team_id);
     return set;
   }, [payments]);
 
@@ -45,7 +45,7 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
         approved: number;
       }
     >();
-    for (const d of OFFICIAL_DOMAINS) {
+    for (const d of ALL_DOMAINS) {
       map.set(d.id, { domainId: d.id, teams: 0, participants: 0, approved: 0 });
     }
     for (const t of teams) {
@@ -90,7 +90,7 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
         ["Domain ID", "Domain Name", "Teams", "Participants", "Approved Teams"],
         ...domainRows.map((r) => [
           r.domainId,
-          getDomainById(r.domainId)?.name ?? r.domainId,
+          findDomain(r.domainId)?.name ?? r.domainId,
           r.teams,
           r.participants,
           r.approved,
@@ -105,8 +105,8 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
         ["PS ID", "Problem Statement", "Domain", "Teams"],
         ...psRows.map((r) => [
           r.psId,
-          getProblemStatementById(r.psId)?.title ?? r.psId,
-          getDomainById(r.domainId)?.shortName ?? r.domainId,
+          findProblemStatement(r.psId)?.title ?? r.psId,
+          findDomain(r.domainId)?.shortName ?? r.domainId,
           r.teams,
         ]),
       ],
@@ -124,7 +124,7 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatCard
             label="Domains Tracked"
-            value={String(OFFICIAL_DOMAINS.length)}
+            value={String(ALL_DOMAINS.length)}
             icon={Users}
             tone="emerald"
           />
@@ -156,7 +156,7 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
         >
           <div className="space-y-4">
             {domainRows.map((r) => {
-              const d = getDomainById(r.domainId);
+              const d = findDomain(r.domainId);
               return (
                 <div key={r.domainId}>
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -205,7 +205,7 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
         ) : (
           <div className="space-y-4">
             {psRows.map((r) => {
-              const ps = getProblemStatementById(r.psId);
+              const ps = findProblemStatement(r.psId);
               return (
                 <div key={r.psId}>
                   <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -216,7 +216,7 @@ export function AnalyticsSection({ mode, teams, members, payments }: Props) {
                       {ps?.title ?? "Unknown problem statement"}
                     </span>
                     <span className="text-xs text-slate-400">
-                      {getDomainById(r.domainId)?.shortName ?? r.domainId} ·{" "}
+                      {findDomain(r.domainId)?.shortName ?? r.domainId} ·{" "}
                       {r.teams} teams
                     </span>
                   </div>

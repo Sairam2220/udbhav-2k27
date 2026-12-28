@@ -7,6 +7,10 @@ export const ROUTES = {
   FIRST_YEAR_PS_DETAIL: "/first-year/:psId",
   TEAM: "/team",
   REGISTER: "/register",
+  /** Section of the homepage. */
+  IMPORTANT_DATES: "/#important-dates",
+  /** Fixed-fee payment for teams shortlisted after Round 1. */
+  ROUND_2: "/round-2",
   ADMIN_LOGIN: "/admin/login",
   ADMIN_DASHBOARD: "/admin",
   /** Coordinator-only Task Adder interface (separate login + permissions). */

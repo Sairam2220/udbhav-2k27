@@ -14,6 +14,10 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
+import {
+  REGISTRATION_CLOSED_MESSAGE,
+  registrationClosed,
+} from "../_shared/validation.ts";
 
 const MAX_TEAM_NAME = 60;
 /** Reservation lifetime in hours. Unclaimed reservations cannot be reused. */
@@ -30,6 +34,9 @@ function randomToken(): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+  if (registrationClosed()) {
+    return errorResponse(REGISTRATION_CLOSED_MESSAGE, 403);
+  }
 
   let body: Record<string, unknown>;
   try {

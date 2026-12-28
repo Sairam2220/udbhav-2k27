@@ -44,7 +44,9 @@ export function getYearOptionsForLeader(
 }
 
 /** True when the team is a first-year team (leader is in 1st Year). */
-export function isFirstYearTeam(leaderYearOfStudy: string | undefined): boolean {
+export function isFirstYearTeam(
+  leaderYearOfStudy: string | undefined,
+): boolean {
   return leaderYearOfStudy === FIRST_YEAR;
 }
 
@@ -103,6 +105,9 @@ export const REGISTRATION_STATUS_LABELS: Record<RegistrationStatus, string> = {
 export const MAX_TEAM_MEMBERS = 6;
 export const MIN_TEAM_MEMBERS = 4;
 
+/** Longest participant name the database accepts. */
+export const MAX_NAME_LENGTH = 120;
+
 /** Max payment screenshot size (bytes) accepted on client and server. */
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024; // 5 MB
 export const ACCEPTED_SCREENSHOT_TYPES = [
@@ -140,10 +145,12 @@ export function memberHeading(
 const env = import.meta.env as Record<string, string | undefined>;
 
 /**
- * Registration fee per team member (INR). The total registration amount is
- * always computed dynamically: Team Size × ₹50 (4 → ₹200, 5 → ₹250, 6 → ₹300).
+ * Round 1 (online PPT submission) fee per team member in INR. The total is
+ * always team size × ₹50 (4 → ₹200, 5 → ₹250, 6 → ₹300).
  */
 export const FEE_PER_MEMBER = 50;
+/** Round 2 (prototype & showcase) fee per team in INR, whatever its size. */
+export const ROUND_2_TEAM_FEE = 800;
 
 export function getTeamFee(teamSize: number): number {
   return teamSize * FEE_PER_MEMBER;
@@ -173,15 +180,14 @@ export function getPaymentInstructions(): string | null {
 }
 
 /**
- * Registration deadline (ISO 8601 date-time, e.g. "2027-02-10T23:59:59+05:30").
- * Configure via VITE_REGISTRATION_DEADLINE. Returns null when not configured —
- * nothing is invented.
+ * Registration closes 10 February 2027, 11:59 PM IST. The Edge Functions
+ * enforce the same moment (supabase/functions/_shared/validation.ts).
  */
-export function getRegistrationDeadline(): Date | null {
-  const raw = env["VITE_REGISTRATION_DEADLINE"];
-  if (!raw || raw.trim() === "") return null;
-  const d = new Date(raw.trim());
-  return Number.isNaN(d.getTime()) ? null : d;
+export const REGISTRATION_DEADLINE = new Date("2027-02-10T23:59:59+05:30");
+export const REGISTRATION_DEADLINE_LABEL = "10 February 2027, 11:59 PM IST";
+
+export function isRegistrationClosed(now: number = Date.now()): boolean {
+  return now > REGISTRATION_DEADLINE.getTime();
 }
 
 /* ------------------------------------------------------------------ */
@@ -253,6 +259,9 @@ export function validateMember(
 
   if (!m.fullName || m.fullName.trim().length < 2) {
     errors[`${prefix}.fullName`] = "Full name is required.";
+  } else if (m.fullName.trim().length > MAX_NAME_LENGTH) {
+    errors[`${prefix}.fullName`] =
+      `Full name must be ${MAX_NAME_LENGTH} characters or fewer.`;
   }
   if (!YEAR_OPTIONS.includes(m.yearOfStudy as YearOfStudy)) {
     errors[`${prefix}.yearOfStudy`] = "Select year of study.";
@@ -297,6 +306,32 @@ export function validateMember(
   return errors;
 }
 
+/**
+ * The same student cannot fill two places in one team. Registration numbers
+ * are only unique within a college, so the college is part of the key.
+ */
+export function findDuplicateStudents(
+  members: readonly MemberInput[],
+): ErrorMap {
+  const errors: ErrorMap = {};
+  const seen = new Map<string, number>();
+  for (const m of members) {
+    const regNo = m.registrationNumber.trim().toLowerCase();
+    if (!regNo) continue;
+    const college =
+      m.collegeType === "Other" ? m.collegeName.trim().toLowerCase() : "srkr";
+    const key = `${college}|${regNo}`;
+    const first = seen.get(key);
+    if (first) {
+      errors[`m${m.memberNumber}.registrationNumber`] =
+        `Same registration number as AVENGER-${first}.`;
+    } else {
+      seen.set(key, m.memberNumber);
+    }
+  }
+  return errors;
+}
+
 export function validateMembers(
   teamSize: number,
   members: readonly MemberInput[],
@@ -319,13 +354,10 @@ export function validateMembers(
     }
     Object.assign(
       errors,
-      validateMember(
-        member,
-        { leaderYearOfStudy, isLeader: i === 1 },
-        `m${i}`,
-      ),
+      validateMember(member, { leaderYearOfStudy, isLeader: i === 1 }, `m${i}`),
     );
   }
+  Object.assign(errors, findDuplicateStudents(members.slice(0, count)));
   return errors;
 }
 

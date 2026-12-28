@@ -255,22 +255,3 @@ export function EnergySparks({
     </div>
   );
 }
-
-/**
- * Thin energy boundary that visually links one section to the next:
- * a hairline with a travelling emerald light trail and a soft bloom.
- */
-export function EnergyBoundary({ className = "" }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none absolute inset-x-0 top-0 z-10 h-px overflow-visible select-none ${className}`}
-    >
-      <div className="section-hairline absolute inset-0 opacity-45" />
-      <span
-        className="animate-energy-travel absolute top-0 h-px w-56 bg-gradient-to-r from-transparent via-emerald-200/90 to-transparent shadow-[0_0_14px_2px_rgba(52,211,153,0.55)]"
-        style={{ "--ld": "8.5s" } as CSSProperties}
-      />
-    </div>
-  );
-}

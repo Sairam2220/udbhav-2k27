@@ -26,7 +26,18 @@ import {
   type AdminOverviewStats,
   type AdminPaymentRow,
   type AdminTeamRow,
+  paymentsByTeam,
 } from "@/lib/adminApi";
+import { findDomain } from "@/data/heroDomains";
+import {
+  FEE_PER_MEMBER,
+  PAYMENT_STATUS_LABELS,
+  REGISTRATION_DEADLINE_LABEL,
+  ROUND_2_TEAM_FEE,
+  formatInr,
+  isRegistrationClosed,
+  type PaymentStatus,
+} from "@/lib/registration/data";
 import { RegistrationsSection } from "@/components/admin/RegistrationsSection";
 import { PaymentsSection } from "@/components/admin/PaymentsSection";
 import { AnalyticsSection } from "@/components/admin/AnalyticsSection";
@@ -266,11 +277,10 @@ function OverviewSection({
         .slice(0, 6),
     [data.teams],
   );
-  const paymentByTeam = useMemo(() => {
-    const map = new Map<string, AdminPaymentRow>();
-    for (const p of data.payments) map.set(p.team_id, p);
-    return map;
-  }, [data.payments]);
+  const paymentByTeam = useMemo(
+    () => paymentsByTeam(data.payments, 1),
+    [data.payments],
+  );
   const leaderByTeam = useMemo(() => {
     const map = new Map<string, string>();
     for (const m of data.members)
@@ -317,8 +327,18 @@ function OverviewSection({
           value={`₹${(stats?.totalRevenue ?? 0).toLocaleString("en-IN")}`}
           icon={IndianRupee}
           tone="emerald"
+          hint={`Round 1 ₹${(stats?.round1Revenue ?? 0).toLocaleString("en-IN")} · Round 2 ₹${(stats?.round2Revenue ?? 0).toLocaleString("en-IN")}`}
         />
       </div>
+
+      <p className="rounded-2xl border border-slate-800 bg-slate-900/70 px-5 py-4 text-sm text-slate-300">
+        Registration {isRegistrationClosed() ? "closed" : "closes"} on{" "}
+        <strong className="font-semibold text-white">
+          {REGISTRATION_DEADLINE_LABEL}
+        </strong>
+        . Round 1 fee: {formatInr(FEE_PER_MEMBER)} per member. Round 2 fee:{" "}
+        {formatInr(ROUND_2_TEAM_FEE)} per team.
+      </p>
 
       <AdminCard
         title="Recent Registrations"
@@ -346,7 +366,7 @@ function OverviewSection({
                   <th className="py-2 pr-4 font-medium">Team Name</th>
                   <th className="py-2 pr-4 font-medium">Leader</th>
                   <th className="py-2 pr-4 font-medium">Domain</th>
-                  <th className="py-2 pr-4 font-medium">Payment</th>
+                  <th className="py-2 pr-4 font-medium">Round 1 Payment</th>
                 </tr>
               </thead>
               <tbody>
@@ -367,10 +387,12 @@ function OverviewSection({
                         {leaderByTeam.get(t.id) ?? "—"}
                       </td>
                       <td className="py-2.5 pr-4 text-slate-400">
-                        {t.domain_id.toUpperCase()}
+                        {findDomain(t.domain_id)?.shortName ?? t.domain_id}
                       </td>
                       <td className="py-2.5 pr-4 text-slate-400">
-                        {pay?.payment_status ?? "—"}
+                        {PAYMENT_STATUS_LABELS[
+                          pay?.payment_status as PaymentStatus
+                        ] ?? "—"}
                       </td>
                     </tr>
                   );

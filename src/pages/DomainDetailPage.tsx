@@ -1,28 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { AlertCircle, ArrowLeft, RotateCcw, Search } from "lucide-react";
+import { buildProblemStatementRoute, ROUTES } from "@/constants/routes";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
 import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  RotateCcw,
-  Search,
-} from "lucide-react";
-import {
-  buildDomainRoute,
-  buildProblemStatementRoute,
-  ROUTES,
-} from "@/constants/routes";
-import {
-  OFFICIAL_DOMAINS,
   getDomainById,
   getProblemStatementsByDomain,
 } from "@/data/problemStatements";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import {
-  EnergyBoundary,
-  EnergySparks,
-  EnergyWires,
-} from "@/components/ui/EnergyField";
+import { ProblemStatementList } from "@/components/ui/ProblemStatementList";
+import { EnergySparks, EnergyWires } from "@/components/ui/EnergyField";
 import { domainStyleVars } from "@/lib/domainTheme";
 import { useReveal } from "@/hooks/useReveal";
 
@@ -38,7 +25,8 @@ export function DomainDetailPage() {
   const domain = getDomainById(domainId);
 
   const [query, setQuery] = useState("");
-  const { ref: listRef, isVisible: listVisible } = useReveal<HTMLDivElement>(0.03);
+  const { ref: listRef, isVisible: listVisible } =
+    useReveal<HTMLDivElement>(0.03);
   const [hasEntered, setHasEntered] = useState(false);
 
   useEffect(() => {
@@ -79,7 +67,7 @@ export function DomainDetailPage() {
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-sage-muted">
               We could not find a domain matching &ldquo;{domainId}&rdquo;.
-              Please choose one of the five official UDBHAV 2K27 domains.
+              Please choose one of the UDBHAV 2K27 domains.
             </p>
             <div className="mt-7">
               <Link
@@ -101,19 +89,19 @@ export function DomainDetailPage() {
 
   return (
     <div
-      className="domain-scope relative flex flex-1 flex-col bg-obsidian"
+      className="domain-scope relative flex flex-1 flex-col"
       style={domainStyleVars(domain.theme)}
     >
       {/* Domain Hero Header */}
-      <section className="relative overflow-hidden pt-14 pb-12 sm:pt-20 sm:pb-16">
-        {/* Domain image, heavily darkened */}
+      <section className="relative overflow-hidden pt-8 pb-12 sm:pt-10 sm:pb-14">
+        {/* Domain image, clear on the right with a veil behind the text */}
         <div
-          className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-25"
+          className="pointer-events-none absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: `url('${domain.image}')` }}
           aria-hidden="true"
         />
         <div
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-obsidian via-[#030b07]/85 to-obsidian"
+          className="pointer-events-none absolute inset-0 bg-[#03140d]/80 md:bg-transparent md:bg-gradient-to-r md:from-[#03140d] md:from-15% md:via-[#03140d]/80 md:via-45% md:to-[#03140d]/15"
           aria-hidden="true"
         />
         {/* Domain-coloured atmospheric wash */}
@@ -206,22 +194,22 @@ export function DomainDetailPage() {
 
           {/* Quick domain switcher — each chip keeps its own identity colour */}
           <div className="mt-9 flex flex-wrap gap-2">
-            {OFFICIAL_DOMAINS.map((item) => {
+            {EVENT_DOMAINS.map((item) => {
               const isCurrent = item.id === domain.id;
               return (
                 <Link
                   key={item.id}
-                  to={buildDomainRoute(item.id)}
+                  to={item.to}
                   onClick={() => setQuery("")}
                   style={domainStyleVars(item.theme)}
                   aria-current={isCurrent ? "page" : undefined}
-                  className={`rounded-full border px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-wide transition-all duration-200 ${
+                  className={`rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 ${
                     isCurrent
                       ? "domain-chip-strong"
                       : "border-white/10 bg-[#04120b]/70 text-sage-muted hover:border-[color:rgb(var(--d-rgb)/0.55)] hover:text-[color:var(--d-primary)]"
                   }`}
                 >
-                  {item.code}
+                  {item.name}
                 </Link>
               );
             })}
@@ -229,12 +217,11 @@ export function DomainDetailPage() {
         </div>
       </section>
 
-      {/* Search & Problem Statement Cards */}
+      {/* Search & problem statement rows */}
       <section
-        className="relative flex-1 border-t bg-[linear-gradient(170deg,#020c09_0%,#041a13_46%,#020d0a_100%)] py-12 sm:py-16"
+        className="relative flex-1 border-t surface-mist py-12 sm:py-16"
         style={{ borderColor: "rgb(var(--d-rgb) / 0.18)" }}
       >
-        <EnergyBoundary />
         <div
           className="pointer-events-none absolute inset-0 bg-circuit-lines opacity-50"
           aria-hidden="true"
@@ -304,7 +291,7 @@ export function DomainDetailPage() {
             ) : null}
           </div>
 
-          {/* Empty state OR PS Grid — every one of the 20 statements is listed */}
+          {/* Empty state OR rows — every one of the 20 statements is listed */}
           {filteredStatements.length === 0 ? (
             <div className="surface-card mt-8 flex flex-col items-center rounded-3xl px-6 py-16 text-center">
               <Search
@@ -329,60 +316,15 @@ export function DomainDetailPage() {
               </button>
             </div>
           ) : (
-            <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {filteredStatements.map((ps) => (
-                <article
-                  key={ps.id}
-                  className="domain-card reveal-child group relative flex h-full flex-col overflow-hidden rounded-2xl border bg-[linear-gradient(180deg,rgba(9,24,17,0.78)_0%,rgba(4,12,8,0.9)_100%)] p-6 hover:-translate-y-0.5 sm:p-7"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="domain-hairline pointer-events-none absolute inset-x-0 top-0 h-px opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-20 -right-20 h-40 w-40 rounded-full opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-100"
-                    style={{ backgroundColor: "rgb(var(--d-rgb) / 0.14)" }}
-                  />
-
-                  <div className="relative flex flex-wrap items-center gap-2.5">
-                    <span className="domain-chip rounded-lg border px-2.5 py-1 font-mono text-[11px] font-medium tracking-[0.12em]">
-                      {ps.id}
-                    </span>
-                    <span
-                      className="font-mono text-[10px] font-medium tracking-[0.16em] uppercase"
-                      style={{ color: "rgb(var(--d-rgb) / 0.8)" }}
-                    >
-                      {ps.domainCode}
-                    </span>
-                  </div>
-
-                  <h2 className="relative mt-4 font-display text-xl font-semibold tracking-tight text-sage-bright transition-colors group-hover:text-[color:var(--d-primary)]">
-                    {ps.title}
-                  </h2>
-
-                  <p className="relative mt-3 line-clamp-4 flex-1 text-sm leading-relaxed text-sage-muted">
-                    {ps.description}
-                  </p>
-
-                  <div
-                    className="relative mt-6 border-t pt-4"
-                    style={{ borderColor: "rgb(var(--d-rgb) / 0.14)" }}
-                  >
-                    <Link
-                      to={buildProblemStatementRoute(ps.id)}
-                      className="inline-flex items-center gap-2 text-sm font-medium transition-all hover:text-white"
-                      style={{ color: "var(--d-primary)" }}
-                    >
-                      <span>View Problem</span>
-                      <ArrowRight
-                        className="h-5 w-5 transition-transform duration-300 group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </Link>
-                  </div>
-                </article>
-              ))}
+            <div className="mt-4">
+              <ProblemStatementList
+                items={filteredStatements.map((ps) => ({
+                  id: ps.id,
+                  title: ps.title,
+                  to: buildProblemStatementRoute(ps.id),
+                }))}
+                label={domain.name}
+              />
             </div>
           )}
         </div>

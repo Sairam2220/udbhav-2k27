@@ -15,15 +15,15 @@
 //
 // Actions (POST JSON, { action }):
 //   list              — eligible participants + certificate rows + status
-//   summary           — counts by status
 //   generate          — generate one certificate image (memberId)
 //   generate_bulk     — generate images for all eligible/selected members
 //   download_url      — short-lived signed URL for a generated certificate
 //   send              — email one certificate (certificateId)
 //   send_bulk         — email all eligible certificates with email_status not_sent/failed
 //
-// Jobs run inline and return per-item results; the admin panel calls them in
-// small batches and displays live progress. Nothing is marked "sent" unless
+// Bulk jobs run inline, at most MAX_BATCH items per request, and return per-item
+// results plus `remaining`; the admin panel calls them in small batches and
+// displays live progress. Nothing is marked "sent" unless
 // the worker's SMTP send actually succeeded.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
@@ -35,9 +35,16 @@ import {
   requireAdmin,
   serviceClient,
 } from "../_shared/auth.ts";
+import { fetchAll } from "../_shared/db.ts";
 
 const CERT_BUCKET = "certificates";
 const WORKER_TIMEOUT_MS = 120_000;
+/** Most items handled in one bulk request (Edge Functions have a time limit). */
+const MAX_BATCH = 20;
+/** A row left in "sending" longer than this was interrupted and may be retried. */
+const STALE_SENDING_MS = 10 * 60 * 1000;
+const CERT_COLUMNS =
+  "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at, updated_at";
 
 function s(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -75,6 +82,7 @@ interface CertificateRow {
   last_error: string | null;
   send_attempts: number;
   created_at: string;
+  updated_at: string;
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,15 +168,28 @@ async function eligibleParticipants(
   admin: SupabaseClient,
 ): Promise<EligibleRow[]> {
   const [teamsRes, membersRes, paymentsRes] = await Promise.all([
-    admin
-      .from("teams")
-      .select("id, team_id, team_name, registration_status")
-      .order("created_at", { ascending: false }),
-    admin
-      .from("team_members")
-      .select("id, team_id, member_number, full_name, email")
-      .order("member_number", { ascending: true }),
-    admin.from("payments").select("team_id, payment_status"),
+    fetchAll((a, b) =>
+      admin
+        .from("teams")
+        .select("id, team_id, team_name, registration_status")
+        .order("id")
+        .range(a, b),
+    ),
+    fetchAll((a, b) =>
+      admin
+        .from("team_members")
+        .select("id, team_id, member_number, full_name, email")
+        .order("id")
+        .range(a, b),
+    ),
+    fetchAll((a, b) =>
+      admin
+        .from("payments")
+        .select("team_id, payment_status")
+        .eq("round", 1)
+        .order("id")
+        .range(a, b),
+    ),
   ]);
   if (teamsRes.error || membersRes.error || paymentsRes.error) {
     throw new Error("Could not load registrations for certificates.");
@@ -209,20 +230,27 @@ async function eligibleParticipants(
       registration_status: team.registration_status,
     });
   }
-  return rows;
+  // Newest team first, members of a team together in AVENGER order.
+  return rows.sort(
+    (a, b) =>
+      b.team_code.localeCompare(a.team_code, "en", { numeric: true }) ||
+      a.member_number - b.member_number,
+  );
 }
 
 async function allCertificates(
   admin: SupabaseClient,
 ): Promise<CertificateRow[]> {
-  const { data, error } = await admin
-    .from("certificates")
-    .select(
-      "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-    )
-    .order("created_at", { ascending: false });
+  const { data, error } = await fetchAll((a, b) =>
+    admin
+      .from("certificates")
+      .select(CERT_COLUMNS)
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(a, b),
+  );
   if (error) throw new Error(error.message);
-  return (data ?? []) as CertificateRow[];
+  return data as CertificateRow[];
 }
 
 /**
@@ -237,9 +265,7 @@ async function ensureCertificate(
 ): Promise<CertificateRow> {
   const existing = await admin
     .from("certificates")
-    .select(
-      "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-    )
+    .select(CERT_COLUMNS)
     .eq("member_id", participant.member_id)
     .maybeSingle();
   if (existing.error) throw new Error(existing.error.message);
@@ -261,17 +287,13 @@ async function ensureCertificate(
       email_status: "not_sent",
       generated_by: actorId,
     })
-    .select(
-      "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-    )
+    .select(CERT_COLUMNS)
     .single();
   if (inserted.error) {
     // A concurrent request may have inserted the row — re-read it.
     const retry = await admin
       .from("certificates")
-      .select(
-        "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-      )
+      .select(CERT_COLUMNS)
       .eq("member_id", participant.member_id)
       .maybeSingle();
     if (retry.data) return retry.data as CertificateRow;
@@ -356,9 +378,7 @@ async function generateOne(
       last_error: null,
     })
     .eq("id", cert.id)
-    .select(
-      "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-    )
+    .select(CERT_COLUMNS)
     .single();
   if (updErr)
     return { ok: false, error: "Could not update the certificate record." };
@@ -408,11 +428,29 @@ async function sendOne(
     pngBase64 = btoa(binary);
   }
 
-  // Mark as sending (guards against accidental double-clicks).
-  await admin
+  const interrupted =
+    row.email_status === "sending" &&
+    Date.now() - new Date(row.updated_at).getTime() > STALE_SENDING_MS;
+  if (row.email_status === "sending" && !interrupted) {
+    return { ok: false, error: "This certificate is already being sent." };
+  }
+  // Atomic claim: the update only matches the exact version read above, so a
+  // double click or two admins never email the same certificate twice. (An `or`
+  // filter cannot be used here: PostgREST re-applies it to the updated row.)
+  const { data: claimed, error: claimErr } = await admin
     .from("certificates")
     .update({ email_status: "sending", last_error: null })
-    .eq("id", row.id);
+    .eq("id", row.id)
+    .eq("email_status", row.email_status)
+    .eq("updated_at", row.updated_at)
+    .select("id");
+  if (claimErr) {
+    console.error("certificate send claim failed", claimErr.message);
+    return { ok: false, error: "Could not update the certificate record." };
+  }
+  if (!claimed || claimed.length === 0) {
+    return { ok: false, error: "This certificate is already being sent." };
+  }
 
   const sent = await workerPost<{ email_status?: string }>("/send", {
     name: row.full_name,
@@ -446,9 +484,7 @@ async function sendOne(
       send_attempts: (row.send_attempts ?? 0) + 1,
     })
     .eq("id", row.id)
-    .select(
-      "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-    )
+    .select(CERT_COLUMNS)
     .single();
   return { ok: true, row: (updated as CertificateRow) ?? row };
 }
@@ -527,9 +563,10 @@ Deno.serve(async (req) => {
             )
           : null;
         const eligible = await eligibleParticipants(admin);
-        const targets = memberIds
+        const matching = memberIds
           ? eligible.filter((p) => memberIds.includes(p.member_id))
           : eligible;
+        const targets = matching.slice(0, MAX_BATCH);
         const results: {
           memberId: string;
           ok: boolean;
@@ -564,6 +601,7 @@ Deno.serve(async (req) => {
         return jsonResponse({
           ok: true,
           total: targets.length,
+          remaining: matching.length - targets.length,
           generated: results.filter((r) => r.ok).length,
           failed: results.filter((r) => !r.ok).length,
           results,
@@ -601,9 +639,7 @@ Deno.serve(async (req) => {
           return errorResponse("certificateId is required.", 400);
         const { data: cert, error } = await admin
           .from("certificates")
-          .select(
-            "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-          )
+          .select(CERT_COLUMNS)
           .eq("id", certificateId)
           .maybeSingle();
         if (error || !cert) return errorResponse("Certificate not found.", 404);
@@ -624,15 +660,24 @@ Deno.serve(async (req) => {
               (x): x is string => typeof x === "string",
             )
           : null;
-        // Only certificates that are generated and not yet sent (or failed).
+        // Only certificates that are generated and not yet delivered: never
+        // sent, failed, or interrupted while sending.
+        const staleBefore = new Date(
+          Date.now() - STALE_SENDING_MS,
+        ).toISOString();
         let query = admin
           .from("certificates")
-          .select(
-            "id, certificate_id, member_id, team_id, full_name, email, team_name, team_code, generation_status, email_status, file_path, file_name, file_size, generated_at, sent_at, sent_to, last_error, send_attempts, created_at",
-          )
-          .in("email_status", ["not_sent", "failed"]);
+          .select(CERT_COLUMNS, { count: "exact" })
+          .eq("generation_status", "generated")
+          .or(
+            `email_status.in.(not_sent,failed),and(email_status.eq.sending,updated_at.lt.${staleBefore})`,
+          );
         if (certificateIds) query = query.in("id", certificateIds);
-        const { data: certs, error } = await query;
+        const {
+          data: certs,
+          error,
+          count,
+        } = await query.order("id").limit(MAX_BATCH);
         if (error)
           return errorResponse("Could not load certificates to send.", 500);
         const results: {
@@ -661,6 +706,7 @@ Deno.serve(async (req) => {
         return jsonResponse({
           ok: true,
           total: results.length,
+          remaining: Math.max(0, (count ?? 0) - results.length),
           sent: results.filter((r) => r.ok).length,
           failed: results.filter((r) => !r.ok).length,
           results,

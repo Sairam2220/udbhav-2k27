@@ -31,35 +31,25 @@ export interface TeamIdReservation {
   claimToken: string;
 }
 
+export interface PaymentLookup {
+  transactionId: string;
+  amount: number | null;
+  paymentStatus: string;
+  rejectionReason: string | null;
+}
+
 export interface RegistrationLookup {
   team: {
     teamId: string;
     teamName: string;
     teamSize: number;
-    firstYearTeam: boolean;
-    domainId: string;
-    problemStatementId: string;
     registrationStatus: string;
-    createdAt: string;
+    /** Set by the organisers after the Round 1 evaluation. */
+    shortlisted: boolean;
   };
-  members: {
-    memberNumber: number;
-    fullName: string;
-    yearOfStudy: string;
-    branch: string;
-    registrationNumber: string;
-    email: string;
-    collegeType: string;
-    collegeName: string;
-    whatsappMobileNumber: string | null;
-    alternateMobileNumber: string | null;
-  }[];
-  payment: {
-    transactionId: string;
-    amount: number | null;
-    paymentStatus: string;
-    rejectionReason: string | null;
-  } | null;
+  /** Round 1 payment. */
+  payment: PaymentLookup | null;
+  round2Payment: PaymentLookup | null;
 }
 
 /** Convert a File to a base64 string (without the data: prefix). */
@@ -153,6 +143,22 @@ export function getRegistration(teamId: string, email: string) {
     teamId,
     email,
   });
+}
+
+/** Submit a shortlisted team's Round 2 payment. The server sets the amount. */
+export function submitRound2Payment(args: {
+  teamId: string;
+  email: string;
+  payment: {
+    transactionId: string;
+    screenshotBase64: string;
+    screenshotMime: string;
+  };
+}) {
+  return callFunction<{ paymentStatus: string; amount: number }>(
+    "submit-round2-payment",
+    args,
+  );
 }
 
 export function adminPaymentAction(body: {

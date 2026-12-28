@@ -10,6 +10,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { Pager, usePager } from "@/components/admin/Pager";
 import {
   AdminCard,
   Alert,
@@ -34,6 +35,19 @@ function certStatusLabel(cert: CertificateRow | null): string {
   return "generated";
 }
 
+/** Participants per bulk request (rendering + SMTP take a few seconds each). */
+const BULK_BATCH_SIZE = 5;
+/** Matches certificate-api: "sending" for longer than this was interrupted. */
+const STALE_SENDING_MS = 10 * 60 * 1000;
+
+function isAwaitingSend(cert: CertificateRow | null): boolean {
+  if (cert?.generation_status !== "generated") return false;
+  if (cert.email_status === "sending") {
+    return Date.now() - new Date(cert.updated_at).getTime() > STALE_SENDING_MS;
+  }
+  return cert.email_status !== "sent";
+}
+
 export function CertificateManagementSection() {
   const [participants, setParticipants] = useState<EligibleParticipant[]>([]);
   const [orphanCerts, setOrphanCerts] = useState<CertificateRow[]>([]);
@@ -43,6 +57,7 @@ export function CertificateManagementSection() {
   const [success, setSuccess] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState<"generate" | "send" | null>(null);
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(
@@ -89,6 +104,7 @@ export function CertificateManagementSection() {
         p.team_code.toLowerCase().includes(q),
     );
   }, [participants, search]);
+  const { pageRows, pager } = usePager(filtered);
 
   const stats = useMemo(() => {
     const total = participants.length;
@@ -178,48 +194,82 @@ export function CertificateManagementSection() {
 
   /* ---------------- bulk actions ---------------- */
 
+  /**
+   * Run a bulk action in small requests: one request for every participant
+   * would exceed the Edge Function time limit. Stops when a whole request
+   * fails, keeping what was completed so far.
+   */
+  const runInBatches = async (
+    kind: "generate" | "send",
+    ids: string[],
+    runBatch: (
+      batch: string[],
+    ) => Promise<
+      { ok: true; done: number; failed: number } | { ok: false; error: string }
+    >,
+  ) => {
+    setBulkBusy(kind);
+    setError(null);
+    setSuccess(null);
+    let done = 0;
+    let failed = 0;
+    let stopped: string | null = null;
+    for (let i = 0; i < ids.length; i += BULK_BATCH_SIZE) {
+      setBulkProgress(`${i} / ${ids.length}`);
+      const res = await runBatch(ids.slice(i, i + BULK_BATCH_SIZE));
+      if (!res.ok) {
+        stopped = res.error;
+        break;
+      }
+      done += res.done;
+      failed += res.failed;
+    }
+    setBulkProgress(null);
+    setBulkBusy(null);
+    await load();
+    const verb = kind === "generate" ? "Generated" : "Sent";
+    const summary = `${verb} ${done} of ${ids.length}`;
+    if (stopped) {
+      setError(`${summary}, then stopped: ${stopped}`);
+    } else if (failed > 0) {
+      setError(`${summary}. ${failed} failed; see the list and try again.`);
+    } else {
+      flash(`${summary} certificate${ids.length === 1 ? "" : "s"}.`);
+    }
+  };
+
+  const toGenerate = participants.filter(
+    (p) => p.certificate?.generation_status !== "generated",
+  );
+  const toSend = participants.filter((p) => isAwaitingSend(p.certificate));
+
   const handleGenerateAll = async () => {
     setConfirmGenerateAll(false);
-    setBulkBusy("generate");
-    setError(null);
-    const res = await certificateApi.generateBulk();
-    setBulkBusy(null);
-    if (!res.ok) {
-      setError(res.errors[0] ?? "Bulk generation failed.");
-      await load();
-      return;
-    }
-    flash(
-      `Generated ${res.data.generated} of ${res.data.total} certificates` +
-        (res.data.failed ? ` (${res.data.failed} failed).` : "."),
+    await runInBatches(
+      "generate",
+      toGenerate.map((p) => p.member_id),
+      async (batch) => {
+        const res = await certificateApi.generateBulk(batch);
+        return res.ok
+          ? { ok: true, done: res.data.generated, failed: res.data.failed }
+          : { ok: false, error: res.errors[0] ?? "Bulk generation failed." };
+      },
     );
-    await load();
   };
 
   const handleSendAll = async () => {
     setConfirmSendAll(false);
-    setBulkBusy("send");
-    setError(null);
-    const res = await certificateApi.sendBulk();
-    setBulkBusy(null);
-    if (!res.ok) {
-      setError(res.errors[0] ?? "Bulk send failed.");
-      await load();
-      return;
-    }
-    flash(
-      `Sent ${res.data.sent} of ${res.data.total} certificate emails` +
-        (res.data.failed
-          ? ` (${res.data.failed} failed, retry from the list).`
-          : "."),
+    await runInBatches(
+      "send",
+      toSend.map((p) => p.certificate!.id),
+      async (batch) => {
+        const res = await certificateApi.sendBulk(batch);
+        return res.ok
+          ? { ok: true, done: res.data.sent, failed: res.data.failed }
+          : { ok: false, error: res.errors[0] ?? "Bulk send failed." };
+      },
     );
-    await load();
   };
-
-  const pendingSendCount = participants.filter((p) => {
-    const s = certStatusLabel(p.certificate);
-    return s === "generated" || s === "failed";
-  }).length;
 
   return (
     <div className="space-y-5">
@@ -282,7 +332,7 @@ export function CertificateManagementSection() {
             <button
               type="button"
               onClick={() => setConfirmGenerateAll(true)}
-              disabled={bulkBusy !== null || participants.length === 0}
+              disabled={bulkBusy !== null || toGenerate.length === 0}
               className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2 text-sm font-medium text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:opacity-50"
             >
               {bulkBusy === "generate" ? (
@@ -293,12 +343,14 @@ export function CertificateManagementSection() {
               ) : (
                 <Sparkles className="h-4 w-4" aria-hidden="true" />
               )}
-              Generate All
+              {bulkBusy === "generate"
+                ? `Generating ${bulkProgress ?? ""}`
+                : `Generate All (${toGenerate.length})`}
             </button>
             <button
               type="button"
               onClick={() => setConfirmSendAll(true)}
-              disabled={bulkBusy !== null || pendingSendCount === 0}
+              disabled={bulkBusy !== null || toSend.length === 0}
               className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-3.5 py-2 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-400 disabled:opacity-50"
             >
               {bulkBusy === "send" ? (
@@ -309,7 +361,9 @@ export function CertificateManagementSection() {
               ) : (
                 <Send className="h-4 w-4" aria-hidden="true" />
               )}
-              Send All ({pendingSendCount})
+              {bulkBusy === "send"
+                ? `Sending ${bulkProgress ?? ""}`
+                : `Send All (${toSend.length})`}
             </button>
           </>
         }
@@ -349,7 +403,7 @@ export function CertificateManagementSection() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((p) => {
+                {pageRows.map((p) => {
                   const cert = p.certificate;
                   const genBusy = busyKey === `gen:${p.member_id}`;
                   const sendBusy = busyKey === `send:${p.member_id}`;
@@ -507,6 +561,7 @@ export function CertificateManagementSection() {
                 })}
               </tbody>
             </table>
+            <Pager {...pager} />
           </div>
         )}
       </AdminCard>
@@ -619,7 +674,7 @@ export function CertificateManagementSection() {
       <ConfirmDialog
         open={confirmGenerateAll}
         title="Generate all certificates?"
-        message={`Generate certificate images for all ${participants.length} eligible participants. Existing certificates are kept.`}
+        message={`Generate certificate images for ${toGenerate.length} participant(s) who do not have one yet. Existing certificates are kept.`}
         confirmLabel="Generate All"
         tone="primary"
         busy={bulkBusy === "generate"}
@@ -631,7 +686,7 @@ export function CertificateManagementSection() {
       <ConfirmDialog
         open={confirmSendAll}
         title="Send all certificate emails?"
-        message={`This will email certificates to ${pendingSendCount} participant(s) who have not received theirs yet (generated or failed). Already-sent certificates are skipped automatically.`}
+        message={`This will email certificates to ${toSend.length} participant(s) whose certificate is generated but not delivered yet. Already-sent certificates are skipped automatically.`}
         confirmLabel="Send All"
         tone="primary"
         busy={bulkBusy === "send"}

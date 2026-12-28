@@ -33,6 +33,8 @@ export const BRANCH_OPTIONS = [
   "Mechanical",
   "Civil",
 ] as const;
+/** Matches the team_members.full_name check constraint. */
+export const MAX_NAME_LENGTH = 120;
 export const COLLEGE_TYPES = ["SRKR", "Other"] as const;
 
 /** Max payment screenshot size accepted server-side (5 MB). */
@@ -48,8 +50,47 @@ export const MOBILE_RE = /^\+?\d{10,15}$/;
 export const REGNO_RE = /^[A-Za-z0-9/-]{4,25}$/;
 export const TXN_RE = /^(?!.*\s{2,})\S.{3,79}$/;
 
+/**
+ * Detect the real image type from the file signature. The browser-supplied MIME
+ * type is only a claim, so an arbitrary file could be stored as a "screenshot".
+ */
+export function detectImageMime(bytes: Uint8Array): string | null {
+  const at = (offset: number, sig: number[]) =>
+    sig.every((b, i) => bytes[offset + i] === b);
+  if (at(0, [0x89, 0x50, 0x4e, 0x47])) return "image/png";
+  if (at(0, [0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50])) {
+    return "image/webp";
+  }
+  return null;
+}
+
 /** Registration fee per team member (INR) — total = teamSize × 50. */
+/**
+ * The five domains teams can register for. Healthcare ("hma") data is kept for
+ * reference and older records, but it is not open for registration.
+ */
+export const REGISTRATION_DOMAIN_IDS: readonly string[] = [
+  "aiml",
+  "iot",
+  "cyber",
+  "web",
+  "first-year",
+];
+
+/** Round 1 (online PPT submission): per registered member, in INR. */
 export const FEE_PER_MEMBER = 50;
+/** Round 2 (prototype & showcase): fixed amount per team, in INR. */
+export const ROUND_2_TEAM_FEE = 800;
+
+/** Registration closes 10 February 2027, 11:59 PM IST. */
+export const REGISTRATION_DEADLINE = "2027-02-10T23:59:59+05:30";
+export const REGISTRATION_CLOSED_MESSAGE =
+  "Registration closed on 10 February 2027 at 11:59 PM IST.";
+export function registrationClosed(now: number = Date.now()): boolean {
+  return now > Date.parse(REGISTRATION_DEADLINE);
+}
+
 export function computeTeamFee(teamSize: number): number {
   return teamSize * FEE_PER_MEMBER;
 }
@@ -136,7 +177,7 @@ export function validateRegistration(input: unknown): ValidationResult {
   } else if (PROBLEM_STATEMENT_DOMAIN[problemStatementId] !== domainId) {
     errors.push("problemStatementId: does not belong to the selected domain.");
   }
-  if (!["aiml", "cyber", "iot", "web", "hma"].includes(domainId)) {
+  if (!REGISTRATION_DOMAIN_IDS.includes(domainId)) {
     errors.push("domainId: unknown domain.");
   }
 
@@ -153,8 +194,14 @@ export function validateRegistration(input: unknown): ValidationResult {
     ? allowedYearsForLeader(leaderYearOfStudy)
     : [];
   const isFirstYearLeader = leaderYearOfStudy === FIRST_YEAR;
+  if (domainId === "first-year" && !isFirstYearLeader) {
+    errors.push(
+      "domainId: the First-Year UI/UX Track is only for 1st Year teams.",
+    );
+  }
 
   const normalizedMembers: MemberPayload[] = [];
+  const seenStudents = new Map<string, number>();
   if (teamSize >= 4 && teamSize <= 6) {
     for (let i = 1; i <= teamSize; i++) {
       const m = membersRaw.find((x) => Number(x?.memberNumber) === i) ?? null;
@@ -170,8 +217,13 @@ export function validateRegistration(input: unknown): ValidationResult {
       const collegeType = s(m.collegeType);
       const collegeName = s(m.collegeName);
 
-      if (fullName.length < 2)
+      if (fullName.length < 2) {
         errors.push(`AVENGER-${i}: full name is required.`);
+      } else if (fullName.length > MAX_NAME_LENGTH) {
+        errors.push(
+          `AVENGER-${i}: full name must be ${MAX_NAME_LENGTH} characters or fewer.`,
+        );
+      }
       if (!(YEAR_OPTIONS as readonly string[]).includes(yearOfStudy)) {
         errors.push(`AVENGER-${i}: invalid year of study.`);
       } else if (
@@ -196,6 +248,18 @@ export function validateRegistration(input: unknown): ValidationResult {
         errors.push(`AVENGER-${i}: college type must be SRKR or Other.`);
       } else if (collegeType === "Other" && !collegeName) {
         errors.push(`AVENGER-${i}: college name is required for Other.`);
+      }
+
+      // The same student cannot fill two places in one team. Registration
+      // numbers are only unique within a college.
+      const studentKey = `${collegeType === "Other" ? collegeName.toLowerCase() : "srkr"}|${registrationNumber.toLowerCase()}`;
+      const firstSeen = registrationNumber ? seenStudents.get(studentKey) : 0;
+      if (firstSeen) {
+        errors.push(
+          `AVENGER-${i}: registration number is the same as AVENGER-${firstSeen}.`,
+        );
+      } else if (registrationNumber) {
+        seenStudents.set(studentKey, i);
       }
 
       // CRITICAL: mobile numbers only for AVENGER-1.

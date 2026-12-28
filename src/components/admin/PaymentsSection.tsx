@@ -15,11 +15,22 @@ import {
   type AdminPaymentRow,
   type AdminTeamRow,
 } from "@/lib/adminApi";
+import { Pager, usePager } from "@/components/admin/Pager";
 import {
+  FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
+  ROUND_2_TEAM_FEE,
+  formatInr,
   type PaymentStatus,
 } from "@/lib/registration/data";
 import { adminPaymentAction } from "@/lib/registration/api";
+
+/** How a payment's amount is made up: per member in Round 1, per team in Round 2. */
+function feeBasis(payment: AdminPaymentRow, team: AdminTeamRow | null) {
+  return payment.round === 2
+    ? `${formatInr(ROUND_2_TEAM_FEE)} per team`
+    : `${formatInr(FEE_PER_MEMBER)} × ${team?.team_size ?? "?"} members`;
+}
 
 interface Props {
   data: {
@@ -33,6 +44,7 @@ interface Props {
 export function PaymentsSection({ data, onChanged }: Props) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [round, setRound] = useState("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -66,10 +78,19 @@ export function PaymentsSection({ data, onChanged }: Props) {
           payment.transaction_id.toLowerCase().includes(q);
         const matchesStatus =
           statusFilter === "all" || payment.payment_status === statusFilter;
-        return matchesQuery && matchesStatus;
+        const matchesRound = round === "all" || payment.round === Number(round);
+        return matchesQuery && matchesStatus && matchesRound;
       })
       .sort((a, b) => (a.payment.created_at < b.payment.created_at ? 1 : -1));
-  }, [data.payments, teamById, search, statusFilter]);
+  }, [data.payments, teamById, search, statusFilter, round]);
+  const { pageRows, pager } = usePager(rows);
+  const approvedTotal = rows.reduce(
+    (sum, { payment }) =>
+      payment.payment_status === "approved"
+        ? sum + Number(payment.amount ?? 0)
+        : sum,
+    0,
+  );
 
   const handleViewScreenshot = async (
     payment: AdminPaymentRow,
@@ -110,8 +131,8 @@ export function PaymentsSection({ data, onChanged }: Props) {
     }
     setSuccess(
       confirm.action === "approve"
-        ? `Payment approved for ${confirm.team.team_id}. Registration confirmed.`
-        : `Payment rejected for ${confirm.team.team_id}.`,
+        ? `Round ${confirm.payment.round} payment approved for ${confirm.team.team_id}.${confirm.payment.round === 1 ? " Registration confirmed." : ""}`
+        : `Round ${confirm.payment.round} payment rejected for ${confirm.team.team_id}.`,
     );
     setConfirm(null);
     setRejectReason("");
@@ -123,7 +144,8 @@ export function PaymentsSection({ data, onChanged }: Props) {
       "Team ID",
       "Team Name",
       "Members",
-      "Fee per Member",
+      "Round",
+      "Fee",
       "Total Amount",
       "Transaction ID / UTR",
       "Payment Date",
@@ -134,7 +156,8 @@ export function PaymentsSection({ data, onChanged }: Props) {
       team?.team_id ?? "",
       team?.team_name ?? "",
       team?.team_size ?? "",
-      50,
+      payment.round,
+      feeBasis(payment, team),
       payment.amount ?? "",
       payment.transaction_id,
       payment.created_at,
@@ -155,7 +178,7 @@ export function PaymentsSection({ data, onChanged }: Props) {
 
       <AdminCard
         title="Payment Management"
-        subtitle="Review payment submissions, approve or reject with confirmation."
+        subtitle={`${rows.length} payments · ${formatInr(approvedTotal)} approved`}
         actions={
           <button
             type="button"
@@ -167,7 +190,7 @@ export function PaymentsSection({ data, onChanged }: Props) {
           </button>
         }
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <label htmlFor="pay-search" className={adminLabelClass}>
               Search
@@ -204,6 +227,21 @@ export function PaymentsSection({ data, onChanged }: Props) {
               <option value="rejected">Rejected</option>
             </select>
           </div>
+          <div>
+            <label htmlFor="pay-round" className={adminLabelClass}>
+              Round
+            </label>
+            <select
+              id="pay-round"
+              value={round}
+              onChange={(e) => setRound(e.target.value)}
+              className={adminInputClass}
+            >
+              <option value="all">Both rounds</option>
+              <option value="1">Round 1 (per member)</option>
+              <option value="2">Round 2 (per team)</option>
+            </select>
+          </div>
         </div>
 
         <div className="mt-5 overflow-x-auto rounded-xl border border-slate-800">
@@ -212,8 +250,8 @@ export function PaymentsSection({ data, onChanged }: Props) {
               <tr>
                 <th className="px-3 py-3 font-medium">Team ID</th>
                 <th className="px-3 py-3 font-medium">Team Name</th>
-                <th className="px-3 py-3 font-medium">Members</th>
-                <th className="px-3 py-3 font-medium">Fee/Member</th>
+                <th className="px-3 py-3 font-medium">Round</th>
+                <th className="px-3 py-3 font-medium">Fee</th>
                 <th className="px-3 py-3 font-medium">Total</th>
                 <th className="px-3 py-3 font-medium">Transaction ID / UTR</th>
                 <th className="px-3 py-3 font-medium">Submitted</th>
@@ -234,7 +272,7 @@ export function PaymentsSection({ data, onChanged }: Props) {
                   </td>
                 </tr>
               ) : (
-                rows.map(({ payment, team }) => {
+                pageRows.map(({ payment, team }) => {
                   const finalized =
                     payment.payment_status === "approved" ||
                     payment.payment_status === "rejected";
@@ -243,16 +281,18 @@ export function PaymentsSection({ data, onChanged }: Props) {
                       key={payment.id}
                       className="border-t border-slate-800/70 hover:bg-slate-800/30"
                     >
-                      <td className="px-3 py-2.5 font-mono text-xs text-emerald-300">
+                      <td className="px-3 py-2.5 font-mono text-xs whitespace-nowrap text-emerald-300">
                         {team?.team_id ?? "—"}
                       </td>
                       <td className="px-3 py-2.5 font-medium text-slate-100">
                         {team?.team_name ?? "—"}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-400">
-                        {team?.team_size ?? "—"}
+                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-400">
+                        Round {payment.round}
                       </td>
-                      <td className="px-3 py-2.5 text-slate-400">₹50</td>
+                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-400">
+                        {feeBasis(payment, team)}
+                      </td>
                       <td className="px-3 py-2.5 font-semibold text-white tabular-nums">
                         {payment.amount != null ? `₹${payment.amount}` : "—"}
                       </td>
@@ -344,6 +384,7 @@ export function PaymentsSection({ data, onChanged }: Props) {
             </tbody>
           </table>
         </div>
+        <Pager {...pager} />
       </AdminCard>
 
       {screenshot ? (
@@ -389,14 +430,14 @@ export function PaymentsSection({ data, onChanged }: Props) {
         open={confirm !== null}
         title={
           confirm?.action === "approve"
-            ? "Approve this payment?"
-            : "Reject this payment?"
+            ? `Approve this Round ${confirm.payment.round} payment?`
+            : `Reject this Round ${confirm?.payment.round ?? 1} payment?`
         }
         message={
           confirm
             ? confirm.action === "approve"
-              ? `Team ${confirm.team.team_id} (${confirm.team.team_name}) · ₹${confirm.payment.amount ?? "—"} · TXN ${confirm.payment.transaction_id}. Approving confirms the registration and unlocks the WhatsApp group join option for the participant.`
-              : `Team ${confirm.team.team_id} (${confirm.team.team_name}) · TXN ${confirm.payment.transaction_id}. Rejecting marks the registration as rejected.`
+              ? `Team ${confirm.team.team_id} (${confirm.team.team_name}) · ₹${confirm.payment.amount ?? "—"} (${feeBasis(confirm.payment, confirm.team)}) · TXN ${confirm.payment.transaction_id}. ${confirm.payment.round === 2 ? "Approving confirms the team's Round 2 payment." : "Approving confirms the registration and unlocks the WhatsApp group join option for the participant."}`
+              : `Team ${confirm.team.team_id} (${confirm.team.team_name}) · TXN ${confirm.payment.transaction_id}. ${confirm.payment.round === 2 ? "The team stays registered and can submit its Round 2 payment again." : "Rejecting marks the registration as rejected."}`
             : undefined
         }
         confirmLabel={
