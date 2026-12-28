@@ -1,48 +1,32 @@
-import type { LucideIcon } from 'lucide-react';
+import type { LucideIcon } from "lucide-react";
 
 export interface NavItem {
   label: string;
   to: string;
 }
 
-export interface DomainPreviewItem {
-  id: string;
-  code: string;
-  title: string;
-  summary: string;
-  icon: LucideIcon;
+export type DomainSlug = "aiml" | "cyber" | "iot" | "web" | "hma";
+
+/**
+ * Exact per-domain accent palette. These colours are the official domain
+ * identities and are reused everywhere (cards, icons, detail pages, PS pages).
+ */
+export interface DomainTheme {
+  /** Primary accent (icons, labels, borders, links). */
+  primary: string;
+  /** Lighter accent for highlights and hover text. */
+  light: string;
+  /** Deep accent for tinted surfaces. */
+  deep: string;
+  /** Ready-to-use rgba values for translucent lighting. */
+  rgb: string;
+  /** Short uppercase label for the palette, used in accessible labels only. */
+  label: string;
 }
-
-export interface JourneyStep {
-  step: string;
-  title: string;
-  description: string;
-}
-
-export interface TeamPreviewRole {
-  id: string;
-  role: string;
-  department: string;
-  description: string;
-  icon: LucideIcon;
-}
-
-export interface GalleryPreviewItem {
-  id: string;
-  title: string;
-  caption: string;
-  image: string;
-  alt: string;
-  featured?: boolean;
-}
-
-export type DomainSlug = 'aiml' | 'cyber' | 'iot' | 'web' | 'hma';
-
-export type DifficultyLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 
 export interface OfficialDomain {
   id: DomainSlug;
-  code: 'AIML' | 'CYBER' | 'IOT' | 'WEB' | 'HMA';
+  code: "AIML" | "CYBER" | "IOT" | "WEB" | "HMA";
   name: string;
   shortName: string;
   tagline: string;
@@ -50,16 +34,22 @@ export interface OfficialDomain {
   focusAreas: readonly string[];
   icon: LucideIcon;
   accentGradient: string;
+  /** Exact identity colour for this domain — never swapped for another track. */
+  theme: DomainTheme;
+  /** Public image path used for the domain card artwork. */
+  image: string;
 }
 
+/**
+ * Official problem statement shape.
+ * Deliberately limited to the four publicly displayed fields:
+ * ID, Title, Domain and Problem Description.
+ */
 export interface ProblemStatement {
   id: string;
   domainId: DomainSlug;
-  domainCode: OfficialDomain['code'];
+  domainCode: OfficialDomain["code"];
   domainName: string;
   title: string;
   description: string;
-  objective: string;
-  suggestedTech?: readonly string[];
-  difficulty: DifficultyLevel;
 }

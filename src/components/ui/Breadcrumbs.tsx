@@ -35,7 +35,7 @@ export function Breadcrumbs({ items }: BreadcrumbsProps) {
               )}
               {!isLast ? (
                 <ChevronRight
-                  className="h-3.5 w-3.5 shrink-0 text-emerald-400/40"
+                  className="h-4 w-4 shrink-0 text-emerald-400/40"
                   aria-hidden="true"
                 />
               ) : null}

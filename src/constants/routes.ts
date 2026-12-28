@@ -1,14 +1,24 @@
 export const ROUTES = {
-  HOME: '/',
-  ABOUT: '/about',
-  DOMAINS: '/domains',
-  DOMAIN_DETAIL: '/domains/:domainId',
-  PROBLEM_STATEMENT_DETAIL: '/problem-statements/:psId',
-  GALLERY: '/gallery',
-  TEAM: '/team',
-  REGISTER: '/register',
+  HOME: "/",
+  DOMAINS: "/domains",
+  DOMAIN_DETAIL: "/domains/:domainId",
+  PROBLEM_STATEMENT_DETAIL: "/problem-statements/:psId",
+  FIRST_YEAR: "/first-year",
+  FIRST_YEAR_PS_DETAIL: "/first-year/:psId",
+  TEAM: "/team",
+  REGISTER: "/register",
+  ADMIN_LOGIN: "/admin/login",
+  ADMIN_DASHBOARD: "/admin",
+  /** Coordinator-only Task Adder interface (separate login + permissions). */
+  TASK_ADDER_LOGIN: "/task_adder/login",
+  TASK_ADDER: "/task_adder",
+  /** Public dynamic feature pages (homepage feature slot). */
+  SAMPLE_PPT: "/sample-ppt",
+  TASKS: "/tasks",
 } as const;
 
 export const buildDomainRoute = (domainId: string) => `/domains/${domainId}`;
 export const buildProblemStatementRoute = (psId: string) =>
   `/problem-statements/${psId}`;
+export const buildFirstYearRoute = () => ROUTES.FIRST_YEAR;
+export const buildFirstYearPsRoute = (psId: string) => `/first-year/${psId}`;

@@ -36,7 +36,7 @@ export function PlaceholderPage({
               className="group inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-950/40 px-5 py-2.5 text-sm font-medium text-emerald-200 transition-all duration-300 hover:border-emerald-400/65 hover:bg-emerald-900/45 hover:text-white"
             >
               <ArrowLeft
-                className="h-4 w-4 transition-transform duration-300 group-hover:-translate-x-1"
+                className="h-5 w-5 transition-transform duration-300 group-hover:-translate-x-1"
                 aria-hidden="true"
               />
               Back to Home

@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -20,6 +20,8 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* Keep anchor targets clear of the sticky navbar. */
+    scroll-padding-top: 5.5rem;
     -webkit-text-size-adjust: 100%;
     background-color: var(--color-obsidian);
     color-scheme: dark;
@@ -323,18 +325,181 @@
   box-shadow: 0 18px 48px -24px rgba(16, 185, 129, 0.35);
 }
 
-/* Scroll reveal helper */
+/* ============================================================
+   UDBHAV 2K27 — Cinematic visual system
+   Section-specific atmospheres, glass surfaces and energy light
+   ============================================================ */
+
+/* Premium glass panel — frosted emerald glass with inner highlight */
+.glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(16, 52, 36, 0.42) 0%,
+    rgba(5, 18, 12, 0.58) 55%,
+    rgba(3, 10, 7, 0.66) 100%
+  );
+  border: 1px solid rgba(110, 231, 183, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.14),
+    0 24px 60px -30px rgba(0, 0, 0, 0.8);
+}
+
+/* Subtle technical dot-matrix texture */
+.bg-tech-dots {
+  background-image: radial-gradient(
+    rgba(110, 231, 183, 0.11) 1px,
+    transparent 1px
+  );
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 70% at 50% 40%, #000 20%, transparent 92%);
+  mask-image: radial-gradient(ellipse 85% 70% at 50% 40%, #000 20%, transparent 92%);
+}
+
+/* Diagonal circuit-like line texture */
+.bg-circuit-lines {
+  background-image: repeating-linear-gradient(
+    115deg,
+    rgba(52, 211, 153, 0.05) 0px,
+    rgba(52, 211, 153, 0.05) 1px,
+    transparent 1px,
+    transparent 34px
+  );
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 88%);
+  mask-image: linear-gradient(to bottom, #000, transparent 88%);
+}
+
+/* Fine horizontal scan lines for futuristic panels */
+.bg-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(110, 231, 183, 0.045) 0px,
+    rgba(110, 231, 183, 0.045) 1px,
+    transparent 1px,
+    transparent 5px
+  );
+}
+
+/* Slow aurora drift for ambient section light */
+@keyframes aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(-4%, 0, 0) scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translate3d(5%, -4%, 0) scale(1.1);
+    opacity: 0.9;
+  }
+}
+
+.animate-aurora {
+  animation: aurora-drift 16s ease-in-out infinite;
+}
+
+.animate-aurora-slow {
+  animation: aurora-drift 22s ease-in-out 2s infinite;
+}
+
+/* Vertical light beam sweep */
+@keyframes beam-sweep {
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateX(-12px) rotate(8deg);
+  }
+  50% {
+    opacity: 0.55;
+    transform: translateX(14px) rotate(8deg);
+  }
+}
+
+.animate-beam {
+  animation: beam-sweep 11s ease-in-out infinite;
+}
+
+/* Energy pulse ring for section accents */
+@keyframes energy-ring {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.animate-energy-ring {
+  animation: energy-ring 4.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* Floating slow light particles (section-level) */
+@keyframes particle-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translate3d(var(--px, 8px), var(--py, -24px), 0);
+    opacity: 0.7;
+  }
+}
+
+.animate-particle-float {
+  animation: particle-float var(--pd, 10s) ease-in-out var(--pdelay, 0s) infinite;
+}
+
+/* Section top hairline glow */
+.section-hairline {
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    rgba(110, 231, 183, 0.45),
+    transparent
+  );
+}
+
+/* Scroll reveal helper
+   Sections start slightly lowered and fade/slide up once the observer marks
+   them visible. `useReveal` has a safety timeout so content can never stay
+   hidden if the observer does not fire. */
 .reveal {
   opacity: 0;
-  transform: translate3d(0, 22px, 0);
+  transform: translate3d(0, 30px, 0);
   transition:
-    opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .reveal.is-visible {
   opacity: 1;
   transform: translate3d(0, 0, 0);
+}
+
+/* Staggered children inside a revealed section (cards, steps, rows). */
+.reveal.is-visible .reveal-child {
+  animation: reveal-child-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.reveal.is-visible .reveal-child:nth-child(1) { animation-delay: 0.05s; }
+.reveal.is-visible .reveal-child:nth-child(2) { animation-delay: 0.14s; }
+.reveal.is-visible .reveal-child:nth-child(3) { animation-delay: 0.23s; }
+.reveal.is-visible .reveal-child:nth-child(4) { animation-delay: 0.32s; }
+.reveal.is-visible .reveal-child:nth-child(5) { animation-delay: 0.41s; }
+.reveal.is-visible .reveal-child:nth-child(6) { animation-delay: 0.5s; }
+
+@keyframes reveal-child-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
 }
 
 /* Honor reduced motion preferences globally */
@@ -357,6 +522,11 @@
   .animate-domain-ring,
   .animate-domain-ring-reverse,
   .animate-orb-energy,
+  .animate-aurora,
+  .animate-aurora-slow,
+  .animate-beam,
+  .animate-energy-ring,
+  .animate-particle-float,
   .animate-hero-enter,
   .animate-hero-enter-delay-1,
   .animate-hero-enter-delay-2,
@@ -375,9 +545,1003 @@
     transition: none !important;
   }
 
+  .reveal.is-visible .reveal-child {
+    animation: none !important;
+  }
+
   .surface-card,
   .surface-card:hover {
     transition: none !important;
     transform: none !important;
+  }
+}
+
+/* ============================================================
+   UDBHAV 2K27 — Domain identity system & emerald energy layer
+   ============================================================ */
+
+/* Per-domain accent tokens (set via inline style --d-primary / --d-rgb) */
+.domain-scope {
+  --d-primary: #34d399;
+  --d-rgb: 52 211 153;
+}
+
+.domain-chip {
+  border-color: rgb(var(--d-rgb) / 0.32);
+  background-color: rgb(var(--d-rgb) / 0.1);
+  color: var(--d-primary);
+}
+
+.domain-chip-strong {
+  border-color: rgb(var(--d-rgb) / 0.5);
+  background-color: rgb(var(--d-rgb) / 0.16);
+  color: var(--d-primary);
+}
+
+.domain-icon-box {
+  border-color: rgb(var(--d-rgb) / 0.34);
+  background-color: rgb(var(--d-rgb) / 0.1);
+  color: var(--d-primary);
+  box-shadow: 0 0 24px -8px rgb(var(--d-rgb) / 0.6);
+}
+
+.domain-card {
+  border-color: rgb(var(--d-rgb) / 0.18);
+  transition:
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.domain-card:hover {
+  border-color: rgb(var(--d-rgb) / 0.55);
+  box-shadow:
+    0 24px 60px -32px rgb(var(--d-rgb) / 0.55),
+    inset 0 1px 0 rgb(var(--d-rgb) / 0.18);
+}
+
+.domain-card:hover .domain-icon-box {
+  border-color: rgb(var(--d-rgb) / 0.75);
+  background-color: rgb(var(--d-rgb) / 0.2);
+  color: #fff;
+}
+
+.domain-hairline {
+  background-image: linear-gradient(
+    to right,
+    transparent,
+    rgb(var(--d-rgb) / 0.65),
+    transparent
+  );
+}
+
+.domain-wash {
+  background-image: radial-gradient(
+    ellipse 60% 70% at 50% 0%,
+    rgb(var(--d-rgb) / 0.16),
+    transparent 72%
+  );
+}
+
+.domain-glow-text {
+  color: var(--d-primary);
+}
+
+.domain-button {
+  border-color: rgb(var(--d-rgb) / 0.4);
+  background-color: rgb(var(--d-rgb) / 0.12);
+  color: var(--d-primary);
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.domain-button:hover {
+  border-color: rgb(var(--d-rgb) / 0.75);
+  background-color: rgb(var(--d-rgb) / 0.22);
+  color: #fff;
+  box-shadow: 0 0 28px -10px rgb(var(--d-rgb) / 0.8);
+}
+
+/* ---- Emerald energy: fine wires, flowing trails, sparks ---- */
+
+/* Animated energy wire (SVG stroke dash flow) */
+@keyframes wire-flow {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+.energy-wire-flow {
+  animation: wire-flow 9s linear infinite;
+}
+
+.energy-wire-flow-slow {
+  animation: wire-flow 16s linear infinite;
+}
+
+/* Small emerald spark twinkle */
+@keyframes spark-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  45% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
+  70% {
+    opacity: 0.4;
+    transform: scale(0.9);
+  }
+}
+
+.animate-spark {
+  animation: spark-twinkle var(--sd, 4.2s) ease-in-out var(--sdelay, 0s) infinite;
+}
+
+/* Horizontal flowing energy line that connects section boundaries */
+@keyframes energy-line-travel {
+  0% {
+    transform: translateX(-30%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.9;
+  }
+  75% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(130%);
+    opacity: 0;
+  }
+}
+
+.animate-energy-travel {
+  animation: energy-line-travel var(--ld, 7.5s) cubic-bezier(0.4, 0, 0.2, 1)
+    var(--ldelay, 0s) infinite;
+}
+
+/* Soft breathing glow for selected accents */
+@keyframes soft-glow {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+.animate-soft-glow {
+  animation: soft-glow 5.5s ease-in-out infinite;
+}
+
+/* Hero character gentle float */
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+.animate-hero-float {
+  animation: hero-float 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .energy-wire-flow,
+  .energy-wire-flow-slow,
+  .animate-spark,
+  .animate-energy-travel,
+  .animate-soft-glow,
+  .animate-hero-float {
+    animation: none !important;
+  }
+}
+
+/* Hide scrollbars on the horizontal domain strip while keeping it scrollable */
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================
+   UDBHAV 2K27 — Final cinematic hero typography & energy layer
+   ============================================================ */
+
+/* Metallic silver display title */
+.title-metallic {
+  background-image: linear-gradient(
+    180deg,
+    #f8fafc 0%,
+    #e2e8f0 30%,
+    #94a3b8 52%,
+    #f1f5f9 68%,
+    #cbd5e1 86%,
+    #64748b 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 34px rgba(52, 211, 153, 0.22));
+}
+
+/* Emerald-lit "2K27" */
+.title-emerald {
+  background-image: linear-gradient(
+    180deg,
+    #ecfdf5 0%,
+    #a7f3d0 22%,
+    #34d399 50%,
+    #10b981 78%,
+    #047857 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 36px rgba(52, 211, 153, 0.45))
+    drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
+}
+
+/* Fast dash flow for the hero's short energy stubs */
+.energy-wire-flow-fast {
+  animation: wire-flow 3.6s linear infinite;
+}
+
+/* Slow gentle float for the hand label */
+@keyframes hero-float-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.animate-hero-float-slow {
+  animation: hero-float-slow 8s ease-in-out infinite;
+}
+
+/* Soft breathing ring around domain nodes */
+@keyframes energy-ring-soft {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06);
+  }
+}
+
+.animate-energy-ring-soft {
+  animation: energy-ring-soft 4.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .energy-wire-flow-fast,
+  .animate-hero-float-slow,
+  .animate-energy-ring-soft {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   UDBHAV 2K27 — Registration wizard
+   ============================================================ */
+
+/* Full-page fixed registration backdrop: stays visually consistent while
+   scrolling. The character artwork sits on the right, the form on the left. */
+.registration-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background-color: #010704;
+  pointer-events: none;
+}
+
+.registration-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("/images/registration-bg.png.jpg");
+  background-repeat: no-repeat;
+  /* The artwork is 1920x1076 (16:9) and the character's eyes sit near its top
+     edge, which puts them right under the 80px navbar when the image fills
+     the viewport edge-to-edge. Rendering it at 88% of the viewport height and
+     anchoring it to the bottom moves the whole character further DOWN (the
+     eyes and face clearly clear the navbar) while keeping the full-body
+     character on the RIGHT side of the frame — no crop, stretch or distortion. */
+  background-size: auto 88%;
+  background-position: right bottom;
+  opacity: 0.92;
+}
+
+/* Left-to-right deep emerald wash so the form remains readable while the
+   character on the right stays clearly visible head-to-boots. */
+.registration-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(2, 8, 5, 0.94) 0%,
+      rgba(2, 12, 8, 0.82) 34%,
+      rgba(3, 20, 14, 0.38) 58%,
+      rgba(2, 8, 5, 0.12) 78%,
+      rgba(2, 8, 5, 0.35) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(2, 6, 4, 0.55) 0%,
+      rgba(2, 6, 4, 0.1) 30%,
+      rgba(2, 6, 4, 0.55) 100%
+    );
+}
+
+@media (max-width: 1023px) {
+  .registration-backdrop::before {
+    /* Tablets: keep the character on the right side, shifted down so the
+       face and eyes clear the navbar, without cropping the full body. */
+    background-size: auto 84%;
+    background-position: right bottom;
+    opacity: 0.5;
+  }
+  .registration-backdrop::after {
+    background: linear-gradient(
+      180deg,
+      rgba(2, 8, 5, 0.82) 0%,
+      rgba(2, 10, 7, 0.9) 55%,
+      rgba(2, 8, 5, 0.95) 100%
+    );
+  }
+}
+
+@media (max-width: 639px) {
+  .registration-backdrop::before {
+    /* Mobile: character stays on the right, slightly smaller so the whole
+       body remains visible below the navbar. */
+    background-size: auto 72%;
+    background-position: right bottom;
+    opacity: 0.42;
+  }
+}
+
+/* Dark glassmorphism form container */
+.register-glass {
+  background: linear-gradient(
+    160deg,
+    rgba(6, 22, 15, 0.72) 0%,
+    rgba(3, 12, 8, 0.82) 55%,
+    rgba(2, 8, 5, 0.88) 100%
+  );
+  border: 1px solid rgba(110, 231, 183, 0.22);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(167, 243, 208, 0.16),
+    0 0 0 1px rgba(16, 185, 129, 0.06),
+    0 32px 80px -32px rgba(0, 0, 0, 0.9),
+    0 0 60px -30px rgba(16, 185, 129, 0.55);
+}
+
+/* Step panel enter animation */
+@keyframes step-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-step-enter {
+  animation: step-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-step-enter {
+    animation: none !important;
+  }
+}
+
+/* ============================================================
+   UDBHAV 2K27 — Cinematic motion layer
+   Hero energy, premium CTA, card glow and scroll cues
+   ============================================================ */
+
+/* Hero title: soft emerald pulse on the metallic title glow */
+@keyframes title-energy-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55))
+      drop-shadow(0 0 30px rgba(52, 211, 153, 0.18));
+  }
+  50% {
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.55))
+      drop-shadow(0 0 46px rgba(52, 211, 153, 0.42));
+  }
+}
+
+.animate-title-energy {
+  animation: title-energy-pulse 6.5s ease-in-out infinite;
+}
+
+/* Hero title entrance: letters rise and settle with a slight scale */
+@keyframes hero-title-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 34px, 0) scale(0.96);
+    filter: blur(8px);
+  }
+  60% {
+    opacity: 1;
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.animate-hero-title-in {
+  animation: hero-title-in 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-hero-title-in-delay {
+  animation: hero-title-in 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+/* Hero domain nodes: staggered pop-in */
+@keyframes node-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-node-in {
+  animation: node-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Premium emerald energy CTA (Register Now / Continue / Submit) */
+.cta-energy {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.cta-energy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 46%,
+    rgba(167, 243, 208, 0.8) 52%,
+    transparent 78%
+  );
+  transform: translateX(-130%);
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cta-energy:hover::before {
+  transform: translateX(130%);
+}
+
+.cta-energy::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -2;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(167, 243, 208, 0.55) 40deg,
+    transparent 90deg,
+    transparent 180deg,
+    rgba(52, 211, 153, 0.5) 230deg,
+    transparent 280deg
+  );
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  animation: cta-orbit 4.5s linear infinite;
+}
+
+.cta-energy:hover::after {
+  opacity: 0.75;
+}
+
+@keyframes cta-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Subtle hover lift + glow for icon boxes and glass cards */
+.icon-glow {
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease,
+    box-shadow 0.35s ease,
+    color 0.35s ease,
+    background-color 0.35s ease;
+}
+
+.group:hover .icon-glow,
+.icon-glow:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 0 30px -6px rgba(52, 211, 153, 0.75);
+}
+
+/* Animated energy underline for links */
+.link-energy {
+  position: relative;
+}
+
+.link-energy::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(to right, transparent, #6ee7b7, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link-energy:hover::after {
+  transform: scaleX(1);
+}
+
+/* Scroll cue bounce */
+@keyframes scroll-cue {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(0, 7px, 0);
+    opacity: 1;
+  }
+}
+
+.animate-scroll-cue {
+  animation: scroll-cue 2.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-title-energy,
+  .animate-hero-title-in,
+  .animate-hero-title-in-delay,
+  .animate-node-in,
+  .animate-scroll-cue,
+  .cta-energy::before,
+  .cta-energy::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .cta-energy::before {
+    display: none;
+  }
+}
+
+
+/* ============================================================
+   UDBHAV 2K27 — Admin Console / Coordinator scope
+   The admin and coordinator interfaces are visually independent of the public
+   site (no public navbar/footer, no emerald site theme). These rules only
+   normalise the scope: body font for the console, neutral selection colour.
+   ============================================================ */
+.admin-scope {
+  font-family: var(--font-sans);
+  color-scheme: dark;
+  isolation: isolate;
+}
+
+.admin-scope ::selection {
+  background-color: rgba(16, 185, 129, 0.3);
+  color: #ecfdf5;
+}
+
+.admin-scope :focus-visible {
+  outline: 2px solid #34d399;
+  outline-offset: 2px;
+}
+
+/* The admin routes are rendered without RootLayout, so the document itself
+   must carry the dark console backdrop. */
+body:has(.admin-scope) {
+  background-color: #020617;
+  color: #e2e8f0;
+}
+
+
+/* ============================================================
+   UDBHAV 2K27 — Motion layer v2
+   Shared site-wide animation language: entrance, floating,
+   hover lift, arrow cues, page transitions. Reduced-motion safe.
+   ============================================================ */
+
+/* ---- Page transition: main content fades/slides in on route change ---- */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.page-enter {
+  animation: page-enter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---- Animated instruction arrow (points down toward the domain cards) ---- */
+@keyframes arrow-nudge {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(0, 7px, 0);
+    opacity: 1;
+  }
+}
+
+.animate-arrow-nudge {
+  animation: arrow-nudge 1.9s ease-in-out infinite;
+}
+
+/* ---- Domain card gentle float (staggered via inline animationDelay) ---- */
+@keyframes domain-card-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.domain-float {
+  animation: domain-card-float 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* The hover lift must win over the float keyframe while hovered. */
+.domain-float:hover,
+.domain-float:focus-visible {
+  animation-play-state: paused;
+}
+
+/* ---- Gallery card: refined lift + sheen on hover ---- */
+.gallery-card {
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s ease,
+    box-shadow 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.gallery-card:hover,
+.gallery-card:focus-visible {
+  transform: translateY(-6px);
+  box-shadow: 0 26px 60px -30px rgba(16, 185, 129, 0.55);
+}
+
+/* ---- Soft secondary float for decorative chips / icon badges ---- */
+@keyframes soft-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.animate-soft-float {
+  animation: soft-float 7.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .animate-arrow-nudge,
+  .domain-float,
+  .animate-soft-float {
+    animation: none !important;
+  }
+  .gallery-card,
+  .gallery-card:hover,
+  .gallery-card:focus-visible {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+
+/* ============================================================
+   UDBHAV 2K27 — Hero: centred character presenting the glowing
+   24-HOUR HACKATHON hologram, with six domain icons orbiting the
+   character's body (NOT the hand)
+   ============================================================ */
+
+/* Hand/character presentation motion: gentle float + small depth tilt,
+   reads as the hand "presenting" the glowing object. */
+@keyframes hero-present {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-0.6deg) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(0.8deg) scale(1.012);
+  }
+}
+
+.animate-present {
+  animation: hero-present 8.5s ease-in-out infinite;
+  transform-origin: 62% 55%;
+  will-change: transform;
+}
+
+/* Glowing "24-HOUR HACKATHON" object: breathing glow in sync with the orb. */
+@keyframes hackathon-core-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 34px -8px rgba(52, 211, 153, 0.85),
+      0 0 0 1px rgba(110, 231, 183, 0.15) inset;
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow:
+      0 0 56px -6px rgba(52, 211, 153, 1),
+      0 0 0 1px rgba(167, 243, 208, 0.3) inset;
+    filter: brightness(1.08);
+  }
+}
+
+.hackathon-core {
+  animation: hackathon-core-pulse 4.4s ease-in-out infinite;
+}
+
+/* --- Orbiting domain icons (circular orbit around the CHARACTER) --- */
+@keyframes orbit-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-orbit-spin {
+  animation: orbit-spin 46s linear infinite;
+}
+
+.animate-orbit-spin-reverse {
+  animation: orbit-spin 60s linear infinite reverse;
+}
+
+/* The stage holds the centred character and the circular orbit. Orbit size is
+   driven by --orbit-radius (a circle that fits the stage height and width). */
+/* The stage holds the centred character and the circular orbit.
+   The orbit is centred on the stage (= on the UDBHAV 2K27 title axis) and the
+   stage is tall enough to fully contain the orbit, so the icons never spill
+   onto the title above or the CTA below. Orbit radius is derived from the
+   character width; the stage height is derived from the orbit radius so both
+   always stay in proportion at every breakpoint. */
+.hero-orbit-stage {
+  --char-w: 17.5rem;
+  /* Icons sit on a circle that comfortably clears the character's body. */
+  --orbit-radius: calc(var(--char-w) * 0.92);
+  --orbit-diameter: calc(var(--orbit-radius) * 2);
+  /* Room for the icon circle + its label on both sides of the orbit. */
+  --orbit-pad: 3.5rem;
+  --orbit-duration: 42s;
+  /* Centred on the stage (same axis as the UDBHAV 2K27 title). */
+  --orbit-cx: 50%;
+  --orbit-cy: 50%;
+  /* Stage height always contains the full orbit circle (+ icon+label room), so
+     the icons can never overlap the title above or the CTA below. */
+  height: calc(var(--orbit-diameter) + var(--orbit-pad) * 2);
+}
+
+@media (min-width: 1024px) {
+  .hero-orbit-stage {
+    --char-w: 22rem;
+    --orbit-radius: calc(var(--char-w) * 0.86);
+    --orbit-pad: 4rem;
+    --orbit-duration: 46s;
+  }
+}
+
+@media (min-width: 1280px) {
+  .hero-orbit-stage {
+    --char-w: 23.5rem;
+    --orbit-duration: 50s;
+  }
+}
+
+/* Rotating layer centred on the character's body point (stage centre + the
+   tiny body offset inside the character artwork: BODY_X 46%, BODY_Y 52%).
+   `translate` composes with the animated `transform` (rotation), so the
+   orbit centre stays pinned on the character's torso while it spins. */
+.hero-orbit-layer {
+  position: absolute;
+  left: var(--orbit-cx);
+  top: var(--orbit-cy);
+  width: 0;
+  height: 0;
+  translate: 0 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.hero-orbit-layer.orbit-active {
+  animation: orbit-spin var(--orbit-duration, 46s) linear infinite;
+}
+
+.hero-orbit-layer.orbit-static {
+  animation: none;
+}
+
+/* Pause the orbit while a domain is hovered/focused so it can be clicked. */
+.hero-orbit-layer.orbit-active.orbit-paused {
+  animation-play-state: paused;
+}
+.hero-orbit-layer.orbit-active.orbit-paused .orbit-counter {
+  animation-play-state: paused;
+}
+
+/* A node anchors at the orbit centre. Its inline transform places it on the
+   circle (rotate(angle) translateY(-radius)). */
+.orbit-node {
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.orbit-node-upright {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Counter-spin layer: rotates about the node point (0×0 at its own origin).
+   Same duration as the orbit layer, reversed → cancels the continuous spin. */
+.orbit-counter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.hero-orbit-layer.orbit-active .orbit-counter {
+  animation: orbit-spin var(--orbit-duration, 46s) linear infinite reverse;
+}
+
+/* Centres the clickable icon+label on the node point (kept separate from the
+   rotating transforms so the animation never overrides the centering). */
+.orbit-anchor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+/* Domain icon link: hover highlight + dim siblings */
+.hero-domain-link {
+  transition:
+    opacity 0.25s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.hero-domain-link:hover,
+.hero-domain-link:focus-visible {
+  transform: scale(1.05);
+}
+
+/* Right-side instruction box entrance + arrow pointing left at the orbit */
+@keyframes instruction-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-instruction-in {
+  animation: instruction-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.5s both;
+}
+
+@keyframes arrow-point-left {
+  0%,
+  100% {
+    transform: translateX(0);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateX(-5px);
+    opacity: 1;
+  }
+}
+
+.animate-arrow-point-left {
+  animation: arrow-point-left 1.8s ease-in-out infinite;
+}
+
+@keyframes arrow-point-down {
+  0%,
+  100% {
+    translate: 0 0;
+    opacity: 0.65;
+  }
+  50% {
+    translate: 0 5px;
+    opacity: 1;
+  }
+}
+
+.animate-arrow-point-down {
+  animation: arrow-point-down 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-present,
+  .hackathon-core,
+  .animate-orbit-spin,
+  .animate-orbit-spin-reverse,
+  .animate-instruction-in,
+  .animate-arrow-point-left,
+  .animate-arrow-point-down,
+  .hero-orbit-layer.orbit-active,
+  .hero-orbit-layer.orbit-active .orbit-counter {
+    animation: none !important;
   }
 }

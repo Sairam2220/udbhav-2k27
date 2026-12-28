@@ -1,10 +1,15 @@
-gi# Dependencies
+# Dependencies
 node_modules
 
 # Build outputs
 dist
 dist-ssr
 *.local
+*.tsbuildinfo
+
+# QA / local verification artifacts
+.qa/
+preview.log
 
 # Logs
 logs
@@ -30,3 +35,13 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+# Vercel / Supabase local
+.vercel
+supabase/.temp
+supabase/.branches
+
+# Certificate worker (Python): generated output, caches, local secrets
+certificates-worker/out/
+certificates-worker/__pycache__/
+certificates-worker/*.pyc
+certificates-worker/config.json

@@ -3,7 +3,7 @@ interface SocialIconProps {
   className?: string;
 }
 
-export function SocialIcon({ id, className = 'h-4 w-4' }: SocialIconProps) {
+export function SocialIcon({ id, className = 'h-5 w-5' }: SocialIconProps) {
   switch (id) {
     case 'instagram':
       return (

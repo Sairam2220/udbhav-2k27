@@ -12,219 +12,139 @@ export const HMA_PROBLEM_STATEMENTS: readonly ProblemStatement[] = [
     id: 'UDB27-HMA-001',
     title: 'Offline-Ready Rural Maternal Health Companion',
     description:
-      'Expectant mothers in rural areas often miss recommended prenatal checkups, nutrition guidance, or early danger-sign awareness due to language barriers and inconsistent access to health workers.',
-    objective:
-      'Build a gentle, multilingual health companion offering milestone reminders, plain-language nutrition tips, danger-sign checklists, and offline-accessible appointment records for families and ASHA workers.',
-    suggestedTech: ['PWA', 'Voice Guidance', 'i18n'],
-    difficulty: 'Beginner',
+      'Expectant mothers in rural areas often miss recommended prenatal checkups, nutrition guidance, and early warning signs because of language barriers and inconsistent access to health workers. Families and ASHA workers need a tool that works even without steady mobile data. The challenge is to build a multilingual, offline-ready health companion with milestone reminders, plain-language nutrition tips, danger-sign checklists, and appointment records that stay accessible in the village.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-002',
     title: 'Early Crop Leaf Disease Detection & Treatment Guide',
     description:
-      'Smallholder farmers frequently misidentify fungal blights, bacterial spots, or nutrient deficiencies in paddy, cotton, or chili crops, leading to overuse of costly pesticides or avoidable yield loss.',
-    objective:
-      'Create a field-ready image assessment tool that identifies common crop leaf conditions offline, explains severity clearly, and suggests balanced organic and standard corrective practices in local languages.',
-    suggestedTech: ['MobileNet', 'TensorFlow Lite', 'Flutter / PWA'],
-    difficulty: 'Intermediate',
+      'Smallholder farmers frequently misidentify fungal blights, bacterial spots, or nutrient deficiencies in paddy, cotton, and chilli crops, leading to overuse of costly pesticides or avoidable yield loss. The challenge is to create a field-ready tool that identifies common crop leaf conditions offline, explains severity clearly, and offers balanced corrective guidance in local languages.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-003',
     title: 'Smart Blood Bank Availability & Emergency Donor Bridge',
     description:
-      'During medical emergencies, families frantically call dozens of hospitals and social-media groups to locate rare blood groups with verified current stock.',
-    objective:
-      'Design a real-time blood inventory and donor-matching platform allowing verified blood banks to update unit counts rapidly and notify eligible nearby donors safely without exposing private phone numbers.',
-    suggestedTech: ['React', 'Geolocation', 'Real-Time DB'],
-    difficulty: 'Intermediate',
+      'During medical emergencies, families frantically call dozens of hospitals and social-media groups to locate rare blood groups with verified current stock, often arriving too late. The challenge is to design a real-time blood inventory and donor-matching platform where verified blood banks can update unit counts quickly and eligible nearby donors are notified safely without exposing private phone numbers.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-004',
     title: 'Hospital OPD Triage & Waiting-Time Transparency Board',
     description:
-      'Outpatient departments at government and district hospitals face intense morning crowding where patients wait hours without knowing queue movement or department counter changes.',
-    objective:
-      'Build a multilingual OPD flow system that supports priority triage indicators, live doctor-counter display boards, estimated wait ranges, and simplified digital registration slips.',
-    suggestedTech: ['WebSockets', 'React', 'Node.js'],
-    difficulty: 'Intermediate',
+      'Outpatient departments at government and district hospitals face intense morning crowding, with patients waiting hours without knowing how the queue is moving or whether their counter has changed. The challenge is to build a multilingual OPD flow system with priority triage indicators, live doctor-counter displays, estimated wait ranges, and simple digital registration slips.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-005',
     title: 'Medication Adherence & Prescription Voice Explainer',
     description:
-      'Elderly patients and caregivers frequently confuse similar-looking tablets, meal timings, and dosage schedules after discharge, especially when handwritten prescriptions use medical shorthand.',
-    objective:
-      'Create an assistive app that organizes verified prescription schedules into clear visual morning-afternoon-night cards with regional-language voice reminders and caregiver missed-dose alerts.',
-    suggestedTech: ['OCR', 'Text-to-Speech', 'PWA'],
-    difficulty: 'Beginner',
+      'Elderly patients and caregivers frequently confuse similar-looking tablets, meal timings, and dosage schedules after discharge, especially when handwritten prescriptions use medical shorthand. The challenge is to create an assistive app that turns verified prescription schedules into clear morning-afternoon-night cards with regional-language voice reminders and alerts for caregivers when a dose is missed.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-006',
     title: 'Precision Irrigation Advisory Using Weather & Soil Data',
     description:
-      'Farmers relying on fixed canal schedules or guesswork either over-irrigate fields—depleting groundwater and leaching nutrients—or miss critical moisture windows during dry spells.',
-    objective:
-      'Develop a decision-support tool combining crop growth stage, basic soil type, and local rainfall forecasts to recommend optimal irrigation timing and estimated water volume.',
-    suggestedTech: ['Weather API', 'Python', 'Mobile Web'],
-    difficulty: 'Intermediate',
+      'Farmers relying on fixed canal schedules or guesswork either over-irrigate, depleting groundwater and leaching nutrients, or miss critical moisture windows during dry spells. The challenge is to build a decision-support tool that combines crop growth stage, basic soil type, and local rainfall forecasts to recommend when and how much to irrigate.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-007',
     title: 'Farm-to-Market Direct Produce Price Transparency Hub',
     description:
-      'Small farmers often sell harvested produce below fair value because they lack real-time visibility into nearby mandi rates, transport pooling costs, and direct buyer demand.',
-    objective:
-      'Build a clean regional-language marketplace and rate-comparison platform presenting daily market prices, nearby cold-storage availability, and shared-transport aggregation for farmer groups.',
-    suggestedTech: ['PWA', 'Open Mandi Data', 'i18n'],
-    difficulty: 'Beginner',
+      'Small farmers often sell harvested produce below fair value because they lack real-time visibility into nearby mandi rates, transport pooling costs, and direct buyer demand. The challenge is to build a clean regional-language market and rate-comparison platform showing daily prices, nearby cold-storage availability, and shared-transport options for farmer groups.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-008',
     title: 'Rural Tele-Triage & Primary Health Intake Assistant',
     description:
-      'Remote primary health centers experience heavy doctor workloads where routine screening consumes time needed for urgent cases requiring immediate attention.',
-    objective:
-      'Design a structured nurse-assisted intake platform capturing vitals, symptom duration, and medical history in local languages to summarize concise pre-consultation briefs for remote doctors.',
-    suggestedTech: ['React', 'FHIR Concepts', 'Low-Bandwidth Web'],
-    difficulty: 'Intermediate',
+      'Remote primary health centres carry heavy doctor workloads, so routine screening consumes time needed for urgent cases. The challenge is to design a structured, nurse-assisted intake platform that captures vitals, symptom duration, and medical history in local languages and produces a concise pre-consultation brief for remote doctors.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-009',
     title: 'Soil Nutrient Report Decoder & Fertilizer Planner',
     description:
-      'Even after receiving soil health cards, farmers struggle to interpret NPK ratios, pH values, and micronutrient readings into practical per-acre fertilizer quantities.',
-    objective:
-      'Create a visual soil-card interpreter that accepts manual inputs or scanned cards, translates nutrient gaps into simple recommendations tailored to the selected crop, and discourages excess chemical use.',
-    suggestedTech: ['OCR', 'Rule Engine', 'React'],
-    difficulty: 'Beginner',
+      'Even after receiving soil health cards, farmers struggle to turn NPK ratios, pH values, and micronutrient readings into practical per-acre fertilizer quantities, so they either guess or over-apply chemicals. The challenge is to build a visual soil-card interpreter that accepts manual inputs or scanned cards, translates nutrient gaps into crop-specific guidance, and discourages excess chemical use.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-010',
     title: 'Post-Harvest Grain Moisture & Spoilage Risk Tracker',
     description:
-      'Improper drying and humid warehouse conditions trigger fungal contamination and insect losses in stored rice, wheat, and pulses before produce reaches market.',
-    objective:
-      'Build a warehouse logging and alert platform tracking lot-wise moisture checks, ambient humidity trends, and recommended aeration or sale-priority windows to reduce post-harvest waste.',
-    suggestedTech: ['IoT Optional', 'Web Dashboard', 'Alerting'],
-    difficulty: 'Intermediate',
+      'Improper drying and humid warehouse conditions trigger fungal contamination and insect losses in stored rice, wheat, and pulses before produce reaches market. The challenge is to build a warehouse logging and alert platform that tracks lot-wise moisture checks and humidity trends and recommends aeration or sale-priority windows to cut post-harvest waste.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-011',
     title: 'Digital Immunization Card & Vaccine Reminder System',
     description:
-      'Paper vaccination cards are easily lost or damaged when families relocate, leading to missed booster schedules and fragmented childhood health records.',
-    objective:
-      'Develop a portable digital immunization record supporting QR verification, offline lookup, national schedule timelines, and gentle multilingual reminders for upcoming doses.',
-    suggestedTech: ['PWA', 'QR Codes', 'Encrypted Storage'],
-    difficulty: 'Beginner',
+      'Paper vaccination cards are easily lost or damaged when families relocate, leading to missed booster schedules and fragmented childhood health records. The challenge is to develop a portable digital immunisation record with QR verification, offline lookup, national schedule timelines, and gentle multilingual reminders for upcoming doses.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-012',
     title: 'Community Mental Wellness & Stress Check-In Platform',
     description:
-      'College students experiencing exam burnout, isolation, or anxiety hesitate to seek help due to stigma and uncertainty about how to connect with campus counselors.',
-    objective:
-      'Create a confidential, non-clinical wellness space offering guided self-reflection prompts, stress-relief routines, anonymous peer resources, and one-tap confidential booking with campus counselors.',
-    suggestedTech: ['React', 'Privacy-First Design', 'TypeScript'],
-    difficulty: 'Beginner',
+      'College students experiencing exam burnout, isolation, or anxiety hesitate to seek help because of stigma and uncertainty about how to reach campus counsellors. The challenge is to create a confidential, non-clinical wellness space offering guided self-reflection prompts, stress-relief routines, anonymous peer resources, and one-tap confidential booking with counsellors.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-013',
     title: 'Cold-Chain Traceability for Perishable Produce',
     description:
-      'Fruit, vegetable, and dairy supply chains suffer heavy losses because distributors cannot pinpoint where temperature delays or rough handling occurred between farm gate and retail shelf.',
-    objective:
-      'Build a batch-level traceability ledger with QR check-ins at pickup, transit, cold storage, and delivery hubs to highlight bottleneck segments and verify freshness history.',
-    suggestedTech: ['QR Tracking', 'PostgreSQL', 'Analytics UI'],
-    difficulty: 'Intermediate',
+      'Fruit, vegetable, and dairy supply chains suffer heavy losses because distributors cannot pinpoint where temperature delays or rough handling occurred between farm gate and retail shelf. The challenge is to build a batch-level traceability ledger with QR check-ins at pickup, transit, cold storage, and delivery to highlight bottlenecks and verify freshness history.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-014',
     title: 'First-Aid & Emergency Response Visual Guide',
     description:
-      'During road accidents, snakebites, burns, or cardiac events, bystanders often panic or apply harmful home remedies while waiting for professional ambulance assistance.',
-    objective:
-      'Design a fast-loading, offline-first emergency guide providing calm step-by-step illustrated first-aid actions, what-not-to-do warnings, and one-tap local emergency calling.',
-    suggestedTech: ['PWA', 'Offline Cache', 'Multilingual UI'],
-    difficulty: 'Beginner',
+      'During road accidents, snakebites, burns, or cardiac events, bystanders often panic or apply harmful home remedies while waiting for an ambulance. The challenge is to design a fast-loading, offline-first emergency guide with calm step-by-step illustrated first-aid actions, clear what-not-to-do warnings, and one-tap local emergency calling.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-015',
     title: 'Vector-Borne Disease Outbreak Hotspot Mapper',
     description:
-      'Seasonal spikes in dengue and malaria often catch local health bodies off guard because water-stagnation sightings and anonymized clinic counts are not viewed together geographically.',
-    objective:
-      'Create a public-health dashboard combining anonymized case clusters, rainfall history, and citizen water-stagnation reports to guide preventive fogging and awareness drives early.',
-    suggestedTech: ['Leaflet / GIS', 'Time-Series', 'React'],
-    difficulty: 'Intermediate',
+      'Seasonal spikes in dengue and malaria often catch local health bodies off guard because water-stagnation sightings and anonymised clinic counts are not viewed together geographically. The challenge is to create a public-health dashboard combining anonymised case clusters, rainfall history, and citizen water-stagnation reports to guide preventive fogging and awareness drives early.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-016',
     title: 'Smart Crop Rotation & Intercropping Advisory Tool',
     description:
-      'Repeated monocropping gradually exhausts soil nitrogen, amplifies pest cycles, and locks farmers into volatile single-crop market prices.',
-    objective:
-      'Build an agronomic planning tool recommending sustainable crop-rotation and intercropping pairings based on soil profile, water availability, season, and local market resilience.',
-    suggestedTech: ['Decision Engine', 'Python', 'Web App'],
-    difficulty: 'Intermediate',
+      'Repeated monocropping gradually exhausts soil nitrogen, amplifies pest cycles, and locks farmers into volatile single-crop prices. The challenge is to build an agronomic planning tool that recommends sustainable crop-rotation and intercropping pairings based on soil profile, water availability, season, and local market resilience.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-017',
     title: 'Hospital Equipment Maintenance & Calibration Tracker',
     description:
-      'Diagnostic machines, infusion pumps, and autoclaves in smaller hospitals sometimes operate past calibration dates or remain out of service because service logs sit in disconnected binders.',
-    objective:
-      'Develop a biomedical asset portal tracking calibration intervals, preventive service tickets, spare-part availability, and downtime alerts across hospital wards.',
-    suggestedTech: ['React', 'PostgreSQL', 'QR Asset Tags'],
-    difficulty: 'Intermediate',
+      'Diagnostic machines, infusion pumps, and autoclaves in smaller hospitals sometimes run past calibration dates or stay out of service because service logs sit in disconnected binders. The challenge is to develop a biomedical asset portal that tracks calibration intervals, preventive service tickets, spare-part availability, and downtime alerts across wards.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-018',
     title: 'Livestock Health Symptom & Vet-Connect Portal',
     description:
-      'Dairy and poultry farmers lose critical recovery time when livestock exhibit subtle fever, feed-drop, or hoof symptoms far from the nearest veterinary clinic.',
-    objective:
-      'Create a mobile-friendly livestock logbook where farmers track herd vaccinations, record symptom photos/notes in regional languages, and share structured case sheets with local veterinarians.',
-    suggestedTech: ['PWA', 'Image Capture', 'i18n'],
-    difficulty: 'Beginner',
+      'Dairy and poultry farmers lose critical recovery time when livestock show subtle fever, feed-drop, or hoof symptoms far from the nearest veterinary clinic. The challenge is to create a mobile-friendly livestock logbook where farmers record vaccinations and symptom notes in regional languages and share structured case sheets with local vets.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-019',
     title: 'Drug Expiry & Essential Medicine Stock Balancer',
     description:
-      'Primary health centers frequently face simultaneous stockouts of essential medicines in one clinic and expired surplus boxes sitting unused in another nearby facility.',
-    objective:
-      'Build a batch-level inventory network highlighting near-expiry medicine lots, forecasting consumption burn rates, and recommending inter-clinic redistribution before stock expires.',
-    suggestedTech: ['Inventory Engine', 'TypeScript', 'Charts'],
-    difficulty: 'Advanced',
+      'Primary health centres often face simultaneous stockouts of essential medicines in one clinic while expired surplus boxes sit unused at a nearby facility. The challenge is to build a batch-level inventory network that highlights near-expiry lots, forecasts consumption, and recommends inter-clinic redistribution before medicines expire.',
   },
   {
     ...DOMAIN,
     id: 'UDB27-HMA-020',
     title: 'Assistive Meal & Nutrition Planner for Chronic Care',
     description:
-      'Patients managing diabetes, hypertension, or kidney conditions struggle to translate generic dietary charts into familiar, affordable everyday regional meals.',
-    objective:
-      'Design a culturally adapted nutrition planner that maps common local ingredients against dietary constraints, flags high-sugar or high-sodium swaps, and creates weekly grocery checklists.',
-    suggestedTech: ['Structured Nutrition DB', 'React', 'PWA'],
-    difficulty: 'Beginner',
+      'Patients managing diabetes, hypertension, or kidney conditions struggle to translate generic dietary charts into familiar, affordable regional meals. The challenge is to design a culturally adapted nutrition planner that maps common local ingredients against dietary constraints, flags high-sugar or high-sodium swaps, and builds weekly grocery checklists.',
   },
 ] as const;

@@ -18,12 +18,11 @@ export function ActionLink({
     return (
       <Link
         to={to}
-        className={`group relative inline-flex items-center justify-center gap-2.5 overflow-hidden rounded-full bg-emerald-500 px-7 py-3.5 text-sm font-semibold tracking-wide text-emerald-950 shadow-[0_0_32px_-6px_rgba(16,185,129,0.65)] transition-all duration-300 hover:bg-emerald-400 hover:shadow-[0_0_42px_-4px_rgba(52,211,153,0.8)] active:scale-[0.98] ${className}`}
+        className={`cta-energy group relative inline-flex items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-7 py-3.5 text-sm font-bold tracking-wide text-emerald-950 uppercase shadow-[0_0_32px_-6px_rgba(16,185,129,0.75)] ring-1 ring-emerald-200/60 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_46px_-4px_rgba(52,211,153,0.95)] active:translate-y-0 active:scale-[0.97] ${className}`}
       >
-        <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
         <span className="relative">{label}</span>
         <ArrowRight
-          className="relative h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
+          className="relative h-6 w-6 transition-transform duration-300 group-hover:translate-x-1"
           aria-hidden="true"
         />
       </Link>
@@ -38,7 +37,7 @@ export function ActionLink({
       >
         <span>{label}</span>
         <ArrowRight
-          className="h-4 w-4 text-emerald-400 transition-transform duration-300 group-hover:translate-x-1"
+          className="h-6 w-6 text-emerald-400 transition-transform duration-300 group-hover:translate-x-1"
           aria-hidden="true"
         />
       </Link>
@@ -54,7 +53,7 @@ export function ActionLink({
         {label}
       </span>
       <ArrowRight
-        className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1"
+        className="h-6 w-6 transition-transform duration-300 group-hover:translate-x-1"
         aria-hidden="true"
       />
     </Link>

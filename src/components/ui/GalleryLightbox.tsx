@@ -63,7 +63,7 @@ export function GalleryLightbox({
         aria-label="Close lightbox"
         className="absolute top-4 right-4 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/25 bg-[#04140d]/85 text-sage-bright transition-colors hover:border-emerald-300/70 hover:bg-emerald-500/20 hover:text-white sm:top-6 sm:right-6"
       >
-        <X className="h-5 w-5" aria-hidden="true" />
+        <X className="h-6 w-6" aria-hidden="true" />
       </button>
 
       {canNavigate ? (
@@ -76,7 +76,7 @@ export function GalleryLightbox({
           aria-label="Previous image"
           className="absolute top-1/2 left-3 z-20 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-emerald-400/25 bg-[#04140d]/85 text-sage-bright transition-colors hover:border-emerald-300/70 hover:bg-emerald-500/20 hover:text-white sm:left-6"
         >
-          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          <ChevronLeft className="h-6 w-6" aria-hidden="true" />
         </button>
       ) : null}
 
@@ -90,7 +90,7 @@ export function GalleryLightbox({
           aria-label="Next image"
           className="absolute top-1/2 right-3 z-20 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-emerald-400/25 bg-[#04140d]/85 text-sage-bright transition-colors hover:border-emerald-300/70 hover:bg-emerald-500/20 hover:text-white sm:right-6"
         >
-          <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          <ChevronRight className="h-6 w-6" aria-hidden="true" />
         </button>
       ) : null}
 

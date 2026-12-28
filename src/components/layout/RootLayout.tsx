@@ -1,14 +1,10 @@
-import { useEffect } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
-import { Navbar } from '@/components/layout/Navbar';
-import { Footer } from '@/components/layout/Footer';
+import { Outlet, useLocation } from "react-router-dom";
+import { Navbar } from "@/components/layout/Navbar";
+import { Footer } from "@/components/layout/Footer";
+import { LeftRegisterButton } from "@/components/ui/FloatingRegisterButton";
 
 export function RootLayout() {
   const { pathname } = useLocation();
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [pathname]);
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-obsidian text-sage-bright">
@@ -19,8 +15,16 @@ export function RootLayout() {
         Skip to main content
       </a>
       <Navbar />
-      <main id="main-content" className="flex flex-1 flex-col">
-        <Outlet />
+      <LeftRegisterButton />
+      {/* At lg+ a left gutter is reserved for the fixed Register Now pill so it
+          never sits on top of page content. The hero opts out of this gutter to
+          remain a full-bleed, viewport-centred composition. */}
+      <main id="main-content" className="flex flex-1 flex-col lg:pl-48">
+        {/* Keyed on pathname so each route change plays a soft entrance
+            (fade + rise) without remounting the nav/footer chrome. */}
+        <div key={pathname} className="page-enter flex flex-1 flex-col">
+          <Outlet />
+        </div>
       </main>
       <Footer />
     </div>

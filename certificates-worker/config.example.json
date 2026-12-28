@@ -1,0 +1,50 @@
+{
+  "template_path": "templates/udbhav-2k27-certificate.png",
+  "output_dir": "out",
+  "fonts": {
+    "regular": "Roboto-Regular.ttf",
+    "medium": "Roboto-Medium.ttf",
+    "bold": "Roboto-Bold.ttf",
+    "italic": "Roboto-Italic.ttf"
+  },
+  "fields": {
+    "name": {
+      "x": 0.5,
+      "y": 0.52,
+      "font": "bold",
+      "size": 92,
+      "color": "#0b3b2e",
+      "max_width": 0.72,
+      "align": "center"
+    },
+    "team": {
+      "x": 0.5,
+      "y": 0.63,
+      "font": "medium",
+      "size": 40,
+      "color": "#1f4d40",
+      "max_width": 0.62,
+      "align": "center"
+    },
+    "cert_id": {
+      "x": 0.5,
+      "y": 0.8,
+      "font": "regular",
+      "size": 26,
+      "color": "#4b6b60",
+      "max_width": 0.55,
+      "align": "center"
+    }
+  },
+  "brand": {
+    "event_name": "UDBHAV 2K27",
+    "college_name": "SRKR Engineering College",
+    "club_name": "SRKR CSI Club"
+  },
+  "smtp": {
+    "host": "smtp.gmail.com",
+    "port": 465,
+    "from_name": "UDBHAV 2K27",
+    "subject": "Your UDBHAV 2K27 Participation Certificate"
+  }
+}
