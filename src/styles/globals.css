@@ -1615,6 +1615,21 @@ body:has(.admin-scope) {
   height: auto;
   pointer-events: none;
   user-select: none;
+  /* Dissolve into the atmosphere before the screen edge, so the figure is
+     never cut off in a hard line. --screen-edge is where the right side of the
+     screen falls inside the image. */
+  --screen-edge: calc(100% - 1.5rem);
+  --edge-fade: 5rem;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 calc(var(--screen-edge) - var(--edge-fade)),
+    transparent var(--screen-edge)
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 calc(var(--screen-edge) - var(--edge-fade)),
+    transparent var(--screen-edge)
+  );
 }
 
 /* Phones have no room beside the countdown, so the figure stands below it. */
@@ -1630,6 +1645,8 @@ body:has(.admin-scope) {
     right: auto;
     bottom: auto;
     left: calc(50% + 6.5rem);
+    --screen-edge: calc(50vw - 6.5rem);
+    --edge-fade: 6rem;
     width: 31rem;
     translate: 0 -25%;
   }
@@ -1638,6 +1655,8 @@ body:has(.admin-scope) {
 @media (min-width: 1024px) {
   .hero-countdown-character {
     left: calc(50% + 11.5rem);
+    --screen-edge: calc(50vw - 11.5rem);
+    --edge-fade: 8rem;
     width: 40rem;
     translate: 0 -40%;
   }
@@ -1646,6 +1665,8 @@ body:has(.admin-scope) {
 @media (min-width: 1280px) {
   .hero-countdown-character {
     left: calc(50% + 13.5rem);
+    --screen-edge: calc(50vw - 13.5rem);
+    --edge-fade: 11rem;
     width: 46rem;
     translate: 0 -38%;
   }
