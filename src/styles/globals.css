@@ -1509,28 +1509,54 @@ body:has(.admin-scope) {
 
 /* ============================================================
    UDBHAV 2K27 — Emerald atmosphere
-   One fixed emerald mist sits behind every public page. Sections stay
+   One fixed field of green smoke sits behind every public page. Sections stay
    translucent over it and vary only in tint, light or material, so they
-   read as one place. The hero adds its own artwork (rocks and light).
+   read as one place. In the hero the smoke gathers around the glowing hand.
    ============================================================ */
 
 .site-atmosphere {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: #14493a url("/images/atmosphere-section.webp") center / cover;
+  overflow: hidden;
+  background: #04170f url("/images/smoke-site.webp") center / cover;
+}
+
+/* A thin veil of smoke drifting slowly across every page */
+.site-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  background: url("/images/smoke-drift.webp") center / cover no-repeat;
+  opacity: 0.4;
+  animation: smoke-drift 48s ease-in-out infinite alternate;
+}
+
+@keyframes smoke-drift {
+  from {
+    transform: translate3d(-4%, 3%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, -4%, 0) scale(1.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-atmosphere::after {
+    animation: none;
+  }
 }
 
 .hero-atmosphere {
   position: absolute;
   inset: 0;
-  background: url("/images/atmosphere-hero.webp") center top / cover;
+  background: url("/images/smoke-hero.webp") center top / cover;
   -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
 }
 
 .surface-mist {
-  background: rgba(5, 34, 25, 0.3);
+  background: rgba(3, 20, 13, 0.28);
 }
 
 .surface-journey {
@@ -1540,7 +1566,7 @@ body:has(.admin-scope) {
       rgba(52, 211, 153, 0.14),
       transparent 75%
     ),
-    rgba(5, 34, 25, 0.42);
+    rgba(3, 20, 13, 0.4);
 }
 
 .surface-glow {
@@ -1550,17 +1576,15 @@ body:has(.admin-scope) {
       rgba(74, 222, 128, 0.26),
       transparent 74%
     ),
-    rgba(5, 34, 25, 0.22);
+    rgba(3, 20, 13, 0.2);
 }
 
 .surface-rock {
-  background:
-    linear-gradient(rgba(6, 38, 28, 0.42), rgba(6, 38, 28, 0.42)),
-    url("/images/stone-texture.webp") center / 900px;
+  background: rgba(3, 20, 13, 0.5);
 }
 
 .surface-footer {
-  background: rgba(4, 26, 19, 0.72);
+  background: rgba(2, 14, 9, 0.72);
 }
 
 /* Journey: a line from each round marker to the next one */
