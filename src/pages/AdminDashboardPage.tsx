@@ -1,135 +1,159 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
-  CheckCircle2,
-  Clock3,
-  IndianRupee,
+  Activity,
+  BarChart3,
+  FileDown,
+  LayoutDashboard,
+  Presentation,
   RefreshCw,
+  ScrollText,
+  Settings,
   ShieldCheck,
+  UserCog,
+  UserPlus,
   Users,
+  UserCheck,
   Wallet,
-  XCircle,
 } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import {
   AdminShell,
-  AdminCard,
-  StatCard,
   Alert,
-  type AdminSection,
+  secondaryButtonClass,
+  type NavItem,
 } from "@/components/admin/AdminShell";
 import {
   adminApi,
-  type AdminMemberRow,
-  type AdminOverviewStats,
-  type AdminPaymentRow,
-  type AdminTeamRow,
-  paymentsByTeam,
+  type AdminData,
+  type AdminMetrics,
+  paymentApi,
+  type CoordinatorRow,
+  type QueueRow,
+  type VerifierRow,
 } from "@/lib/adminApi";
-import { findDomain } from "@/data/heroDomains";
-import {
-  FEE_PER_MEMBER,
-  PAYMENT_STATUS_LABELS,
-  REGISTRATION_DEADLINE_LABEL,
-  ROUND_2_TEAM_FEE,
-  formatInr,
-  isRegistrationClosed,
-  type PaymentStatus,
-} from "@/lib/registration/data";
-import { RegistrationsSection } from "@/components/admin/RegistrationsSection";
-import { PaymentsSection } from "@/components/admin/PaymentsSection";
+import { LEAD_ROLE, VERIFIER_ROLE } from "@/lib/adminLabels";
 import { AnalyticsSection } from "@/components/admin/AnalyticsSection";
-import { SamplePptSection } from "@/components/admin/SamplePptSection";
-import { TaskManagementSection } from "@/components/admin/TaskManagementSection";
-import { CertificateManagementSection } from "@/components/admin/CertificateManagementSection";
-import { EmailManagementSection } from "@/components/admin/EmailManagementSection";
+import { AuditSection } from "@/components/admin/AuditSection";
 import { CoordinatorManagementSection } from "@/components/admin/CoordinatorManagementSection";
-import { HomepageFeatureSection } from "@/components/admin/HomepageFeatureSection";
-import { SettingsSection } from "@/components/admin/SettingsSection";
+import { EvaluationSection } from "@/components/admin/EvaluationSection";
+import { OperationsSection } from "@/components/admin/OperationsSection";
+import { OverviewSection } from "@/components/admin/OverviewSection";
+import { PaymentsSection } from "@/components/admin/PaymentsSection";
+import { PaymentVerifiersSection } from "@/components/admin/PaymentVerifiersSection";
+import { RegistrationsSection } from "@/components/admin/RegistrationsSection";
+import { ReportsSection } from "@/components/admin/ReportsSection";
+import {
+  SETTINGS_TABS,
+  SettingsSection,
+  type SettingsTab,
+} from "@/components/admin/SettingsSection";
+import { TeamDetails } from "@/components/admin/TeamDetails";
+import { TeamsSection } from "@/components/admin/TeamsSection";
 
-export interface AdminData {
-  teams: AdminTeamRow[];
-  members: AdminMemberRow[];
-  payments: AdminPaymentRow[];
-}
+const NAV = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "registrations", label: "Registrations", icon: UserPlus },
+  { id: "payments", label: "Payment Verification", icon: Wallet },
+  { id: "verifiers", label: `${VERIFIER_ROLE}s`, icon: UserCheck },
+  { id: "teams", label: "Team Management", icon: Users },
+  { id: "leads", label: LEAD_ROLE, icon: UserCog },
+  { id: "evaluation", label: "PPT & Evaluation", icon: Presentation },
+  { id: "analytics", label: "Analytics", icon: BarChart3 },
+  { id: "operations", label: "Technical Operations", icon: Activity },
+  { id: "audit", label: "Audit Logs", icon: ScrollText },
+  { id: "reports", label: "Reports", icon: FileDown },
+  { id: "settings", label: "Settings", icon: Settings },
+] as const satisfies readonly NavItem<string>[];
+export type AdminSection = (typeof NAV)[number]["id"];
+
+/** Old bookmarks keep working. */
+const MOVED: Record<string, AdminSection> = {
+  coordinators: "leads",
+  domains: "analytics",
+  "problem-statements": "analytics",
+};
+const EMPTY: AdminData = {
+  teams: [],
+  members: [],
+  payments: [],
+  submissions: [],
+  drafts: [],
+};
+/** Sections that show the shared team and payment data. */
+const DATA_SECTIONS: AdminSection[] = [
+  "overview",
+  "registrations",
+  "payments",
+  "teams",
+  "evaluation",
+];
 
 export function AdminDashboardPage() {
   const navigate = useNavigate();
   const { user, isAdmin, loading, signOut } = useAdminAuth();
 
-  const [section, setSection] = useState<AdminSection>(() => {
-    const hash = window.location.hash.replace("#", "");
-    const valid: AdminSection[] = [
-      "overview",
-      "registrations",
-      "payments",
-      "domains",
-      "problem-statements",
-      "ppt",
-      "tasks",
-      "certificates",
-      "emails",
-      "coordinators",
-      "homepage",
-      "settings",
-    ];
-    return (valid as string[]).includes(hash)
-      ? (hash as AdminSection)
-      : "overview";
-  });
-
-  const handleSectionChange = useCallback((next: AdminSection) => {
-    setSection(next);
+  // The address keeps the section, or the settings tab (#emails, #tasks, …).
+  const [hash, setHash] = useState(() => window.location.hash.slice(1));
+  const section: AdminSection = SETTINGS_TABS.includes(hash)
+    ? "settings"
+    : (NAV.find((n) => n.id === hash)?.id ?? MOVED[hash] ?? "overview");
+  const go = useCallback((next: string) => {
+    setHash(next);
     window.history.replaceState(null, "", `#${next}`);
   }, []);
 
-  const [stats, setStats] = useState<AdminOverviewStats | null>(null);
-  const [data, setData] = useState<AdminData>({
-    teams: [],
-    members: [],
-    payments: [],
-  });
+  const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
+  const [data, setData] = useState<AdminData>(EMPTY);
+  const [leads, setLeads] = useState<CoordinatorRow[]>([]);
+  const [queue, setQueue] = useState<QueueRow[] | null>(null);
+  const [verifiers, setVerifiers] = useState<VerifierRow[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [refreshTick, setRefreshTick] = useState(0);
+  const [openTeam, setOpenTeam] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
-    if (!supabase) return;
     setDataLoading(true);
-    setLoadError(null);
-    const [overviewRes, exportRes] = await Promise.all([
+    const results = await Promise.all([
+      paymentApi.queue(),
+      adminApi.verifiersList(),
       adminApi.overview(),
       adminApi.export(),
+      adminApi.coordinatorsList(),
     ]);
-    if (!overviewRes.ok || !exportRes.ok) {
-      setLoadError(
-        (!overviewRes.ok ? overviewRes.errors[0] : null) ??
-          (!exportRes.ok ? exportRes.errors[0] : null) ??
-          "Could not load admin data.",
-      );
-      setDataLoading(false);
-      return;
-    }
-    setStats(overviewRes.data.stats);
-    setData({
-      teams: exportRes.data.teams,
-      members: exportRes.data.members,
-      payments: exportRes.data.payments,
-    });
     setDataLoading(false);
+    const [queueRes, verifiersRes, overviewRes, exportRes, leadsRes] = results;
+    const failed = results.find((r) => !r.ok);
+    if (queueRes.ok) setQueue(queueRes.data.payments);
+    if (verifiersRes.ok) setVerifiers(verifiersRes.data.verifiers);
+    setLoadError(
+      failed && !failed.ok
+        ? (failed.errors[0] ?? "Could not load admin data.")
+        : null,
+    );
+    if (overviewRes.ok) setMetrics(overviewRes.data.metrics);
+    if (exportRes.ok) setData(exportRes.data);
+    if (leadsRes.ok) setLeads(leadsRes.data.coordinators);
   }, []);
+  const refresh = () => void loadAll();
 
   useEffect(() => {
-    if (!loading && user && isAdmin) {
-      void loadAll();
-    }
-  }, [loading, user, isAdmin, loadAll, refreshTick]);
+    if (!loading && user && isAdmin) void loadAll();
+  }, [loading, user, isAdmin, loadAll]);
+
+  const leadsByDomain = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const lead of leads.filter((l) => l.is_active))
+      for (const domain of lead.assigned_domains ?? [])
+        map.set(domain, [...(map.get(domain) ?? []), lead.full_name]);
+    return map;
+  }, [leads]);
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 px-5 text-sm text-slate-400">
+      <div className="admin-scope flex min-h-screen items-center justify-center bg-slate-950 px-5 text-sm text-slate-400">
         Checking admin session…
       </div>
     );
@@ -137,7 +161,7 @@ export function AdminDashboardPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 px-5">
+      <div className="admin-scope flex min-h-screen items-center justify-center bg-slate-950 px-5">
         <p className="max-w-md rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-amber-200">
           Supabase is not configured. Set VITE_SUPABASE_URL and
           VITE_SUPABASE_ANON_KEY to use the admin dashboard.
@@ -176,278 +200,97 @@ export function AdminDashboardPage() {
   }
 
   return (
-    <AdminShell section={section} onSectionChange={handleSectionChange}>
+    <AdminShell
+      nav={NAV.map((item) =>
+        item.id === "payments"
+          ? { ...item, badge: metrics?.payments.pendingVerification }
+          : item,
+      )}
+      section={section}
+      onSectionChange={go}
+      role="Admin"
+      email={user.email ?? ""}
+      onLogout={async () => {
+        await signOut();
+        navigate(ROUTES.ADMIN_LOGIN, { replace: true });
+      }}
+    >
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-slate-400">
-            Signed in as{" "}
-            <span className="font-medium text-slate-200">{user.email}</span>
-          </p>
-          <button
-            type="button"
-            onClick={() => setRefreshTick((t) => t + 1)}
-            disabled={dataLoading}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3.5 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 disabled:opacity-50"
-          >
-            <RefreshCw
-              className={`h-4 w-4 ${dataLoading ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            Refresh
-          </button>
-        </div>
-
         {loadError ? <Alert tone="error">{loadError}</Alert> : null}
+        {DATA_SECTIONS.includes(section) ? (
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={dataLoading}
+              className={secondaryButtonClass}
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${dataLoading ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              Refresh
+            </button>
+          </div>
+        ) : null}
 
         {section === "overview" ? (
           <OverviewSection
-            stats={stats}
+            metrics={metrics}
             data={data}
-            onNavigate={handleSectionChange}
+            verifiers={verifiers}
+            onNavigate={go}
           />
         ) : null}
-
         {section === "registrations" ? (
-          <RegistrationsSection
-            data={data}
-            onRefresh={() => setRefreshTick((t) => t + 1)}
-          />
+          <RegistrationsSection data={data} onOpenTeam={setOpenTeam} />
         ) : null}
-
         {section === "payments" ? (
-          <PaymentsSection
+          <PaymentsSection payments={queue} isAdmin onChanged={refresh} />
+        ) : null}
+        {section === "verifiers" ? <PaymentVerifiersSection /> : null}
+        {section === "teams" ? (
+          <TeamsSection
             data={data}
-            onChanged={() => setRefreshTick((t) => t + 1)}
+            onOpenTeam={setOpenTeam}
+            onChanged={refresh}
           />
         ) : null}
-
-        {section === "domains" ? (
-          <AnalyticsSection
-            mode="domains"
+        {section === "leads" ? (
+          <CoordinatorManagementSection onChanged={refresh} />
+        ) : null}
+        {section === "evaluation" ? (
+          <EvaluationSection
             teams={data.teams}
-            members={data.members}
-            payments={data.payments}
+            submissions={data.submissions}
+            leadsByDomain={leadsByDomain}
+            onOpenTeam={setOpenTeam}
           />
         ) : null}
-
-        {section === "problem-statements" ? (
-          <AnalyticsSection
-            mode="problem-statements"
-            teams={data.teams}
-            members={data.members}
-            payments={data.payments}
+        {section === "analytics" ? <AnalyticsSection /> : null}
+        {section === "operations" ? (
+          <OperationsSection load={adminApi.operations} />
+        ) : null}
+        {section === "audit" ? <AuditSection /> : null}
+        {section === "reports" ? <ReportsSection /> : null}
+        {section === "settings" ? (
+          <SettingsSection
+            tab={
+              (SETTINGS_TABS.includes(hash) ? hash : "settings") as SettingsTab
+            }
+            onTabChange={go}
           />
         ) : null}
-
-        {section === "ppt" ? <SamplePptSection /> : null}
-
-        {section === "tasks" ? <TaskManagementSection /> : null}
-
-        {section === "certificates" ? <CertificateManagementSection /> : null}
-
-        {section === "emails" ? <EmailManagementSection /> : null}
-
-        {section === "coordinators" ? <CoordinatorManagementSection /> : null}
-
-        {section === "homepage" ? <HomepageFeatureSection /> : null}
-
-        {section === "settings" ? <SettingsSection /> : null}
       </div>
+      {openTeam ? (
+        <TeamDetails
+          teamId={openTeam}
+          api={adminApi}
+          isAdmin
+          onClose={() => setOpenTeam(null)}
+          onChanged={refresh}
+        />
+      ) : null}
     </AdminShell>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Overview                                                             */
-/* ------------------------------------------------------------------ */
-
-function OverviewSection({
-  stats,
-  data,
-  onNavigate,
-}: {
-  stats: AdminOverviewStats | null;
-  data: AdminData;
-  onNavigate: (s: AdminSection) => void;
-}) {
-  const recentTeams = useMemo(
-    () =>
-      [...data.teams]
-        .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
-        .slice(0, 6),
-    [data.teams],
-  );
-  const paymentByTeam = useMemo(
-    () => paymentsByTeam(data.payments, 1),
-    [data.payments],
-  );
-  const leaderByTeam = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const m of data.members)
-      if (m.member_number === 1) map.set(m.team_id, m.full_name);
-    return map;
-  }, [data.members]);
-
-  return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          label="Total Registered Teams"
-          value={String(stats?.totalTeams ?? data.teams.length)}
-          icon={Users}
-          tone="emerald"
-        />
-        <StatCard
-          label="Total Participants"
-          value={String(stats?.totalParticipants ?? data.members.length)}
-          icon={Users}
-          tone="sky"
-        />
-        <StatCard
-          label="Pending Payments"
-          value={String(stats?.pendingPayments ?? 0)}
-          icon={Clock3}
-          tone="amber"
-          hint="Pending + under review"
-        />
-        <StatCard
-          label="Approved Payments"
-          value={String(stats?.approvedPayments ?? 0)}
-          icon={CheckCircle2}
-          tone="emerald"
-        />
-        <StatCard
-          label="Rejected Payments"
-          value={String(stats?.rejectedPayments ?? 0)}
-          icon={XCircle}
-          tone="rose"
-        />
-        <StatCard
-          label="Total Revenue (Approved)"
-          value={`₹${(stats?.totalRevenue ?? 0).toLocaleString("en-IN")}`}
-          icon={IndianRupee}
-          tone="emerald"
-          hint={`Round 1 ₹${(stats?.round1Revenue ?? 0).toLocaleString("en-IN")} · Round 2 ₹${(stats?.round2Revenue ?? 0).toLocaleString("en-IN")}`}
-        />
-      </div>
-
-      <p className="rounded-2xl border border-slate-800 bg-slate-900/70 px-5 py-4 text-sm text-slate-300">
-        Registration {isRegistrationClosed() ? "closed" : "closes"} on{" "}
-        <strong className="font-semibold text-white">
-          {REGISTRATION_DEADLINE_LABEL}
-        </strong>
-        . Round 1 fee: {formatInr(FEE_PER_MEMBER)} per member. Round 2 fee:{" "}
-        {formatInr(ROUND_2_TEAM_FEE)} per team.
-      </p>
-
-      <AdminCard
-        title="Recent Registrations"
-        subtitle="Latest teams submitted through the public registration form."
-        actions={
-          <button
-            type="button"
-            onClick={() => onNavigate("registrations")}
-            className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
-          >
-            View all teams
-          </button>
-        }
-      >
-        {recentTeams.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-500">
-            No registrations yet.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-slate-800 text-[11px] tracking-wide text-slate-500 uppercase">
-                  <th className="py-2 pr-4 font-medium">Team ID</th>
-                  <th className="py-2 pr-4 font-medium">Team Name</th>
-                  <th className="py-2 pr-4 font-medium">Leader</th>
-                  <th className="py-2 pr-4 font-medium">Domain</th>
-                  <th className="py-2 pr-4 font-medium">Round 1 Payment</th>
-                </tr>
-              </thead>
-              <tbody>
-                {recentTeams.map((t) => {
-                  const pay = paymentByTeam.get(t.id);
-                  return (
-                    <tr
-                      key={t.id}
-                      className="border-b border-slate-800/60 last:border-0"
-                    >
-                      <td className="py-2.5 pr-4 font-mono text-xs text-emerald-300">
-                        {t.team_id}
-                      </td>
-                      <td className="py-2.5 pr-4 font-medium text-slate-200">
-                        {t.team_name}
-                      </td>
-                      <td className="py-2.5 pr-4 text-slate-400">
-                        {leaderByTeam.get(t.id) ?? "—"}
-                      </td>
-                      <td className="py-2.5 pr-4 text-slate-400">
-                        {findDomain(t.domain_id)?.shortName ?? t.domain_id}
-                      </td>
-                      <td className="py-2.5 pr-4 text-slate-400">
-                        {PAYMENT_STATUS_LABELS[
-                          pay?.payment_status as PaymentStatus
-                        ] ?? "—"}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </AdminCard>
-
-      <AdminCard title="Quick Actions">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <QuickAction
-            label="Registration Management"
-            onClick={() => onNavigate("registrations")}
-            icon={Users}
-          />
-          <QuickAction
-            label="Payment Management"
-            onClick={() => onNavigate("payments")}
-            icon={Wallet}
-          />
-          <QuickAction
-            label="Sample PPT Management"
-            onClick={() => onNavigate("ppt")}
-            icon={CheckCircle2}
-          />
-          <QuickAction
-            label="Homepage Feature Control"
-            onClick={() => onNavigate("homepage")}
-            icon={ShieldCheck}
-          />
-        </div>
-      </AdminCard>
-    </div>
-  );
-}
-
-function QuickAction({
-  label,
-  onClick,
-  icon: Icon,
-}: {
-  label: string;
-  onClick: () => void;
-  icon: typeof Users;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/40 px-4 py-3 text-left text-sm font-medium text-slate-200 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/5"
-    >
-      <Icon className="h-5 w-5 shrink-0 text-emerald-300" aria-hidden="true" />
-      {label}
-    </button>
   );
 }

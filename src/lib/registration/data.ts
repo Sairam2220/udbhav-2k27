@@ -77,6 +77,7 @@ export type CollegeType = (typeof COLLEGE_TYPES)[number];
 export const PAYMENT_STATUSES = [
   "pending",
   "under_review",
+  "correction_requested",
   "approved",
   "rejected",
 ] as const;
@@ -85,6 +86,7 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {
   pending: "Pending",
   under_review: "Under Review",
+  correction_requested: "Correction Requested",
   approved: "Approved",
   rejected: "Rejected",
 };

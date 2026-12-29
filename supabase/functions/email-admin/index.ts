@@ -22,6 +22,8 @@ import {
   sendTestEmail,
   smtpConfigured,
 } from "../_shared/email.ts";
+import { writeAudit } from "../_shared/audit.ts";
+import { monitored } from "../_shared/events.ts";
 
 const PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 200;
@@ -43,23 +45,28 @@ interface EmailLogRow {
   attempts: number;
   last_error: string | null;
   sent_at: string | null;
+  sent_by_email: string | null;
+  sent_by_role: string | null;
+  is_resend: boolean;
+  provider_response: string | null;
   created_at: string;
   updated_at: string;
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
 
   const admin = serviceClient();
-  let actor: { id: string; email: string } | null;
+  let caller: Awaited<ReturnType<typeof requireAdmin>>;
   try {
-    actor = await requireAdmin(req, admin);
+    caller = await requireAdmin(req, admin);
   } catch (err) {
     console.error("email-admin auth error", err);
     return errorResponse("Could not verify admin access.", 500);
   }
-  if (!actor) return forbidden("Admin access required.");
+  if (!caller) return forbidden("Admin access required.");
+  const actor = { ...caller, role: "admin" as const };
 
   let body: Record<string, unknown>;
   try {
@@ -88,13 +95,16 @@ Deno.serve(async (req) => {
           "registration_confirmation",
           "payment_approved",
           "payment_rejected",
+          "payment_correction_requested",
+          "verifier_invitation",
+          "verifier_access_reset",
           "test",
         ];
 
         let query = admin
           .from("email_logs")
           .select(
-            "id, email_type, team_id, team_code, payment_id, recipient_email, recipient_name, subject, status, attempts, last_error, sent_at, created_at, updated_at",
+            "id, email_type, team_id, team_code, payment_id, recipient_email, recipient_name, subject, status, attempts, last_error, sent_at, sent_by_email, sent_by_role, is_resend, provider_response, created_at, updated_at",
             { count: "exact" },
           )
           .order("created_at", { ascending: false });
@@ -159,7 +169,15 @@ Deno.serve(async (req) => {
       case "retry": {
         const id = s(body.id);
         if (!id) return errorResponse("id is required.", 400);
-        const result = await retryEmailLog(admin, id);
+        const result = await retryEmailLog(admin, id, actor);
+        await writeAudit(
+          admin,
+          actor,
+          result.status === "failed" ? "email_failed" : "email_retried",
+          "email_logs",
+          id,
+          { details: { result: result.status, error: result.error } },
+        );
         if (result.status === "sent") {
           return jsonResponse({ ok: true, status: "sent", logId: id });
         }
@@ -177,7 +195,15 @@ Deno.serve(async (req) => {
       case "test_send": {
         const recipient = s(body.to);
         if (!recipient) return errorResponse("to is required.", 400);
-        const result = await sendTestEmail(admin, recipient);
+        const result = await sendTestEmail(admin, recipient, actor);
+        await writeAudit(
+          admin,
+          actor,
+          "test_email_sent",
+          "email_logs",
+          result.logId ?? null,
+          { details: { result: result.status } },
+        );
         if (result.status === "sent") {
           return jsonResponse({
             ok: true,
@@ -204,4 +230,6 @@ Deno.serve(async (req) => {
       500,
     );
   }
-});
+}
+
+Deno.serve(monitored("email-admin", handle));

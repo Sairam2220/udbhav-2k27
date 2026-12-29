@@ -36,6 +36,8 @@ import {
   serviceClient,
 } from "../_shared/auth.ts";
 import { fetchAll } from "../_shared/db.ts";
+import { writeAudit } from "../_shared/audit.ts";
+import { monitored } from "../_shared/events.ts";
 
 const CERT_BUCKET = "certificates";
 const WORKER_TIMEOUT_MS = 120_000;
@@ -493,19 +495,20 @@ async function sendOne(
 /* Server                                                              */
 /* ------------------------------------------------------------------ */
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
 
   const admin = serviceClient();
-  let actor: { id: string; email: string } | null;
+  let caller: Awaited<ReturnType<typeof requireAdmin>>;
   try {
-    actor = await requireAdmin(req, admin);
+    caller = await requireAdmin(req, admin);
   } catch (err) {
     console.error("certificate-api auth error", err);
     return errorResponse("Could not verify admin access.", 500);
   }
-  if (!actor) return forbidden("Admin access required.");
+  if (!caller) return forbidden("Admin access required.");
+  const actor = { ...caller, role: "admin" as const };
 
   let body: Record<string, unknown>;
   try {
@@ -514,6 +517,17 @@ Deno.serve(async (req) => {
     return errorResponse("Invalid JSON body.", 400);
   }
   const action = s(body.action);
+  if (["generate", "generate_bulk", "send", "send_bulk"].includes(action)) {
+    const ids = body.memberIds ?? body.certificateIds;
+    await writeAudit(
+      admin,
+      actor,
+      `certificate_${action}_requested`,
+      "certificates",
+      s(body.memberId) || s(body.certificateId) || null,
+      Array.isArray(ids) ? { details: { count: ids.length } } : {},
+    );
+  }
 
   try {
     switch (action) {
@@ -723,4 +737,6 @@ Deno.serve(async (req) => {
       500,
     );
   }
-});
+}
+
+Deno.serve(monitored("certificate-api", handle));

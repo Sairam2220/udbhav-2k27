@@ -11,7 +11,7 @@ export function usePager<T>(rows: readonly T[]) {
   const start = (page - 1) * PAGE_SIZE;
   return {
     pageRows: rows.slice(start, start + PAGE_SIZE),
-    pager: { page, pages, total: rows.length, start, setPage },
+    pager: { page, pages, total: rows.length, pageSize: PAGE_SIZE, setPage },
   };
 }
 
@@ -19,10 +19,17 @@ export function Pager({
   page,
   pages,
   total,
-  start,
+  pageSize,
   setPage,
-}: ReturnType<typeof usePager>["pager"]) {
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  pageSize: number;
+  setPage: (page: number) => void;
+}) {
   if (pages <= 1) return null;
+  const start = (page - 1) * pageSize;
   const buttonClass =
     "rounded-lg border border-slate-700 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40";
   return (
@@ -31,7 +38,7 @@ export function Pager({
       className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400"
     >
       <span>
-        {start + 1}–{Math.min(start + PAGE_SIZE, total)} of {total}
+        {start + 1}–{Math.min(start + pageSize, total)} of {total}
       </span>
       <span className="flex items-center gap-2">
         <button

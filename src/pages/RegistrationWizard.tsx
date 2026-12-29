@@ -664,7 +664,8 @@ export function RegisterPage() {
     if (!submitted) return;
     if (
       submitted.paymentStatus === "approved" ||
-      submitted.paymentStatus === "rejected"
+      submitted.paymentStatus === "rejected" ||
+      submitted.paymentStatus === "correction_requested"
     ) {
       return;
     }
@@ -1650,6 +1651,11 @@ const PAYMENT_STATUS_STYLES: Record<
     icon: Hourglass,
     tone: "text-emerald-100",
   },
+  correction_requested: {
+    badge: "border-amber-400/50 bg-amber-500/12 text-amber-200",
+    icon: Hourglass,
+    tone: "text-amber-200",
+  },
   approved: {
     badge: "border-emerald-300/70 bg-emerald-400/20 text-emerald-50",
     icon: ShieldCheck,
@@ -1696,7 +1702,10 @@ function StepReview({
   const statusStyle = PAYMENT_STATUS_STYLES[paymentStatus];
   const StatusIcon = statusStyle.icon;
   const isApproved = isSubmitted && paymentStatus === "approved";
-  const isRejected = isSubmitted && paymentStatus === "rejected";
+  // Both let the team send the payment details again on the payment page.
+  const isRejected =
+    isSubmitted &&
+    (paymentStatus === "rejected" || paymentStatus === "correction_requested");
   const isAwaitingReview = isSubmitted && !isApproved && !isRejected;
 
   return (
@@ -1741,7 +1750,7 @@ function StepReview({
                 {isApproved
                   ? "Payment Approved — Registration Confirmed"
                   : isRejected
-                    ? "Payment Rejected"
+                    ? `Payment ${PAYMENT_STATUS_LABELS[paymentStatus]}`
                     : "Registration Submitted"}
               </p>
             </div>
@@ -1787,7 +1796,13 @@ function StepReview({
               {submitted.rejectionReason
                 ? `Reason: ${submitted.rejectionReason}. `
                 : ""}
-              Please contact the organisers for assistance.
+              <a
+                href={ROUTES.ROUND_2}
+                className="font-semibold text-white underline underline-offset-4"
+              >
+                Submit your payment details again
+              </a>{" "}
+              with your Team ID and leader email.
             </p>
           ) : (
             <div className="mt-2 flex flex-wrap items-center gap-3">

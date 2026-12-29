@@ -145,8 +145,12 @@ export function getRegistration(teamId: string, email: string) {
   });
 }
 
-/** Submit a shortlisted team's Round 2 payment. The server sets the amount. */
+/**
+ * Submit a shortlisted team's Round 2 payment, or replace a payment of either
+ * round that was rejected or needs correction. The server sets the amount.
+ */
 export function submitRound2Payment(args: {
+  round: 1 | 2;
   teamId: string;
   email: string;
   payment: {
@@ -159,17 +163,4 @@ export function submitRound2Payment(args: {
     "submit-round2-payment",
     args,
   );
-}
-
-export function adminPaymentAction(body: {
-  action: "approve" | "reject" | "screenshot_url";
-  paymentId: string;
-  reason?: string;
-}) {
-  return callFunction<{
-    ok: boolean;
-    url?: string;
-    paymentStatus?: string;
-    registrationStatus?: string;
-  }>("admin-payment", body);
 }

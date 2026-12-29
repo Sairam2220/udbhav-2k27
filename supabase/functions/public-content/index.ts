@@ -14,13 +14,14 @@ import {
   jsonResponse,
   serviceClient,
 } from "../_shared/auth.ts";
+import { monitored } from "../_shared/events.ts";
 
 const PPT_BUCKET = "sample-ppt";
 const TASK_BUCKET = "task-attachments";
 
 const s = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
 
@@ -179,4 +180,6 @@ Deno.serve(async (req) => {
     console.error("public-content error", err);
     return errorResponse("Unexpected server error.", 500);
   }
-});
+}
+
+Deno.serve(monitored("public-content", handle));

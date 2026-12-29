@@ -1,126 +1,146 @@
-import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
-import { AdminCard, Alert } from "@/components/admin/AdminShell";
-import { adminApi, formatDateTime, type AuditEntry } from "@/lib/adminApi";
+import { AdminCard } from "@/components/admin/AdminShell";
+import { CertificateManagementSection } from "@/components/admin/CertificateManagementSection";
+import { EmailManagementSection } from "@/components/admin/EmailManagementSection";
+import { HomepageFeatureSection } from "@/components/admin/HomepageFeatureSection";
+import { SamplePptSection } from "@/components/admin/SamplePptSection";
+import { TaskManagementSection } from "@/components/admin/TaskManagementSection";
+import { LEAD_ROLE, VERIFIER_ROLE } from "@/lib/adminLabels";
+import {
+  FEE_PER_MEMBER,
+  REGISTRATION_DEADLINE_LABEL,
+  ROUND_2_TEAM_FEE,
+  formatInr,
+} from "@/lib/registration/data";
 
-export function SettingsSection() {
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const TABS = [
+  ["settings", "Event rules & access"],
+  ["emails", "Emails"],
+  ["certificates", "Certificates"],
+  ["ppt", "Sample PPT"],
+  ["tasks", "Tasks"],
+  ["homepage", "Homepage feature"],
+] as const;
+export type SettingsTab = (typeof TABS)[number][0];
+export const SETTINGS_TABS = TABS.map(([id]) => id) as string[];
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    const res = await adminApi.auditList();
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.errors[0] ?? "Could not load audit log.");
-      return;
-    }
-    setEntries(res.data.entries);
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
+/** Admin-only tools that are not part of daily event operations. */
+export function SettingsSection({
+  tab,
+  onTabChange,
+}: {
+  tab: SettingsTab;
+  onTabChange: (tab: SettingsTab) => void;
+}) {
   return (
     <div className="space-y-5">
-      {error ? <Alert tone="error">{error}</Alert> : null}
+      <div
+        role="tablist"
+        aria-label="Settings"
+        className="flex flex-wrap gap-1.5"
+      >
+        {TABS.map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => onTabChange(id)}
+            className={`rounded-lg px-3.5 py-2 text-sm font-medium ${tab === id ? "bg-emerald-500/15 text-emerald-200" : "bg-slate-800/50 text-slate-300 hover:text-white"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "settings" ? <EventRules /> : null}
+      {tab === "emails" ? <EmailManagementSection /> : null}
+      {tab === "certificates" ? <CertificateManagementSection /> : null}
+      {tab === "ppt" ? <SamplePptSection /> : null}
+      {tab === "tasks" ? <TaskManagementSection /> : null}
+      {tab === "homepage" ? <HomepageFeatureSection /> : null}
+    </div>
+  );
+}
 
-      <AdminCard title="System Information">
-        <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-            <dt className="font-mono text-[10px] tracking-[0.12em] text-slate-500 uppercase">
-              Admin Interface
-            </dt>
-            <dd className="mt-1 text-slate-200">
-              /admin · Supabase Auth + admin_users allow-list
-            </dd>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-            <dt className="font-mono text-[10px] tracking-[0.12em] text-slate-500 uppercase">
-              Coordinator Interface
-            </dt>
-            <dd className="mt-1 text-slate-200">
-              /task_adder · separate coordinator accounts
-            </dd>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-            <dt className="font-mono text-[10px] tracking-[0.12em] text-slate-500 uppercase">
-              Payment Approval
-            </dt>
-            <dd className="mt-1 text-slate-200">
-              Admin only · updates payment + registration status
-            </dd>
-          </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-4">
-            <dt className="font-mono text-[10px] tracking-[0.12em] text-slate-500 uppercase">
-              Public Visibility
-            </dt>
-            <dd className="mt-1 text-slate-200">
-              Only approved + published + in date range
-            </dd>
-          </div>
+const PERMISSIONS: [
+  area: string,
+  admin: string,
+  lead: string,
+  verifier: string,
+][] = [
+  [
+    "Registrations and teams",
+    "All teams",
+    "Teams in assigned domains",
+    "Only with their payment",
+  ],
+  ["Contact details", "Yes", "No", "Team leader only"],
+  ["Verify, reject or request a correction", "Yes", "No", "Yes"],
+  ["Change or reopen a decision", "Yes, with a reason", "No", "No"],
+  ["Preview and send payment emails", "Yes", "No", "Yes"],
+  ["Revenue totals", "Yes", "No", "No"],
+  ["Record and evaluate PPTs", "All domains", "Assigned domains", "No"],
+  ["Recommend teams for Round 2", "Yes", "Assigned domains", "No"],
+  ["Shortlist teams", "Yes", "No", "No"],
+  ["Analytics", "Everything", "Assigned domains, no revenue", "No"],
+  ["Technical operations", "View", "View", "No"],
+  ["Audit log", "Everything", "No", "Own activity"],
+  ["Reports and exports", "Yes", "No", "No"],
+  ["Accounts and domain access", "Yes", "No", "No"],
+  ["Certificates and settings", "Yes", "No", "No"],
+];
+
+function EventRules() {
+  return (
+    <>
+      <AdminCard
+        title="Event rules"
+        subtitle="Fixed in the website and the server. They cannot be changed here."
+      >
+        <dl className="grid gap-4 text-sm sm:grid-cols-3">
+          {[
+            ["Registration deadline", REGISTRATION_DEADLINE_LABEL],
+            ["Round 1 fee", `${formatInr(FEE_PER_MEMBER)} per member`],
+            ["Round 2 fee", `${formatInr(ROUND_2_TEAM_FEE)} per team`],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-slate-400">{label}</dt>
+              <dd className="mt-0.5 font-medium text-white">{value}</dd>
+            </div>
+          ))}
         </dl>
       </AdminCard>
-
       <AdminCard
-        title="Audit Log"
-        subtitle="Recent important admin actions (latest 100)."
-        actions={
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />{" "}
-            Refresh
-          </button>
-        }
+        title="What each role can do"
+        subtitle="Checked by the server on every request."
       >
-        {loading && entries.length === 0 ? (
-          <p className="py-8 text-center text-sm text-slate-500">Loading…</p>
-        ) : entries.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-500">
-            No audit entries yet.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full min-w-[42rem] text-left text-sm">
-              <thead className="bg-slate-900/80 text-[11px] tracking-wide text-slate-400 uppercase">
-                <tr>
-                  <th className="px-3 py-3 font-medium">Time</th>
-                  <th className="px-3 py-3 font-medium">Actor</th>
-                  <th className="px-3 py-3 font-medium">Action</th>
-                  <th className="px-3 py-3 font-medium">Entity</th>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[48rem] text-left text-sm">
+            <thead className="text-xs text-slate-400">
+              <tr>
+                <th className="py-2 pr-4 font-medium">Area</th>
+                <th className="py-2 pr-4 font-medium">Admin</th>
+                <th className="py-2 pr-4 font-medium">{LEAD_ROLE}</th>
+                <th className="py-2 font-medium">{VERIFIER_ROLE}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PERMISSIONS.map(([area, ...roles]) => (
+                <tr key={area} className="border-t border-slate-800">
+                  <td className="py-2.5 pr-4 text-white">{area}</td>
+                  {roles.map((text, i) => (
+                    <td
+                      key={i}
+                      className={`py-2.5 pr-4 ${text === "No" ? "text-slate-500" : "text-slate-200"}`}
+                    >
+                      {text}
+                    </td>
+                  ))}
                 </tr>
-              </thead>
-              <tbody>
-                {entries.map((e) => (
-                  <tr key={e.id} className="border-t border-slate-800/70">
-                    <td className="px-3 py-2.5 text-xs text-slate-400">
-                      {formatDateTime(e.created_at)}
-                    </td>
-                    <td className="px-3 py-2.5 text-xs text-slate-300">
-                      {e.actor_email ?? "—"}
-                    </td>
-                    <td className="px-3 py-2.5 font-mono text-xs text-emerald-300">
-                      {e.action}
-                    </td>
-                    <td className="px-3 py-2.5 text-xs text-slate-400">
-                      {e.entity}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              ))}
+            </tbody>
+          </table>
+        </div>
       </AdminCard>
-    </div>
+    </>
   );
 }

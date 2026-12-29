@@ -1,218 +1,155 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { useMemo, useState } from "react";
 import {
-  Alert,
+  AdminCard,
+  EmptyState,
   StatusBadge,
   adminInputClass,
+  adminLabelClass,
+  secondaryButtonClass,
 } from "@/components/admin/AdminShell";
-import { findDomain, findProblemStatement } from "@/data/heroDomains";
-import {
-  coordinatorApi,
-  formatDateTime,
-  type CoordinatorTeamRow,
-} from "@/lib/adminApi";
+import { Pager, usePager } from "@/components/admin/Pager";
+import { type CoordinatorTeamRow } from "@/lib/adminApi";
+import { STAGE_LABELS, domainName } from "@/lib/adminLabels";
 
-const PAGE_SIZE = 20;
-
-/** Read-only list of teams in the domains an admin assigned to the coordinator. */
-export function CoordinatorTeams({ domains }: { domains: readonly string[] }) {
-  const [teams, setTeams] = useState<CoordinatorTeamRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+/** Teams of the assigned domains; the server sends no other team. */
+export function CoordinatorTeams({
+  teams,
+  domains,
+  onOpenTeam,
+}: {
+  teams: CoordinatorTeamRow[];
+  domains: readonly string[];
+  onOpenTeam: (teamId: string) => void;
+}) {
   const [query, setQuery] = useState("");
   const [domainId, setDomainId] = useState("");
-  const [page, setPage] = useState(1);
-  const hasDomains = domains.length > 0;
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    const res = await coordinatorApi.teamsList();
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.errors[0] ?? "Could not load teams.");
-      return;
-    }
-    setError(null);
-    setTeams(res.data.teams);
-  }, []);
-
-  useEffect(() => {
-    if (hasDomains) void load();
-  }, [hasDomains, load]);
-
+  const [stage, setStage] = useState("");
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return teams.filter(
       (t) =>
         (!domainId || t.domain_id === domainId) &&
+        (!stage || t.stage === stage) &&
         (!q ||
           [t.team_id, t.team_name, t.problem_statement_id]
             .concat(t.team_members.map((m) => m.full_name))
             .some((v) => v.toLowerCase().includes(q))),
     );
-  }, [teams, query, domainId]);
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const current = Math.min(page, pages);
-  const visible = filtered.slice(
-    (current - 1) * PAGE_SIZE,
-    current * PAGE_SIZE,
-  );
+  }, [teams, query, domainId, stage]);
+  const { pageRows, pager } = usePager(filtered);
+  const stages = [...new Set(teams.map((t) => t.stage))];
 
   return (
-    <section
-      aria-labelledby="coordinator-teams-heading"
-      className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <AdminCard>
+      <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <div>
-          <h2
-            id="coordinator-teams-heading"
-            className="font-display text-lg font-semibold text-white"
-          >
-            Teams in My Domains
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-400">
-            {hasDomains
-              ? domains.map((d) => findDomain(d)?.name ?? d).join(", ")
-              : "No domains are assigned to you yet. Ask an admin for access."}
-          </p>
+          <label htmlFor="lead-team-search" className={adminLabelClass}>
+            Search
+          </label>
+          <input
+            id="lead-team-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Team ID, team, member or PS ID"
+            className={adminInputClass}
+          />
         </div>
-        {hasDomains ? (
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
+        <div>
+          <label htmlFor="lead-team-domain" className={adminLabelClass}>
+            Domain
+          </label>
+          <select
+            id="lead-team-domain"
+            value={domainId}
+            onChange={(e) => setDomainId(e.target.value)}
+            className={adminInputClass}
           >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            Refresh teams
-          </button>
-        ) : null}
-      </div>
-
-      {hasDomains ? (
-        <>
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_16rem]">
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Search teams"
-              placeholder="Search by Team ID, team, member or PS ID"
-              className={adminInputClass}
-            />
-            <select
-              value={domainId}
-              onChange={(e) => {
-                setDomainId(e.target.value);
-                setPage(1);
-              }}
-              aria-label="Filter teams by domain"
-              className={adminInputClass}
-            >
-              <option value="">All my domains</option>
-              {domains.map((d) => (
-                <option key={d} value={d}>
-                  {findDomain(d)?.name ?? d}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="mt-4 space-y-2">
-            {error ? <Alert tone="error">{error}</Alert> : null}
-            {loading && teams.length === 0 ? (
-              <p className="py-6 text-center text-sm text-slate-500">
-                Loading…
-              </p>
-            ) : !error && filtered.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-500">
-                {teams.length === 0
-                  ? "No teams have registered in your domains yet."
-                  : "No teams match your search."}
-              </p>
-            ) : null}
-            {visible.map((team) => (
-              <details
-                key={team.id}
-                className="rounded-xl border border-slate-800 bg-slate-950/40"
-              >
-                <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                  <span className="font-mono text-emerald-300">
-                    {team.team_id}
-                  </span>
-                  <span className="font-medium text-slate-100">
-                    {team.team_name}
-                  </span>
-                  <span className="font-mono text-xs text-slate-400">
-                    {team.problem_statement_id}
-                  </span>
-                  <span className="ml-auto">
-                    <StatusBadge status={team.registration_status} />
-                  </span>
-                </summary>
-                <div className="border-t border-slate-800 px-4 py-3 text-sm text-slate-300">
-                  <p>
-                    {findProblemStatement(team.problem_statement_id)?.title ??
-                      team.problem_statement_id}
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    {findDomain(team.domain_id)?.name ?? team.domain_id} ·
-                    Registered {formatDateTime(team.created_at)}
-                  </p>
-                  <ol className="mt-3 space-y-1.5">
-                    {[...team.team_members]
-                      .sort((a, b) => a.member_number - b.member_number)
-                      .map((m) => (
-                        <li key={m.member_number}>
-                          {m.full_name}
-                          <span className="text-slate-500">
-                            {" "}
-                            · {m.year_of_study} · {m.branch} ·{" "}
-                            {m.college_type === "Other"
-                              ? m.college_name
-                              : m.college_type}
-                          </span>
-                        </li>
-                      ))}
-                  </ol>
-                </div>
-              </details>
+            <option value="">All my domains</option>
+            {domains.map((d) => (
+              <option key={d} value={d}>
+                {domainName(d)}
+              </option>
             ))}
-          </div>
-
-          {pages > 1 ? (
-            <div className="mt-4 flex items-center justify-between text-xs text-slate-400">
-              <span>
-                Page {current} of {pages} · {filtered.length} teams
-              </span>
-              <span className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={current === 1}
-                  onClick={() => setPage(current - 1)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-40"
+          </select>
+        </div>
+        <div>
+          <label htmlFor="lead-team-stage" className={adminLabelClass}>
+            Registration
+          </label>
+          <select
+            id="lead-team-stage"
+            value={stage}
+            onChange={(e) => setStage(e.target.value)}
+            className={adminInputClass}
+          >
+            <option value="">All</option>
+            {stages.map((s) => (
+              <option key={s} value={s}>
+                {STAGE_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      {filtered.length === 0 ? (
+        <EmptyState>
+          {teams.length === 0
+            ? "No teams have registered in your domains yet."
+            : "No teams match."}
+        </EmptyState>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[44rem] text-left text-sm">
+            <thead className="text-xs text-slate-400">
+              <tr>
+                <th className="px-3 py-2 font-medium">Team</th>
+                <th className="px-3 py-2 font-medium">Domain</th>
+                <th className="px-3 py-2 font-medium">Members</th>
+                <th className="px-3 py-2 font-medium">Registration</th>
+                <th className="px-3 py-2 font-medium">PPT</th>
+                <th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {pageRows.map((t) => (
+                <tr
+                  key={t.id}
+                  className="border-t border-slate-800 hover:bg-slate-800/30"
                 >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={current === pages}
-                  onClick={() => setPage(current + 1)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-40"
-                >
-                  Next
-                </button>
-              </span>
-            </div>
-          ) : null}
-        </>
-      ) : null}
-    </section>
+                  <td className="px-3 py-3">
+                    <p className="font-medium text-white">{t.team_name}</p>
+                    <p className="text-xs text-slate-400">
+                      {t.team_id} · {t.problem_statement_id}
+                    </p>
+                  </td>
+                  <td className="px-3 py-3 text-slate-200">
+                    {domainName(t.domain_id)}
+                  </td>
+                  <td className="px-3 py-3 text-slate-200 tabular-nums">
+                    {t.team_members.length} of {t.team_size}
+                  </td>
+                  <td className="px-3 py-3">
+                    <StatusBadge status={t.stage} />
+                  </td>
+                  <td className="px-3 py-3 text-slate-200">
+                    {t.submission ? "Received" : "Pending"}
+                  </td>
+                  <td className="px-3 py-3 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onOpenTeam(t.id)}
+                      className={secondaryButtonClass}
+                    >
+                      Details
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager {...pager} />
+    </AdminCard>
   );
 }

@@ -4,7 +4,7 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 
 export interface CoordinatorAuthState {
   user: User | null;
-  /** True when the signed-in user is an ACTIVE coordinator (coordinators table). */
+  /** True for an ACTIVE Lab Lead / Tech Lead (lab_tech_leads table). */
   isCoordinator: boolean;
   /** True when the signed-in user is an admin (must not use the coordinator UI). */
   isAdmin: boolean;
@@ -13,10 +13,9 @@ export interface CoordinatorAuthState {
 }
 
 /**
- * Coordinator authentication via Supabase Auth. A coordinator is a user listed
- * in the `coordinators` table with is_active = true. Coordinators are created
- * only by admins (no public sign-up). This is a SEPARATE identity namespace from
- * admins: admin accounts are never treated as coordinators.
+ * Lab Lead / Tech Lead authentication via Supabase Auth: a user listed in
+ * `lab_tech_leads` with is_active = true. Accounts are created only by admins
+ * (no public sign-up). Admin accounts are never treated as leads.
  */
 export function useCoordinatorAuth() {
   const [state, setState] = useState<CoordinatorAuthState>({
@@ -55,7 +54,7 @@ export function useCoordinatorAuth() {
       }
       const [coordRes, adminRes] = await Promise.all([
         supabase
-          .from("coordinators")
+          .from("lab_tech_leads")
           .select("id, full_name, is_active")
           .eq("user_id", user.id)
           .maybeSingle(),
@@ -89,7 +88,7 @@ export function useCoordinatorAuth() {
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!isSupabaseConfigured || !supabase) {
-      return { error: "Coordinator service is not configured." };
+      return { error: "Sign-in is not configured." };
     }
     const { error } = await supabase.auth.signInWithPassword({
       email: email.trim(),

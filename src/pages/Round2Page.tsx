@@ -14,6 +14,7 @@ import {
   type RegistrationLookup,
 } from "@/lib/registration/api";
 import {
+  FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
   ROUND_2_TEAM_FEE,
   formatInr,
@@ -71,6 +72,7 @@ export function Round2Page() {
     if (!screenshot || Object.keys(e).length > 0) return;
     setBusy(true);
     const res = await submitRound2Payment({
+      round,
       teamId: teamId.trim(),
       email: email.trim(),
       payment: {
@@ -95,10 +97,19 @@ export function Round2Page() {
     setScreenshot(problem ? null : file);
   };
 
-  const payment = team?.round2Payment ?? null;
+  const needsResend = (status: string | undefined) =>
+    status === "rejected" || status === "correction_requested";
+  // A Round 1 payment the organisers sent back is fixed first, on this page.
+  const round = needsResend(team?.payment?.paymentStatus) ? 1 : 2;
+  const payment = (round === 1 ? team?.payment : team?.round2Payment) ?? null;
   const canPay =
-    team?.team.shortlisted &&
-    (!payment || payment.paymentStatus === "rejected");
+    round === 1 ||
+    (team?.team.shortlisted &&
+      (!payment || needsResend(payment.paymentStatus)));
+  const fee =
+    round === 1 && team
+      ? FEE_PER_MEMBER * team.team.teamSize
+      : ROUND_2_TEAM_FEE;
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
@@ -169,7 +180,7 @@ export function Round2Page() {
             </div>
 
             <div role="status">
-              {!team.team.shortlisted ? (
+              {!team.team.shortlisted && round === 2 ? (
                 <p className="mt-5 text-base leading-relaxed text-sage-bright/90">
                   This team is not on the Round 2 shortlist. Teams are
                   shortlisted after the Round 1 PPT evaluation.
@@ -177,7 +188,7 @@ export function Round2Page() {
               ) : null}
               {payment ? (
                 <p className="mt-5 text-base leading-relaxed text-sage-bright">
-                  Round 2 payment of {formatInr(Number(payment.amount))} (
+                  Round {round} payment of {formatInr(Number(payment.amount))} (
                   {payment.transactionId}):{" "}
                   <strong className="font-semibold text-white">
                     {PAYMENT_STATUS_LABELS[
@@ -186,9 +197,9 @@ export function Round2Page() {
                   </strong>
                 </p>
               ) : null}
-              {payment?.paymentStatus === "rejected" ? (
+              {needsResend(payment?.paymentStatus) ? (
                 <p className="mt-2 text-base leading-relaxed text-rose-200">
-                  {payment.rejectionReason
+                  {payment?.rejectionReason
                     ? `Reason: ${payment.rejectionReason}. `
                     : ""}
                   Submit your payment details again below.
@@ -210,9 +221,11 @@ export function Round2Page() {
                       data-testid="round2-total"
                       className="block font-display text-4xl font-bold text-emerald-100"
                     >
-                      {formatInr(ROUND_2_TEAM_FEE)}
+                      {formatInr(fee)}
                     </span>
-                    Fixed fee per team
+                    {round === 1
+                      ? `₹${FEE_PER_MEMBER} × ${team.team.teamSize} members`
+                      : "Fixed fee per team"}
                   </p>
                 </div>
                 <TextField
@@ -230,7 +243,7 @@ export function Round2Page() {
                   onFile={handleFile}
                 />
                 <button type="submit" disabled={busy} className={buttonClass}>
-                  {busy ? "Submitting…" : "Submit Round 2 Payment"}
+                  {busy ? "Submitting…" : `Submit Round ${round} Payment`}
                 </button>
               </form>
             ) : null}

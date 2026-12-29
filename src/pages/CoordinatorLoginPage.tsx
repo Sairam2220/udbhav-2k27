@@ -10,8 +10,8 @@ import {
 } from "@/components/admin/AdminShell";
 
 /**
- * Coordinator sign-in for the /task_adder interface. Coordinator accounts are
- * created only by admins; passwords are stored hashed by Supabase Auth.
+ * Lab Lead / Tech Lead sign-in for /task_adder. Accounts are created only by
+ * admins; passwords are stored hashed by Supabase Auth.
  */
 export function CoordinatorLoginPage() {
   const navigate = useNavigate();
@@ -36,7 +36,7 @@ export function CoordinatorLoginPage() {
     e.preventDefault();
     setError(null);
     if (!email.trim() || !password) {
-      setError("Enter your coordinator email and password.");
+      setError("Enter your email and password.");
       return;
     }
     setBusy(true);
@@ -52,12 +52,12 @@ export function CoordinatorLoginPage() {
   return (
     <div className="admin-scope flex min-h-[100svh] items-center justify-center bg-slate-950 px-4 py-10">
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_50%_0%,rgba(56,189,248,0.12),transparent_70%)]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_50%_0%,rgba(16,185,129,0.12),transparent_70%)]"
         aria-hidden="true"
       />
       <div className="relative w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-7 shadow-2xl sm:p-8">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sky-500/15 text-sky-300 ring-1 ring-sky-400/30">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
             <ClipboardList className="h-6 w-6" aria-hidden="true" />
           </span>
           <div>
@@ -65,7 +65,7 @@ export function CoordinatorLoginPage() {
               UDBHAV 2K27
             </p>
             <h1 className="font-display text-xl font-semibold tracking-tight text-white">
-              Coordinator Sign In
+              Lab Lead / Tech Lead Sign In
             </h1>
           </div>
         </div>
@@ -79,8 +79,8 @@ export function CoordinatorLoginPage() {
 
         {!loading && user && !isCoordinator && !isAdmin ? (
           <p className="mt-6 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
-            This account is not an active coordinator. Ask an admin to create or
-            re-activate your coordinator account.
+            This account is not an active Lab Lead / Tech Lead. Ask an admin to
+            create or re-activate it.
           </p>
         ) : null}
 
@@ -96,7 +96,7 @@ export function CoordinatorLoginPage() {
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="coordinator@example.com"
+              placeholder="lead@example.com"
               className={adminInputClass}
             />
           </div>
@@ -122,7 +122,7 @@ export function CoordinatorLoginPage() {
           <button
             type="submit"
             disabled={busy || !isSupabaseConfigured}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-5 py-3 text-sm font-bold uppercase tracking-[0.06em] text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-500 px-5 py-3 text-sm font-bold uppercase tracking-[0.06em] text-slate-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Lock className="h-4 w-4" aria-hidden="true" />
             {busy ? "Signing in…" : "Sign In"}
@@ -130,7 +130,7 @@ export function CoordinatorLoginPage() {
         </form>
 
         <p className="mt-5 text-center text-xs text-slate-500">
-          Coordinator accounts are created by event admins only.
+          Lab Lead / Tech Lead accounts are created by event admins only.
         </p>
         <p className="mt-2 text-center text-xs text-slate-600">
           Event admin?{" "}

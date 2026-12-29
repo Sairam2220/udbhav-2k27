@@ -18,6 +18,7 @@ import {
   REGISTRATION_CLOSED_MESSAGE,
   registrationClosed,
 } from "../_shared/validation.ts";
+import { monitored } from "../_shared/events.ts";
 
 const MAX_TEAM_NAME = 60;
 /** Reservation lifetime in hours. Unclaimed reservations cannot be reused. */
@@ -31,7 +32,7 @@ function randomToken(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
   if (registrationClosed()) {
@@ -116,14 +117,9 @@ Deno.serve(async (req) => {
     );
   }
 
-  // Periodically prune expired, never-used reservations. Expired rows are kept
-  // until removed, which also stops their IDs from being reissued.
-  const nowIso = new Date().toISOString();
-  await supabase
-    .from("team_id_reservations")
-    .delete()
-    .is("used_at", null)
-    .lt("expires_at", nowIso);
-
+  // Expired, never-used reservations are kept: they are how the admin panel
+  // counts registrations that were started but never submitted.
   return jsonResponse({ ok: true, teamId: teamCode, claimToken });
-});
+}
+
+Deno.serve(monitored("generate-team-id", handle));

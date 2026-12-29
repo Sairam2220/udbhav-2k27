@@ -13,10 +13,15 @@ import {
   adminInputClass,
   adminLabelClass,
 } from "@/components/admin/AdminShell";
-import { ALL_DOMAINS } from "@/data/heroDomains";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { LEAD_ROLE } from "@/lib/adminLabels";
 import { adminApi, formatDateTime, type CoordinatorRow } from "@/lib/adminApi";
 
-export function CoordinatorManagementSection() {
+export function CoordinatorManagementSection({
+  onChanged,
+}: {
+  onChanged: () => void;
+}) {
   const [coordinators, setCoordinators] = useState<CoordinatorRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +44,7 @@ export function CoordinatorManagementSection() {
     const res = await adminApi.coordinatorsList();
     setLoading(false);
     if (!res.ok) {
-      setError(res.errors[0] ?? "Could not load coordinators.");
+      setError(res.errors[0] ?? "Could not load the accounts.");
       return;
     }
     setCoordinators(res.data.coordinators);
@@ -58,7 +63,7 @@ export function CoordinatorManagementSection() {
   const handleCreate = async () => {
     setError(null);
     if (fullName.trim().length < 2)
-      return setError("Enter the coordinator's full name.");
+      return setError("Enter the person's full name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()))
       return setError("Enter a valid email address.");
     if (password.length < 8)
@@ -72,15 +77,16 @@ export function CoordinatorManagementSection() {
     });
     setCreating(false);
     if (!res.ok) {
-      setError(res.errors[0] ?? "Could not create coordinator.");
+      setError(res.errors[0] ?? "Could not create the account.");
       return;
     }
     setFullName("");
     setEmail("");
     setPhone("");
     setPassword("");
-    flash(`Coordinator account created for ${res.data.coordinator.email}.`);
+    flash(`Account created for ${res.data.coordinator.email}.`);
     await load();
+    onChanged();
   };
 
   const handleToggle = async () => {
@@ -93,15 +99,16 @@ export function CoordinatorManagementSection() {
     setBusyId(null);
     setToggleTarget(null);
     if (!res.ok) {
-      setError(res.errors[0] ?? "Could not update coordinator.");
+      setError(res.errors[0] ?? "Could not update the account.");
       return;
     }
     flash(
       res.data.coordinator.is_active
-        ? "Coordinator account re-activated."
-        : "Coordinator account deactivated.",
+        ? "Account re-activated."
+        : "Account deactivated.",
     );
     await load();
+    onChanged();
   };
 
   const handleDomain = async (c: CoordinatorRow, domainId: string) => {
@@ -120,6 +127,7 @@ export function CoordinatorManagementSection() {
     }
     flash(`Domain access updated for ${c.full_name}.`);
     await load();
+    onChanged();
   };
 
   const handleReset = async () => {
@@ -140,7 +148,7 @@ export function CoordinatorManagementSection() {
     }
     setResetTarget(null);
     setNewPassword("");
-    flash("Coordinator password reset.");
+    flash("Password reset.");
   };
 
   return (
@@ -149,8 +157,8 @@ export function CoordinatorManagementSection() {
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       <AdminCard
-        title="Add Coordinator"
-        subtitle="Coordinators sign in at /task_adder with these credentials. They manage their own pending tasks and can view teams only in the domains you assign below."
+        title={`Add a ${LEAD_ROLE}`}
+        subtitle="One role for lab and technical leads. They evaluate PPTs in the domains you assign, watch technical operations and manage their own tasks. They cannot see or decide payments."
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
@@ -163,7 +171,7 @@ export function CoordinatorManagementSection() {
               onChange={(e) => setFullName(e.target.value)}
               maxLength={120}
               className={adminInputClass}
-              placeholder="Coordinator name"
+              placeholder="Full name"
             />
           </div>
           <div>
@@ -176,7 +184,7 @@ export function CoordinatorManagementSection() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={adminInputClass}
-              placeholder="coordinator@example.com"
+              placeholder="lead@example.com"
               autoComplete="off"
             />
           </div>
@@ -208,8 +216,8 @@ export function CoordinatorManagementSection() {
           </div>
         </div>
         <p className="mt-2 text-xs text-slate-500">
-          Share the email + password with the coordinator privately. They sign
-          in at <span className="font-mono text-slate-400">/task_adder</span>.
+          Share the email and password privately. They sign in at{" "}
+          <span className="font-mono text-slate-400">/task_adder</span>.
           Passwords are stored by Supabase Auth (hashed), never in this
           frontend.
         </p>
@@ -224,12 +232,12 @@ export function CoordinatorManagementSection() {
           ) : (
             <UserPlus className="h-4 w-4" aria-hidden="true" />
           )}
-          {creating ? "Creating…" : "Create Coordinator"}
+          {creating ? "Creating…" : "Create Account"}
         </button>
       </AdminCard>
 
       <AdminCard
-        title="Coordinator Accounts"
+        title={`${LEAD_ROLE} accounts`}
         subtitle={`${coordinators.length} account${coordinators.length === 1 ? "" : "s"}`}
         actions={
           <button
@@ -249,18 +257,16 @@ export function CoordinatorManagementSection() {
           <p className="py-8 text-center text-sm text-slate-500">Loading…</p>
         ) : coordinators.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-500">
-            No coordinator accounts yet. Add one above.
+            No accounts yet. Add one above.
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-800">
-            <table className="w-full min-w-[62rem] text-left text-sm">
+            <table className="w-full min-w-[50rem] text-left text-sm">
               <thead className="bg-slate-900/80 text-[11px] tracking-wide text-slate-400 uppercase">
                 <tr>
                   <th className="px-3 py-3 font-medium">Name</th>
-                  <th className="px-3 py-3 font-medium">Email</th>
                   <th className="px-3 py-3 font-medium">Status</th>
                   <th className="px-3 py-3 font-medium">Domain access</th>
-                  <th className="px-3 py-3 font-medium">Created</th>
                   <th className="px-3 py-3 font-medium">Last Sign-in</th>
                   <th className="px-3 py-3 font-medium text-right">Actions</th>
                 </tr>
@@ -273,8 +279,10 @@ export function CoordinatorManagementSection() {
                   >
                     <td className="px-3 py-2.5 font-medium text-slate-100">
                       {c.full_name}
+                      <p className="text-xs font-normal text-slate-400">
+                        {c.email}
+                      </p>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-300">{c.email}</td>
                     <td className="px-3 py-2.5">
                       <span
                         className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${c.is_active ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" : "border-slate-500/40 bg-slate-500/15 text-slate-300"}`}
@@ -284,7 +292,7 @@ export function CoordinatorManagementSection() {
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex max-w-xs flex-wrap gap-1.5">
-                        {ALL_DOMAINS.map((d) => {
+                        {EVENT_DOMAINS.map((d) => {
                           const on = (c.assigned_domains ?? []).includes(d.id);
                           return (
                             <button
@@ -302,13 +310,14 @@ export function CoordinatorManagementSection() {
                         })}
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 text-xs text-slate-400">
-                      {formatDateTime(c.created_at)}
-                    </td>
+
                     <td className="px-3 py-2.5 text-xs text-slate-400">
                       {c.last_login_at
                         ? formatDateTime(c.last_login_at)
                         : "Never"}
+                      <p className="text-slate-500">
+                        Added {formatDateTime(c.created_at)}
+                      </p>
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -353,7 +362,7 @@ export function CoordinatorManagementSection() {
           className="fixed inset-0 z-[65] flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Reset coordinator password"
+          aria-label="Reset password"
         >
           <button
             type="button"
@@ -408,8 +417,8 @@ export function CoordinatorManagementSection() {
         open={toggleTarget !== null}
         title={
           toggleTarget?.is_active
-            ? "Deactivate this coordinator?"
-            : "Activate this coordinator?"
+            ? "Deactivate this account?"
+            : "Activate this account?"
         }
         message={
           toggleTarget?.is_active

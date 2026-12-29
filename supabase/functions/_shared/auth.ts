@@ -43,7 +43,7 @@ export async function getAuthUser(
 export async function requireAdmin(
   req: Request,
   admin: SupabaseClient,
-): Promise<{ id: string; email: string } | null> {
+): Promise<{ id: string; email: string; token: string } | null> {
   const user = await getAuthUser(req);
   if (!user) return null;
   const { data, error } = await admin
@@ -57,34 +57,39 @@ export async function requireAdmin(
     throw new Error("ADMIN_LOOKUP_FAILED");
   }
   if (!data) return null;
-  return { id: user.id, email: (data.email ?? user.email).toLowerCase() };
+  return {
+    id: user.id,
+    email: (data.email ?? user.email).toLowerCase(),
+    token: user.token,
+  };
 }
 
-export interface CoordinatorIdentity {
+/** A Lab Lead / Tech Lead (lab_tech_leads table). */
+export interface LeadIdentity {
   id: string;
   userId: string;
   email: string;
   fullName: string;
+  /** Domains an admin assigned; the only teams this lead may see. */
+  domains: string[];
+  token: string;
 }
 
-/** Returns the coordinator row if the caller is an active coordinator, else null. */
-export async function requireCoordinator(
+/** Returns the row if the caller is an active Lab Lead / Tech Lead, else null. */
+export async function requireLead(
   req: Request,
   admin: SupabaseClient,
-): Promise<CoordinatorIdentity | null> {
+): Promise<LeadIdentity | null> {
   const user = await getAuthUser(req);
   if (!user) return null;
   const { data, error } = await admin
-    .from("coordinators")
-    .select("id, user_id, email, full_name, is_active")
+    .from("lab_tech_leads")
+    .select("id, user_id, email, full_name, is_active, assigned_domains")
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) {
-    console.error(
-      "requireCoordinator: coordinators lookup failed",
-      error.message,
-    );
-    throw new Error("COORDINATOR_LOOKUP_FAILED");
+    console.error("requireLead: lab_tech_leads lookup failed", error.message);
+    throw new Error("LEAD_LOOKUP_FAILED");
   }
   if (!data || !data.is_active) return null;
   return {
@@ -92,11 +97,65 @@ export async function requireCoordinator(
     userId: user.id,
     email: (data.email ?? user.email).toLowerCase(),
     fullName: data.full_name,
+    domains: data.assigned_domains ?? [],
+    token: user.token,
+  };
+}
+
+/**
+ * An admin or an active Payment Verifier: the only people who may see and
+ * decide payments. Lab Leads / Tech Leads are neither.
+ */
+export async function requirePaymentReviewer(
+  req: Request,
+  admin: SupabaseClient,
+): Promise<{
+  id: string;
+  email: string;
+  token: string;
+  role: "admin" | "payment_verifier";
+  fullName: string | null;
+} | null> {
+  const user = await getAuthUser(req);
+  if (!user) return null;
+  const [adminRow, verifier] = await Promise.all([
+    admin
+      .from("admin_users")
+      .select("email")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+    admin
+      .from("payment_verifiers")
+      .select("email, full_name, is_active, revoked_at")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
+  if (adminRow.error || verifier.error) {
+    console.error(
+      "requirePaymentReviewer: lookup failed",
+      (adminRow.error ?? verifier.error)!.message,
+    );
+    throw new Error("REVIEWER_LOOKUP_FAILED");
+  }
+  if (adminRow.data)
+    return {
+      ...user,
+      email: (adminRow.data.email ?? user.email).toLowerCase(),
+      role: "admin",
+      fullName: null,
+    };
+  const v = verifier.data;
+  if (!v || !v.is_active || v.revoked_at) return null;
+  return {
+    ...user,
+    email: v.email.toLowerCase(),
+    role: "payment_verifier",
+    fullName: v.full_name,
   };
 }
 
 /** Standard 401/403 responses so every function responds consistently. */
-export function unauthorized(role: "admin" | "coordinator" | "user" = "user") {
+export function unauthorized() {
   return errorResponse("Unauthorized", 401);
 }
 

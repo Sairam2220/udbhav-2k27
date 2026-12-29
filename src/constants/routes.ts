@@ -12,9 +12,13 @@ export const ROUTES = {
   ROUND_2: "/round-2",
   ADMIN_LOGIN: "/admin/login",
   ADMIN_DASHBOARD: "/admin",
-  /** Coordinator-only Task Adder interface (separate login + permissions). */
+  /** Lab Lead / Tech Lead dashboard (separate login and permissions). */
   TASK_ADDER_LOGIN: "/task_adder/login",
   TASK_ADDER: "/task_adder",
+  /** Payment Verifier dashboard (separate login and permissions). */
+  VERIFIER_LOGIN: "/verifier/login",
+  VERIFIER_SET_PASSWORD: "/verifier/set-password",
+  VERIFIER: "/verifier",
   /** Public dynamic feature pages (homepage feature slot). */
   SAMPLE_PPT: "/sample-ppt",
   TASKS: "/tasks",

@@ -55,8 +55,8 @@ verify_jwt = false
 [functions.submit-round2-payment]
 verify_jwt = false
 
-# Admin / coordinator functions: the gateway checks the JWT, then the function
-# checks the admin_users / coordinators allow-list.
+# Staff functions: the gateway checks the JWT, then the function
+# checks admin_users, lab_tech_leads or payment_verifiers.
 [functions.admin-payment]
 verify_jwt = true
 

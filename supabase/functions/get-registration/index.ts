@@ -6,8 +6,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
 import { findTeamByLeader } from "../_shared/db.ts";
+import { monitored } from "../_shared/events.ts";
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
 
@@ -60,4 +61,6 @@ Deno.serve(async (req) => {
     payment: forRound(1),
     round2Payment: forRound(2),
   });
-});
+}
+
+Deno.serve(monitored("get-registration", handle));

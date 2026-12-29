@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Award,
   Download,
   Eye,
   LoaderCircle,
@@ -282,29 +281,16 @@ export function CertificateManagementSection() {
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Eligible Participants"
-          value={String(stats.total)}
-          icon={Award}
-          tone="emerald"
-        />
+        <StatCard label="Eligible Participants" value={String(stats.total)} />
         <StatCard
           label="Certificates Generated"
           value={String(stats.generated)}
-          icon={Sparkles}
-          tone="sky"
         />
-        <StatCard
-          label="Emails Sent"
-          value={String(stats.sent)}
-          icon={Mail}
-          tone="emerald"
-        />
+        <StatCard label="Emails Sent" value={String(stats.sent)} />
         <StatCard
           label="Pending / Failed"
           value={String(stats.pending + stats.failed)}
-          icon={Send}
-          tone="amber"
+          tone="waiting"
           hint={`${stats.failed} failed`}
         />
       </div>

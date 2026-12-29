@@ -1,21 +1,17 @@
 // UDBHAV 2K27 — submit-registration Edge Function
 // Public registration entry point. Validates the full payload server-side
 // (never trusting the client), uploads the payment screenshot to the private
-// bucket, persists team + members + payment atomically via the register_team
-// RPC and triggers the registration-submitted n8n notification.
+// bucket and persists team + members + payment atomically via the
+// register_team RPC.
+//
+// It sends no email. Payment emails go out only when an admin or a Payment
+// Verifier clicks Send in the Payment Verification page (admin-payment).
 //
 // Env (Supabase secrets):
 //   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (auto-provided)
-//   N8N_WEBHOOK_URL, N8N_WEBHOOK_SECRET (optional — automation disabled if unset)
-//   GMAIL_USERNAME, GMAIL_APP_PASSWORD (registration confirmation email)
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
-import { triggerN8nEvent } from "../_shared/n8n.ts";
-import {
-  registrationConfirmationEmail,
-  sendNotification,
-} from "../_shared/email.ts";
 import {
   readScreenshot,
   removeScreenshot,
@@ -26,8 +22,9 @@ import {
   registrationClosed,
   validateRegistration,
 } from "../_shared/validation.ts";
+import { monitored } from "../_shared/events.ts";
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
   if (registrationClosed()) {
@@ -145,58 +142,6 @@ Deno.serve(async (req) => {
   }
 
   const row = rpcData[0] as { team_row_id: string; team_code: string };
-  const leader = payload.members.find((m) => m.memberNumber === 1)!;
-
-  await triggerN8nEvent(supabase, row.team_row_id, "registration_submitted", {
-    teamId: row.team_code,
-    teamName: payload.team.teamName,
-    domainId: payload.team.domainId,
-    problemStatementId: payload.team.problemStatementId,
-    paymentStatus: "under_review",
-    leader: {
-      fullName: leader.fullName,
-      email: leader.email,
-      whatsappMobileNumber: leader.whatsappMobileNumber ?? null,
-    },
-  });
-
-  // Registration confirmation email — sent only AFTER the DB insert succeeded.
-  // Email problems never fail the registration: failures are logged to
-  // email_logs (status "failed") and can be retried from the Admin Panel.
-  try {
-    const payment = await supabase
-      .from("payments")
-      .select("id, amount, transaction_id")
-      .eq("team_id", row.team_row_id)
-      .eq("round", 1)
-      .maybeSingle();
-    const template = registrationConfirmationEmail({
-      leaderName: leader.fullName,
-      teamName: payload.team.teamName,
-      teamCode: row.team_code,
-      teamSize: payload.team.teamSize,
-      domainId: payload.team.domainId,
-      problemStatementId: payload.team.problemStatementId,
-      amount: payment.data?.amount != null ? Number(payment.data.amount) : null,
-      transactionId:
-        payment.data?.transaction_id ?? payload.payment.transactionId,
-    });
-    await sendNotification({
-      admin: supabase,
-      emailType: "registration_confirmation",
-      teamRowId: row.team_row_id,
-      teamCode: row.team_code,
-      paymentId: payment.data?.id ?? null,
-      recipientEmail: leader.email,
-      recipientName: leader.fullName,
-      subject: template.subject,
-      html: template.html,
-      text: template.text,
-    });
-  } catch (err) {
-    // Never block or roll back a successful registration because of email.
-    console.error("registration confirmation email error", err);
-  }
 
   return jsonResponse({
     ok: true,
@@ -204,4 +149,6 @@ Deno.serve(async (req) => {
     paymentStatus: "under_review",
     registrationStatus: "pending_payment",
   });
-});
+}
+
+Deno.serve(monitored("submit-registration", handle));

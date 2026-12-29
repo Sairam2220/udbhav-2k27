@@ -1,237 +1,681 @@
-import { useMemo } from "react";
-import { AdminCard, StatCard } from "@/components/admin/AdminShell";
+import { useEffect, useState, type ReactNode } from "react";
 import {
-  downloadCsv,
-  type AdminMemberRow,
-  type AdminPaymentRow,
-  type AdminTeamRow,
+  AdminCard,
+  Alert,
+  EmptyState,
+  StatCard,
+  adminInputClass,
+  adminLabelClass,
+  secondaryButtonClass,
+} from "@/components/admin/AdminShell";
+import {
+  BarList,
+  ChartCard,
+  SERIES,
+  StackedBars,
+  TimeColumns,
+} from "@/components/admin/charts";
+import { useLoad } from "@/hooks/useLoad";
+import {
+  adminApi,
+  coordinatorApi,
+  formatDateTime,
+  type AdminAnalyticsData,
+  type AnalyticsFilters,
+  type LeadAnalyticsData,
+  type Stage,
 } from "@/lib/adminApi";
 import {
-  ALL_DOMAINS,
-  findDomain,
-  findProblemStatement,
-} from "@/data/heroDomains";
-import { Download, Users } from "lucide-react";
+  LEAD_ROLE,
+  STAGE_LABELS,
+  domainName,
+  domainOptions,
+} from "@/lib/adminLabels";
+import { findProblemStatement } from "@/data/heroDomains";
+import {
+  PAYMENT_STATUS_LABELS,
+  REGISTRATION_DEADLINE_LABEL,
+  formatInr,
+} from "@/lib/registration/data";
 
-interface Props {
-  mode: "domains" | "problem-statements";
-  teams: AdminTeamRow[];
-  members: AdminMemberRow[];
-  payments: AdminPaymentRow[];
-}
+const EVALUATION_SERIES = [
+  { key: "completed", label: "Completed", color: SERIES.green },
+  { key: "inReview", label: "In review", color: SERIES.blue },
+  { key: "waiting", label: "Waiting", color: SERIES.amber },
+] as const;
 
-export function AnalyticsSection({ mode, teams, members, payments }: Props) {
-  const approvedTeamIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of payments)
-      if (p.round === 1 && p.payment_status === "approved") set.add(p.team_id);
-    return set;
-  }, [payments]);
-
-  const participantsByTeam = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const mem of members)
-      m.set(mem.team_id, (m.get(mem.team_id) ?? 0) + 1);
-    return m;
-  }, [members]);
-
-  const domainRows = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        domainId: string;
-        teams: number;
-        participants: number;
-        approved: number;
-      }
-    >();
-    for (const d of ALL_DOMAINS) {
-      map.set(d.id, { domainId: d.id, teams: 0, participants: 0, approved: 0 });
-    }
-    for (const t of teams) {
-      const row = map.get(t.domain_id) ?? {
-        domainId: t.domain_id,
-        teams: 0,
-        participants: 0,
-        approved: 0,
-      };
-      row.teams += 1;
-      row.participants += participantsByTeam.get(t.id) ?? 0;
-      if (approvedTeamIds.has(t.id)) row.approved += 1;
-      map.set(t.domain_id, row);
-    }
-    return Array.from(map.values()).sort((a, b) => b.teams - a.teams);
-  }, [teams, participantsByTeam, approvedTeamIds]);
-
-  const psRows = useMemo(() => {
-    const map = new Map<
-      string,
-      { psId: string; domainId: string; teams: number }
-    >();
-    for (const t of teams) {
-      const row = map.get(t.problem_statement_id) ?? {
-        psId: t.problem_statement_id,
-        domainId: t.domain_id,
-        teams: 0,
-      };
-      row.teams += 1;
-      map.set(t.problem_statement_id, row);
-    }
-    return Array.from(map.values()).sort((a, b) => b.teams - a.teams);
-  }, [teams]);
-
-  const maxDomainTeams = Math.max(1, ...domainRows.map((r) => r.teams));
-  const maxPsTeams = Math.max(1, ...psRows.map((r) => r.teams));
-
-  const exportDomainCsv = () => {
-    downloadCsv(
-      `udbhav-domain-analysis-${new Date().toISOString().slice(0, 10)}.csv`,
-      [
-        ["Domain ID", "Domain Name", "Teams", "Participants", "Approved Teams"],
-        ...domainRows.map((r) => [
-          r.domainId,
-          findDomain(r.domainId)?.name ?? r.domainId,
-          r.teams,
-          r.participants,
-          r.approved,
-        ]),
-      ],
-    );
-  };
-  const exportPsCsv = () => {
-    downloadCsv(
-      `udbhav-ps-analysis-${new Date().toISOString().slice(0, 10)}.csv`,
-      [
-        ["PS ID", "Problem Statement", "Domain", "Teams"],
-        ...psRows.map((r) => [
-          r.psId,
-          findProblemStatement(r.psId)?.title ?? r.psId,
-          findDomain(r.domainId)?.shortName ?? r.domainId,
-          r.teams,
-        ]),
-      ],
-    );
-  };
-
-  if (mode === "domains") {
-    const totalTeams = domainRows.reduce((s, r) => s + r.teams, 0);
-    const totalParticipants = domainRows.reduce(
-      (s, r) => s + r.participants,
-      0,
-    );
-    return (
-      <div className="space-y-5">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatCard
-            label="Domains Tracked"
-            value={String(ALL_DOMAINS.length)}
-            icon={Users}
-            tone="emerald"
-          />
-          <StatCard
-            label="Teams Across Domains"
-            value={String(totalTeams)}
-            icon={Users}
-            tone="sky"
-          />
-          <StatCard
-            label="Participants Across Domains"
-            value={String(totalParticipants)}
-            icon={Users}
-            tone="emerald"
-          />
-        </div>
-        <AdminCard
-          title="Domain-wise Registered Teams"
-          subtitle="Teams and participants per official UDBHAV 2K27 domain."
-          actions={
-            <button
-              type="button"
-              onClick={exportDomainCsv}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
-            </button>
-          }
-        >
-          <div className="space-y-4">
-            {domainRows.map((r) => {
-              const d = findDomain(r.domainId);
-              return (
-                <div key={r.domainId}>
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="font-medium text-slate-200">
-                      {d?.name ?? r.domainId}
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      {r.teams} teams · {r.participants} participants ·{" "}
-                      {r.approved} approved
-                    </span>
-                  </div>
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400"
-                      style={{ width: `${(r.teams / maxDomainTeams) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </AdminCard>
-      </div>
-    );
-  }
-
+export function AnalyticsSection() {
+  const [filters, setFilters] = useState<AnalyticsFilters>({});
+  const { data, error, loading } = useLoad(
+    () => adminApi.analytics(filters),
+    JSON.stringify(filters),
+  );
+  // Everyone who has reviewed a payment, kept while a filter hides some.
+  const [reviewers, setReviewers] = useState<string[]>([]);
+  useEffect(() => {
+    if (data)
+      setReviewers((known) =>
+        [
+          ...new Set([
+            ...known,
+            ...data.analytics.reviewerActivity.map((r) => r.email),
+          ]),
+        ].sort(),
+      );
+  }, [data]);
   return (
     <div className="space-y-5">
-      <AdminCard
-        title="Problem Statement Analytics"
-        subtitle="Teams per problem statement (official PS ID and title)."
-        actions={
-          <button
-            type="button"
-            onClick={exportPsCsv}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800"
-          >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
-          </button>
-        }
-      >
-        {psRows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-slate-700 p-6 text-center text-sm text-slate-500">
-            No problem statement selections yet.
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {psRows.map((r) => {
-              const ps = findProblemStatement(r.psId);
-              return (
-                <div key={r.psId}>
-                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span className="text-slate-200">
-                      <span className="mr-2 font-mono text-xs text-emerald-300">
-                        {r.psId}
-                      </span>
-                      {ps?.title ?? "Unknown problem statement"}
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      {findDomain(r.domainId)?.shortName ?? r.domainId} ·{" "}
-                      {r.teams} teams
-                    </span>
-                  </div>
-                  <div className="h-3 w-full overflow-hidden rounded-full bg-slate-800">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-sky-400"
-                      style={{ width: `${(r.teams / maxPsTeams) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </AdminCard>
+      <Filters filters={filters} onChange={setFilters} reviewers={reviewers} />
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {data ? (
+        <div
+          aria-busy={loading}
+          className={`space-y-8 transition-opacity ${loading ? "opacity-60" : ""}`}
+        >
+          <AdminCharts a={data.analytics} />
+        </div>
+      ) : loading ? (
+        <EmptyState>Calculating…</EmptyState>
+      ) : null}
     </div>
+  );
+}
+
+/** The lead's domains only, and no payment figures. */
+export function LeadAnalytics({ domains }: { domains: readonly string[] }) {
+  const [filters, setFilters] = useState<AnalyticsFilters>({});
+  const { data, error, loading } = useLoad(
+    () => coordinatorApi.analytics(filters),
+    JSON.stringify(filters),
+  );
+  const a = data?.analytics;
+  return (
+    <div className="space-y-5">
+      <Filters filters={filters} onChange={setFilters} domains={domains} />
+      {error ? <Alert tone="error">{error}</Alert> : null}
+      {a ? (
+        <>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard
+              label="Teams submitted"
+              value={String(a.totals.submitted)}
+            />
+            <StatCard
+              label="Confirmed teams"
+              value={String(a.totals.confirmed)}
+              tone="good"
+            />
+            <StatCard
+              label="Not confirmed"
+              value={String(a.totals.unconfirmed)}
+            />
+            <StatCard
+              label="Confirmed participants"
+              value={String(a.totals.participants)}
+            />
+          </div>
+          <div className="grid gap-5 xl:grid-cols-2">
+            <RegistrationTrend a={a} />
+            <EvaluationProgress a={a} />
+            <TeamSizes a={a} />
+            <ProblemStatements a={a} />
+          </div>
+        </>
+      ) : loading ? (
+        <EmptyState>Calculating…</EmptyState>
+      ) : null}
+    </div>
+  );
+}
+
+function Filters({
+  filters,
+  onChange,
+  domains,
+  reviewers,
+}: {
+  filters: AnalyticsFilters;
+  onChange: (filters: AnalyticsFilters) => void;
+  domains?: readonly string[];
+  /** Admins also filter by round, payment, status and payment reviewer. */
+  reviewers?: readonly string[];
+}) {
+  const set = (patch: AnalyticsFilters) => onChange({ ...filters, ...patch });
+  const select = (
+    id: string,
+    label: string,
+    value: string | undefined,
+    apply: (value: string | undefined) => void,
+    options: [string, string][],
+  ) => (
+    <div>
+      <label htmlFor={id} className={adminLabelClass}>
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value ?? ""}
+        onChange={(e) => apply(e.target.value || undefined)}
+        className={adminInputClass}
+      >
+        <option value="">All</option>
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  return (
+    <AdminCard>
+      <div
+        className={`grid gap-3 sm:grid-cols-3 ${reviewers ? "lg:grid-cols-4" : ""}`}
+      >
+        {(["from", "to"] as const).map((key) => (
+          <div key={key}>
+            <label htmlFor={`an-${key}`} className={adminLabelClass}>
+              {key === "from" ? "From" : "To"}
+            </label>
+            <input
+              id={`an-${key}`}
+              type="date"
+              value={filters[key] ?? ""}
+              onChange={(e) => set({ [key]: e.target.value || undefined })}
+              className={adminInputClass}
+            />
+          </div>
+        ))}
+        {select(
+          "an-domain",
+          "Domain",
+          filters.domain,
+          (domain) => set({ domain }),
+          domainOptions()
+            .filter((d) => !domains || domains.includes(d.id))
+            .map((d) => [d.id, d.name]),
+        )}
+        {reviewers ? (
+          <>
+            {select(
+              "an-round",
+              "Round",
+              filters.round?.toString(),
+              (r) => set({ round: r ? (Number(r) as 1 | 2) : undefined }),
+              [
+                ["1", "Round 1"],
+                ["2", "Round 2"],
+              ],
+            )}
+            {select(
+              "an-payment",
+              "Payment status",
+              filters.paymentStatus,
+              (paymentStatus) => set({ paymentStatus }),
+              Object.entries(PAYMENT_STATUS_LABELS),
+            )}
+            {select(
+              "an-stage",
+              "Registration status",
+              filters.stage,
+              (stage) => set({ stage }),
+              Object.entries(STAGE_LABELS) as [Stage, string][],
+            )}
+            {select(
+              "an-verifier",
+              "Payment reviewer",
+              filters.verifier,
+              (verifier) => set({ verifier }),
+              reviewers.map((email) => [email, email]),
+            )}
+          </>
+        ) : null}
+      </div>
+      {Object.values(filters).some(Boolean) ? (
+        <button
+          type="button"
+          onClick={() => onChange({})}
+          className={`${secondaryButtonClass} mt-3`}
+        >
+          Clear filters
+        </button>
+      ) : null}
+    </AdminCard>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section>
+      <h2 className="mb-3 font-display text-lg font-semibold text-white">
+        {title}
+      </h2>
+      <div className="grid gap-5 xl:grid-cols-2">{children}</div>
+    </section>
+  );
+}
+
+function AdminCharts({ a }: { a: AdminAnalyticsData }) {
+  const perDay =
+    a.deadline.submittedLast7Days > 0
+      ? (a.deadline.submittedLast7Days / 7).toFixed(1)
+      : "0";
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard
+          label="Confirmed teams"
+          tone="good"
+          value={String(a.totals.confirmed)}
+          hint={`${a.totals.unconfirmed} submitted but not confirmed`}
+        />
+        <StatCard
+          label="Verified revenue"
+          tone="good"
+          value={formatInr(a.revenue.round1 + a.revenue.round2)}
+          hint={`Round 1 ${formatInr(a.revenue.round1)} · Round 2 ${formatInr(a.revenue.round2)}`}
+        />
+        <StatCard
+          label="Payments verified"
+          value={a.successRatio === null ? "—" : `${a.successRatio}%`}
+          hint="Of all payments submitted"
+        />
+        <StatCard
+          label="Days to the deadline"
+          value={String(a.deadline.daysLeft)}
+          hint={`${perDay} teams a day this week. ${REGISTRATION_DEADLINE_LABEL}`}
+        />
+      </div>
+
+      <Group title="Registrations">
+        <RegistrationTrend a={a} />
+        <ChartCard
+          title="From start to Round 2"
+          subtitle="Teams that reached each step"
+          columns={["Step", "Teams"]}
+          rows={a.funnel.map((f) => [f.label, f.count])}
+        >
+          <BarList
+            items={a.funnel.map((f) => ({
+              label: f.label,
+              value: f.count,
+              note: a.funnel[0]!.count
+                ? `${Math.round((f.count / a.funnel[0]!.count) * 100)}% of started`
+                : undefined,
+            }))}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Teams by domain"
+          columns={["Domain", "Teams", "Confirmed", "Participants"]}
+          rows={a.domains.map((d) => [
+            domainName(d.domainId),
+            d.teams,
+            d.confirmed,
+            d.participants,
+          ])}
+        >
+          <StackedBars
+            series={[
+              { key: "confirmed", label: "Confirmed", color: SERIES.green },
+              { key: "other", label: "Not confirmed", color: SERIES.amber },
+            ]}
+            rows={a.domains.map((d) => ({
+              label: domainName(d.domainId),
+              values: { confirmed: d.confirmed, other: d.teams - d.confirmed },
+            }))}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Teams by round"
+          columns={["Round", "Teams", "Payment verified"]}
+          rows={a.rounds.map((r) => [`Round ${r.round}`, r.teams, r.confirmed])}
+        >
+          <StackedBars
+            series={[
+              {
+                key: "confirmed",
+                label: "Payment verified",
+                color: SERIES.green,
+              },
+              { key: "other", label: "Not verified", color: SERIES.amber },
+            ]}
+            rows={a.rounds.map((r) => ({
+              label: r.round === 1 ? "Round 1" : "Round 2 (shortlisted)",
+              values: { confirmed: r.confirmed, other: r.teams - r.confirmed },
+            }))}
+          />
+        </ChartCard>
+        <TeamSizes a={a} />
+        <ChartCard
+          title="Incomplete registrations"
+          columns={["Where it stopped", "Teams"]}
+          rows={a.incomplete.map((i) => [i.label, i.count])}
+        >
+          <BarList
+            color={SERIES.amber}
+            items={a.incomplete.map((i) => ({
+              label: i.label,
+              value: i.count,
+            }))}
+          />
+        </ChartCard>
+        <ProblemStatements a={a} />
+      </Group>
+
+      <Group title="Payments">
+        <ChartCard
+          title="Verified revenue"
+          subtitle="By the day the payment was verified"
+          columns={["Day", "Round 1 (₹)", "Round 2 (₹)"]}
+          rows={a.revenueTrend.map((d) => [d.date, d.round1, d.round2])}
+          empty="No verified payments for these filters."
+        >
+          <TimeColumns
+            label="Verified revenue per day"
+            data={a.revenueTrend}
+            format={formatInr}
+            series={[
+              { key: "round1", label: "Round 1", color: SERIES.green },
+              { key: "round2", label: "Round 2", color: SERIES.blue },
+            ]}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Verified and unverified amounts"
+          subtitle="Only the first line is revenue"
+          columns={["Status", "Payments", "Amount (₹)"]}
+          rows={a.paymentComparison.map((p) => [p.label, p.count, p.amount])}
+        >
+          <BarList
+            format={formatInr}
+            items={a.paymentComparison.map((p) => ({
+              label: p.label,
+              value: p.amount,
+              note: `${p.count} payments`,
+            }))}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Decisions"
+          subtitle={
+            a.turnaround.medianHours === null
+              ? undefined
+              : `Half are decided within ${a.turnaround.medianHours} hours. Average ${a.turnaround.averageHours} hours.`
+          }
+          columns={["Day", "Approved", "Correction requested", "Rejected"]}
+          rows={a.verificationTrend.map((d) => [
+            d.date,
+            d.approved,
+            d.correction_requested,
+            d.rejected,
+          ])}
+          empty="No payment has been decided for these filters."
+        >
+          <TimeColumns
+            label="Payment decisions per day"
+            data={a.verificationTrend}
+            series={[
+              { key: "approved", label: "Approved", color: SERIES.green },
+              {
+                key: "correction_requested",
+                label: "Correction requested",
+                color: SERIES.amber,
+              },
+              { key: "rejected", label: "Rejected", color: SERIES.red },
+            ]}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Waiting for verification"
+          subtitle="Time since the team submitted"
+          columns={["Waiting", "Payments", "Unverified amount (₹)"]}
+          rows={a.ageing.map((g) => [g.label, g.count, g.amount])}
+        >
+          <BarList
+            color={SERIES.amber}
+            items={a.ageing.map((g) => ({
+              label: g.label,
+              value: g.count,
+              note: g.count ? `${formatInr(g.amount)} not verified` : undefined,
+            }))}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Why payments were rejected"
+          columns={["Reason", "Payments"]}
+          rows={a.rejectionReasons.map((r) => [r.reason, r.count])}
+          empty="No rejected payments for these filters."
+        >
+          <BarList
+            color={SERIES.red}
+            items={a.rejectionReasons.map((r) => ({
+              label: r.reason,
+              value: r.count,
+            }))}
+          />
+        </ChartCard>
+      </Group>
+
+      <Group title="Reviewers and emails">
+        <ChartCard
+          title="Payment reviewers"
+          subtitle="Decisions in this period, and payments open now"
+          columns={[
+            "Reviewer",
+            "Verified",
+            "Correction requested",
+            "Rejected",
+            "Open now",
+          ]}
+          rows={a.reviewerActivity.map((r) => [
+            r.email,
+            r.approved,
+            r.corrections,
+            r.rejected,
+            r.open,
+          ])}
+          empty="Nobody has reviewed a payment for these filters."
+        >
+          <StackedBars
+            series={[
+              { key: "approved", label: "Verified", color: SERIES.green },
+              {
+                key: "corrections",
+                label: "Correction requested",
+                color: SERIES.amber,
+              },
+              { key: "rejected", label: "Rejected", color: SERIES.red },
+              { key: "open", label: "Open now", color: SERIES.blue },
+            ]}
+            rows={a.reviewerActivity.map((r) => ({
+              label: r.email,
+              values: {
+                approved: r.approved,
+                corrections: r.corrections,
+                rejected: r.rejected,
+                open: r.open,
+              },
+            }))}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Emails"
+          subtitle="By the day someone clicked Send"
+          columns={["Day", "Sent", "Failed"]}
+          rows={a.emailTrend.map((d) => [d.date, d.sent, d.failed])}
+          empty="No email has been sent for these filters."
+        >
+          <TimeColumns
+            label="Emails per day"
+            data={a.emailTrend}
+            series={[
+              { key: "sent", label: "Sent", color: SERIES.green },
+              { key: "failed", label: "Failed", color: SERIES.red },
+            ]}
+          />
+        </ChartCard>
+      </Group>
+
+      <Group title="Operations">
+        <EvaluationProgress a={a} />
+        <ChartCard
+          title={`${LEAD_ROLE} activity`}
+          subtitle="Recorded actions, from the audit log"
+          columns={[LEAD_ROLE, "Actions", "Last active"]}
+          rows={a.leadActivity.map((l) => [
+            l.email,
+            l.actions,
+            formatDateTime(l.last),
+          ])}
+          empty="No recorded activity yet."
+        >
+          <BarList
+            color={SERIES.blue}
+            items={a.leadActivity.map((l) => ({
+              label: l.email,
+              value: l.actions,
+              note: `Last active ${formatDateTime(l.last)}`,
+            }))}
+          />
+        </ChartCard>
+        <ChartCard
+          title="Technical incidents"
+          columns={["Day", "Errors", "Warnings"]}
+          rows={a.incidentTrend.map((d) => [d.date, d.error, d.warning])}
+          empty="No technical incidents recorded."
+        >
+          <TimeColumns
+            label="Technical incidents per day"
+            data={a.incidentTrend}
+            series={[
+              { key: "warning", label: "Warnings", color: SERIES.amber },
+              { key: "error", label: "Errors", color: SERIES.red },
+            ]}
+          />
+        </ChartCard>
+      </Group>
+    </>
+  );
+}
+
+function RegistrationTrend({ a }: { a: LeadAnalyticsData }) {
+  // Submitted and confirmed overlap, so they are two plots, never one stack.
+  return (
+    <ChartCard
+      title="Registrations over time"
+      columns={["Day", "Submitted", "Confirmed"]}
+      rows={a.registrationTrend.map((d) => [d.date, d.submitted, d.confirmed])}
+    >
+      <div className="space-y-5">
+        <div>
+          <p className="mb-2 text-sm text-slate-300">Submitted</p>
+          <TimeColumns
+            label="Submitted registrations per day"
+            data={a.registrationTrend}
+            series={[
+              { key: "submitted", label: "Submitted", color: SERIES.blue },
+            ]}
+          />
+        </div>
+        <div>
+          <p className="mb-2 text-sm text-slate-300">
+            Confirmed (payment verified)
+          </p>
+          <TimeColumns
+            label="Confirmed registrations per day"
+            data={a.registrationTrend}
+            series={[
+              { key: "confirmed", label: "Confirmed", color: SERIES.green },
+            ]}
+          />
+        </div>
+      </div>
+    </ChartCard>
+  );
+}
+
+function EvaluationProgress({ a }: { a: LeadAnalyticsData }) {
+  const rows = a.domains.filter((d) => d.pptReceived + d.pptPending > 0);
+  return (
+    <ChartCard
+      title="PPT evaluation by domain"
+      subtitle="Waiting = PPT missing or not opened yet"
+      columns={[
+        "Domain",
+        "PPT received",
+        "PPT pending",
+        "In review",
+        "Completed",
+        "Recommended",
+        "Shortlisted",
+      ]}
+      rows={rows.map((d) => [
+        domainName(d.domainId),
+        d.pptReceived,
+        d.pptPending,
+        d.inReview,
+        d.completed,
+        d.recommended,
+        d.shortlisted,
+      ])}
+      empty="No confirmed teams for these filters."
+    >
+      <StackedBars
+        series={EVALUATION_SERIES}
+        rows={rows.map((d) => ({
+          label: domainName(d.domainId),
+          values: {
+            completed: d.completed,
+            inReview: d.inReview,
+            waiting: d.notStarted + d.pptPending,
+          },
+        }))}
+      />
+    </ChartCard>
+  );
+}
+
+function TeamSizes({ a }: { a: LeadAnalyticsData }) {
+  return (
+    <ChartCard
+      title="Team sizes"
+      columns={["Members", "Teams"]}
+      rows={a.teamSizes.map((s) => [`${s.size} members`, s.teams])}
+    >
+      <BarList
+        items={a.teamSizes.map((s) => ({
+          label: `${s.size} members`,
+          value: s.teams,
+        }))}
+      />
+    </ChartCard>
+  );
+}
+
+function ProblemStatements({ a }: { a: LeadAnalyticsData }) {
+  const title = (id: string) => findProblemStatement(id)?.title ?? "";
+  const top = a.problemStatements.slice(0, 8);
+  return (
+    <ChartCard
+      title="Problem statements"
+      subtitle={
+        a.problemStatements.length > top.length
+          ? `Top ${top.length} of ${a.problemStatements.length}. The table has all of them.`
+          : undefined
+      }
+      columns={["Problem statement", "Teams"]}
+      rows={a.problemStatements.map((p) => [
+        `${p.psId} ${title(p.psId)}`,
+        p.teams,
+      ])}
+    >
+      <BarList
+        items={top.map((p) => ({
+          label: `${p.psId} ${title(p.psId)}`,
+          value: p.teams,
+        }))}
+      />
+    </ChartCard>
   );
 }

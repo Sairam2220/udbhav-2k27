@@ -108,7 +108,7 @@ export function TaskManagementSection() {
         !q ||
         t.task_code.toLowerCase().includes(q) ||
         t.title.toLowerCase().includes(q) ||
-        (t.coordinators?.full_name ?? "").toLowerCase().includes(q) ||
+        (t.lead?.full_name ?? "").toLowerCase().includes(q) ||
         (t.submitted_by_email ?? "").toLowerCase().includes(q);
       return matchesStatus && matchesQuery;
     });
@@ -253,7 +253,7 @@ export function TaskManagementSection() {
 
       <AdminCard
         title="Task Management"
-        subtitle="All tasks submitted by coordinators, plus tasks created directly by admins. Only approved tasks within their date range appear publicly."
+        subtitle="All tasks submitted by Lab Leads / Tech Leads, plus tasks created directly by admins. Only approved tasks within their date range appear publicly."
         actions={
           <>
             <button
@@ -287,7 +287,7 @@ export function TaskManagementSection() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Task ID, title, coordinator"
+              placeholder="Task ID, title or lead"
               className={adminInputClass}
             />
           </div>
@@ -354,7 +354,7 @@ export function TaskManagementSection() {
                         <p className="text-[11px] text-slate-500">
                           {t.source === "admin"
                             ? "Admin-created"
-                            : "Coordinator"}{" "}
+                            : "Lab Lead / Tech Lead"}{" "}
                           · {t.category} · {t.priority}
                         </p>
                       </td>
@@ -363,7 +363,7 @@ export function TaskManagementSection() {
                           <span className="text-slate-500">Admin</span>
                         ) : (
                           <>
-                            <p>{t.coordinators?.full_name ?? "Coordinator"}</p>
+                            <p>{t.lead?.full_name ?? "Lab Lead / Tech Lead"}</p>
                             <p className="text-[11px] text-slate-500">
                               {t.submitted_by_email ?? ""}
                             </p>
@@ -522,9 +522,9 @@ export function TaskManagementSection() {
                 <dd className="text-slate-200">
                   {detail.source === "admin"
                     ? "Admin"
-                    : (detail.coordinators?.full_name ??
+                    : (detail.lead?.full_name ??
                       detail.submitted_by_email ??
-                      "Coordinator")}
+                      "Lab Lead / Tech Lead")}
                 </dd>
               </div>
               <div>
@@ -781,7 +781,7 @@ export function TaskManagementSection() {
         title="Reject this task?"
         message={
           rejecting
-            ? `Task ${rejecting.task_code}: ${rejecting.title}. The coordinator will see the rejection reason.`
+            ? `Task ${rejecting.task_code}: ${rejecting.title}. The Lab Lead / Tech Lead will see the rejection reason.`
             : undefined
         }
         confirmLabel="Reject Task"

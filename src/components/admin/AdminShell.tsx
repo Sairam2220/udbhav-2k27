@@ -1,195 +1,92 @@
-import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Activity,
-  Award,
-  BarChart3,
-  ClipboardList,
-  FileText,
-  Home,
-  LayoutDashboard,
-  LogOut,
-  Mail,
-  Menu,
-  Settings,
-  ShieldCheck,
-  Users,
-  Wallet,
-  X,
-} from "lucide-react";
-import { ROUTES } from "@/constants/routes";
-import { useAdminAuth } from "@/hooks/useAdminAuth";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LogOut, Menu, ShieldCheck, X, type LucideIcon } from "lucide-react";
 
-export type AdminSection =
-  | "overview"
-  | "registrations"
-  | "payments"
-  | "domains"
-  | "problem-statements"
-  | "ppt"
-  | "tasks"
-  | "certificates"
-  | "emails"
-  | "coordinators"
-  | "homepage"
-  | "settings";
-
-const NAV: {
-  id: AdminSection;
+export interface NavItem<T extends string> {
+  id: T;
   label: string;
-  icon: typeof LayoutDashboard;
-  group: string;
-}[] = [
-  {
-    id: "overview",
-    label: "Dashboard Overview",
-    icon: LayoutDashboard,
-    group: "Overview",
-  },
-  {
-    id: "registrations",
-    label: "Registration Management",
-    icon: Users,
-    group: "Registrations",
-  },
-  {
-    id: "payments",
-    label: "Payment Management",
-    icon: Wallet,
-    group: "Registrations",
-  },
-  {
-    id: "domains",
-    label: "Domain Analytics",
-    icon: BarChart3,
-    group: "Analytics",
-  },
-  {
-    id: "problem-statements",
-    label: "Problem Statement Analytics",
-    icon: ClipboardList,
-    group: "Analytics",
-  },
-  {
-    id: "ppt",
-    label: "Sample PPT Management",
-    icon: FileText,
-    group: "Content",
-  },
-  { id: "tasks", label: "Task Management", icon: Activity, group: "Content" },
-  {
-    id: "certificates",
-    label: "Certificate Management",
-    icon: Award,
-    group: "Content",
-  },
-  { id: "emails", label: "Email Management", icon: Mail, group: "System" },
-  {
-    id: "coordinators",
-    label: "Coordinator Management",
-    icon: ShieldCheck,
-    group: "People",
-  },
-  {
-    id: "homepage",
-    label: "Homepage Feature Control",
-    icon: Home,
-    group: "Content",
-  },
-  { id: "settings", label: "Settings", icon: Settings, group: "System" },
-];
+  icon: LucideIcon;
+  /** Items waiting for a decision. */
+  badge?: number;
+}
 
-export function AdminShell({
+/** Sidebar layout shared by the three staff dashboards. */
+export function AdminShell<T extends string>({
+  nav,
   section,
   onSectionChange,
+  role,
+  email,
+  onLogout,
   children,
 }: {
-  section: AdminSection;
-  onSectionChange: (s: AdminSection) => void;
+  nav: readonly NavItem<T>[];
+  section: T;
+  onSectionChange: (section: T) => void;
+  role: string;
+  email: string;
+  onLogout: () => void;
   children: ReactNode;
 }) {
-  const navigate = useNavigate();
-  const { user, signOut } = useAdminAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  const groups = Array.from(new Set(NAV.map((n) => n.group)));
-
-  const handleLogout = async () => {
-    await signOut();
-    navigate(ROUTES.ADMIN_LOGIN, { replace: true });
-  };
-
-  const navContent = (
-    <nav className="flex flex-col gap-5" aria-label="Admin sections">
-      {groups.map((group) => (
-        <div key={group}>
-          <p className="px-3 pb-2 font-mono text-[10px] font-semibold tracking-[0.18em] text-slate-500 uppercase">
-            {group}
-          </p>
-          <div className="space-y-0.5">
-            {NAV.filter((n) => n.group === group).map((item) => {
-              const Icon = item.icon;
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => {
-                    onSectionChange(item.id);
-                    setMobileOpen(false);
-                  }}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
-                    active
-                      ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30"
-                      : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
-                  }`}
-                >
-                  <Icon
-                    className="h-[18px] w-[18px] shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-    </nav>
+  const sidebar = (
+    <>
+      <nav
+        className="flex-1 space-y-1 overflow-y-auto px-3 py-5"
+        aria-label={`${role} sections`}
+      >
+        {nav.map(({ id, label, icon: Icon, badge }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => {
+              onSectionChange(id);
+              setMobileOpen(false);
+              window.scrollTo({ top: 0 });
+            }}
+            aria-current={section === id ? "page" : undefined}
+            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+              section === id
+                ? "bg-emerald-500/15 text-emerald-200"
+                : "text-slate-400 hover:bg-slate-800/70 hover:text-slate-100"
+            }`}
+          >
+            <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {badge ? (
+              <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-xs font-semibold text-amber-200 tabular-nums">
+                {badge}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </nav>
+      <div className="border-t border-slate-800 p-4">
+        <p className="truncate text-xs text-slate-400">{email}</p>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-300 transition-colors hover:border-rose-500/40 hover:text-rose-300"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          Logout
+        </button>
+      </div>
+    </>
+  );
+  const brand = (
+    <div className="min-w-0">
+      <p className="font-display text-base font-bold text-white">UDBHAV 2K27</p>
+      <p className="text-xs text-slate-400">{role}</p>
+    </div>
   );
 
   return (
     <div className="admin-scope flex min-h-screen w-full bg-slate-950 text-slate-100">
       {/* Desktop sidebar */}
-      <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-800 bg-slate-900 lg:flex">
-        <div className="flex items-center gap-3 border-b border-slate-800 px-5 py-5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
-            <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-display text-sm font-bold tracking-wide text-white">
-              UDBHAV 2K27
-            </p>
-            <p className="font-mono text-[10px] tracking-[0.16em] text-slate-500 uppercase">
-              Admin Console
-            </p>
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto px-3 py-5">{navContent}</div>
-        <div className="border-t border-slate-800 p-4">
-          <p className="truncate text-xs text-slate-500">
-            {user?.email ?? "—"}
-          </p>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-300 transition-colors hover:bg-rose-500/20"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            Logout
-          </button>
-        </div>
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-slate-800 bg-slate-900 lg:flex">
+        <div className="border-b border-slate-800 px-6 py-5">{brand}</div>
+        {sidebar}
       </aside>
 
       {/* Mobile drawer */}
@@ -203,9 +100,7 @@ export function AdminShell({
           />
           <aside className="relative flex h-full w-72 max-w-[85vw] flex-col border-r border-slate-800 bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-              <span className="font-display text-sm font-bold text-white">
-                UDBHAV Admin
-              </span>
+              {brand}
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -215,28 +110,15 @@ export function AdminShell({
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-3 py-4">{navContent}</div>
-            <div className="border-t border-slate-800 p-4">
-              <p className="truncate text-xs text-slate-500">
-                {user?.email ?? "—"}
-              </p>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm font-medium text-rose-300"
-              >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                Logout
-              </button>
-            </div>
+            {sidebar}
           </aside>
         </div>
       ) : null}
 
       {/* Main area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/90 px-4 py-3 backdrop-blur sm:px-6">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/90 px-4 py-3 backdrop-blur sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -245,21 +127,18 @@ export function AdminShell({
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <div>
-              <h1 className="font-display text-lg font-semibold tracking-tight text-white">
-                {NAV.find((n) => n.id === section)?.label ?? "Admin"}
-              </h1>
-              <p className="hidden text-xs text-slate-500 sm:block">
-                UDBHAV 2K27 · Admin Management System
-              </p>
-            </div>
+            <h1 className="truncate font-display text-xl font-semibold tracking-tight text-white">
+              {nav.find((n) => n.id === section)?.label}
+            </h1>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-300">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-200">
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Admin
+            {role}
           </span>
         </header>
-        <main className="flex-1 overflow-x-hidden p-4 sm:p-6">{children}</main>
+        <main className="flex-1 overflow-x-hidden p-4 sm:p-6">
+          <div className="mx-auto max-w-[96rem]">{children}</div>
+        </main>
       </div>
     </div>
   );
@@ -311,41 +190,122 @@ export function AdminCard({
 export function StatCard({
   label,
   value,
-  icon: Icon,
-  tone = "emerald",
   hint,
+  tone = "default",
+  large = false,
 }: {
   label: string;
   value: string;
-  icon: typeof Users;
-  tone?: "emerald" | "amber" | "rose" | "sky";
   hint?: string;
+  /** Amber for work that is waiting, red for problems. */
+  tone?: "default" | "good" | "waiting" | "problem";
+  large?: boolean;
 }) {
   const tones = {
-    emerald: "border-emerald-500/25 bg-emerald-500/10 text-emerald-300",
-    amber: "border-amber-500/25 bg-amber-500/10 text-amber-300",
-    rose: "border-rose-500/25 bg-rose-500/10 text-rose-300",
-    sky: "border-sky-500/25 bg-sky-500/10 text-sky-300",
+    default: "text-white",
+    good: "text-emerald-300",
+    waiting: "text-amber-200",
+    problem: "text-rose-300",
   } as const;
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="font-mono text-[10px] font-medium tracking-[0.14em] text-slate-400 uppercase">
-          {label}
-        </p>
-        <span
-          className={`flex h-10 w-10 items-center justify-center rounded-xl border ${tones[tone]}`}
-        >
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-      </div>
-      <p className="mt-3 font-display text-2xl font-bold tracking-tight text-white tabular-nums sm:text-3xl">
+    <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+      <p className="text-sm text-slate-300">{label}</p>
+      <p
+        className={`mt-1.5 font-display font-bold tracking-tight tabular-nums ${large ? "text-3xl sm:text-4xl" : "text-2xl"} ${tones[tone]}`}
+      >
         {value}
       </p>
-      {hint ? <p className="mt-1 text-xs text-slate-500">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs text-slate-400">{hint}</p> : null}
     </div>
   );
 }
+
+/** Side panel for one record. Closes with Escape or a click outside. */
+export function Drawer({
+  title,
+  subtitle,
+  onClose,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      // A confirmation dialog on top handles its own Escape first.
+      if (e.key === "Escape" && !document.querySelector("[data-confirm]"))
+        close.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      previous?.focus();
+    };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-[60] flex justify-end">
+      <button
+        type="button"
+        aria-label="Close details"
+        tabIndex={-1}
+        className="absolute inset-0 bg-black/60"
+        onClick={onClose}
+      />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        className="admin-drawer relative flex h-full w-full max-w-5xl flex-col border-l border-slate-800 bg-slate-950 outline-none"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-slate-800 px-5 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h2 className="truncate font-display text-xl font-semibold text-white">
+              {title}
+            </h2>
+            {subtitle ? (
+              <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="Close"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Loading, empty and error text in one place. */
+export function EmptyState({ children }: { children: ReactNode }) {
+  return (
+    <p className="rounded-xl border border-dashed border-slate-700 px-4 py-8 text-center text-sm text-slate-400">
+      {children}
+    </p>
+  );
+}
+
+export const secondaryButtonClass =
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3.5 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-emerald-500/50 hover:text-emerald-200 disabled:cursor-not-allowed disabled:opacity-50";
+export const primaryButtonClass =
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50";
 
 export function StatusBadge({ status }: { status: string }) {
   const styles: Record<string, string> = {
@@ -364,14 +324,35 @@ export function StatusBadge({ status }: { status: string }) {
     normal: "border-sky-500/40 bg-sky-500/15 text-sky-200",
     high: "border-amber-500/40 bg-amber-500/15 text-amber-200",
     urgent: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+    payment_verified:
+      "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    completed: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    received: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    sent: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    healthy: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    incomplete: "border-amber-500/40 bg-amber-500/15 text-amber-200",
+    correction_requested: "border-amber-500/40 bg-amber-500/15 text-amber-200",
+    warning: "border-amber-500/40 bg-amber-500/15 text-amber-200",
+    payment_submitted: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    under_verification: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    in_review: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    payment_rejected: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+    verified: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    active: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",
+    invited: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    sending: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    not_sent: "border-amber-500/40 bg-amber-500/15 text-amber-200",
+    correction_required: "border-amber-500/40 bg-amber-500/15 text-amber-200",
+    revoked: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+    failed: "border-rose-500/40 bg-rose-500/15 text-rose-200",
+    error: "border-rose-500/40 bg-rose-500/15 text-rose-200",
   };
-  const label = status
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const key = status.toLowerCase();
+  const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
   return (
     <span
       className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${
-        styles[status] ?? "border-slate-500/40 bg-slate-500/15 text-slate-300"
+        styles[key] ?? "border-slate-500/40 bg-slate-500/15 text-slate-300"
       }`}
     >
       {label}
@@ -403,6 +384,7 @@ export function ConfirmDialog({
   if (!open) return null;
   return (
     <div
+      data-confirm
       className="fixed inset-0 z-[70] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"

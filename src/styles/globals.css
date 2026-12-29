@@ -1118,15 +1118,39 @@
 }
 
 /* ============================================================
-   UDBHAV 2K27 — Admin Console / Coordinator scope
-   The admin and coordinator interfaces are visually independent of the public
-   site (no public navbar/footer, no emerald site theme). These rules only
-   normalise the scope: body font for the console, neutral selection colour.
+   UDBHAV 2K27 — Admin and Lab Lead / Tech Lead dashboards
+   Independent of the public site's layout. The slate scale is re-tinted to
+   forest green here, so every console component shares one surface palette.
    ============================================================ */
 .admin-scope {
   font-family: var(--font-sans);
   color-scheme: dark;
   isolation: isolate;
+  --color-slate-950: #0a1711;
+  --color-slate-900: #10221a;
+  --color-slate-800: #1d3a2d;
+  --color-slate-700: #2f5342;
+  --color-slate-600: #6b8f7e;
+  --color-slate-500: #8dab9c;
+  --color-slate-400: #a6bfb2;
+  --color-slate-300: #c6d8ce;
+  --color-slate-200: #dfebe4;
+  --color-slate-100: #eff6f2;
+}
+
+.admin-drawer {
+  animation: admin-drawer-in 180ms ease-out;
+}
+@keyframes admin-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-drawer {
+    animation: none;
+  }
 }
 
 .admin-scope ::selection {
@@ -1142,8 +1166,8 @@
 /* The admin routes are rendered without RootLayout, so the document itself
    must carry the dark console backdrop. */
 body:has(.admin-scope) {
-  background-color: #020617;
-  color: #e2e8f0;
+  background-color: #0a1711;
+  color: #dfebe4;
 }
 
 /* ============================================================

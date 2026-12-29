@@ -44,6 +44,17 @@ const coordinatorDashboardPage = async () => ({
   Component: (await import("@/pages/CoordinatorDashboardPage"))
     .CoordinatorDashboardPage,
 });
+const verifierLoginPage = async () => ({
+  Component: (await import("@/pages/VerifierLoginPage")).VerifierLoginPage,
+});
+const verifierSetPasswordPage = async () => ({
+  Component: (await import("@/pages/VerifierSetPasswordPage"))
+    .VerifierSetPasswordPage,
+});
+const verifierDashboardPage = async () => ({
+  Component: (await import("@/pages/VerifierDashboardPage"))
+    .VerifierDashboardPage,
+});
 const samplePptPage = async () => ({
   Component: (await import("@/pages/SamplePptPage")).SamplePptPage,
 });
@@ -75,7 +86,8 @@ function ScrollToTop() {
  * Route groups:
  *  - Public site (RootLayout: navbar, footer, register pill)
  *  - Admin console (/admin, /admin/login) — full-screen, independent chrome
- *  - Coordinator task adder (/task_adder, /task_adder/login) — independent chrome
+ *  - Lab Lead / Tech Lead (/task_adder, /task_adder/login) — independent chrome
+ *  - Payment Verifier (/verifier, /verifier/login) — independent chrome
  */
 export const router = createBrowserRouter([
   /* ---------- Admin console (independent of the public site) ---------- */
@@ -91,6 +103,9 @@ export const router = createBrowserRouter([
       { path: ROUTES.ADMIN_DASHBOARD, lazy: adminDashboardPage },
       { path: ROUTES.TASK_ADDER_LOGIN, lazy: coordinatorLoginPage },
       { path: ROUTES.TASK_ADDER, lazy: coordinatorDashboardPage },
+      { path: ROUTES.VERIFIER_LOGIN, lazy: verifierLoginPage },
+      { path: ROUTES.VERIFIER_SET_PASSWORD, lazy: verifierSetPasswordPage },
+      { path: ROUTES.VERIFIER, lazy: verifierDashboardPage },
     ],
   },
 

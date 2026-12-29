@@ -21,12 +21,16 @@
 // rejection on a rejected login and took the whole function down with it.
 import nodemailer from "npm:nodemailer@11.4.1";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
+import type { Actor } from "./audit.ts";
 import { FEE_PER_MEMBER, ROUND_2_TEAM_FEE } from "./validation.ts";
 
 export type EmailType =
   | "registration_confirmation"
   | "payment_approved"
   | "payment_rejected"
+  | "payment_correction_requested"
+  | "verifier_invitation"
+  | "verifier_access_reset"
   | "test";
 
 export type EmailLogStatus = "pending" | "sending" | "sent" | "failed";
@@ -59,6 +63,9 @@ export interface SendNotificationArgs {
   text: string;
   /** Extra idempotency component (e.g. payment id). Defaults to "". */
   dedupeKey?: string;
+  /** The signed-in person who clicked Send. */
+  actor: Actor;
+  isResend?: boolean;
 }
 
 export interface SendNotificationResult {
@@ -99,11 +106,12 @@ export function escapeHtml(value: string): string {
 
 const SMTP_TIMEOUT_MS = 15_000;
 
-/** Deliver via Gmail SMTP SSL (smtp.gmail.com:465). Throws on failure. */
+/** Deliver via Gmail SMTP SSL (smtp.gmail.com:465). Returns the
+ * server's answer; throws on failure. */
 export async function sendViaGmail(
   cfg: SmtpConfig,
   msg: EmailMessage,
-): Promise<void> {
+): Promise<string> {
   const transport = nodemailer.createTransport({
     host: "smtp.gmail.com",
     port: 465,
@@ -115,7 +123,7 @@ export async function sendViaGmail(
     socketTimeout: SMTP_TIMEOUT_MS,
   });
   try {
-    await transport.sendMail({
+    const info = await transport.sendMail({
       // Name and address are passed separately so that a participant's name is
       // always quoted/encoded and can never alter the address header.
       from: { name: cfg.fromName, address: cfg.fromEmail },
@@ -124,6 +132,7 @@ export async function sendViaGmail(
       text: msg.text,
       html: msg.html,
     });
+    return String(info.response ?? "");
   } finally {
     transport.close();
   }
@@ -149,6 +158,8 @@ export async function sendNotification(
     html,
     text,
     dedupeKey = "",
+    actor,
+    isResend = false,
   } = args;
 
   const to = recipientEmail.trim().toLowerCase();
@@ -172,6 +183,8 @@ export async function sendNotification(
       subject,
       status: "pending",
       dedupe_key: dedupeKey,
+      is_resend: isResend,
+      ...senderColumns(actor),
     })
     .select("id")
     .single();
@@ -181,8 +194,7 @@ export async function sendNotification(
   if (!logId) {
     // Likely a duplicate. Locate the existing row and decide:
     //   sent             -> skip (never send twice)
-    //   pending/sending  -> skip (already claimed / in flight)
-    //   failed           -> retry it
+    //   anything else    -> attemptSend claims it, unless it is in flight
     let query = admin
       .from("email_logs")
       .select("id, status")
@@ -206,17 +218,19 @@ export async function sendNotification(
         reason: "already_sent",
       };
     }
-    if (existing.data.status !== "failed") {
-      return {
-        status: "skipped",
-        logId: existing.data.id,
-        reason: "already_pending",
-      };
-    }
     logId = existing.data.id;
   }
 
-  return attemptSend(admin, logId!, to, recipientName, subject, html, text);
+  return attemptSend(
+    admin,
+    logId!,
+    actor,
+    to,
+    recipientName,
+    subject,
+    html,
+    text,
+  );
 }
 
 /** Record the outcome of one delivery attempt. */
@@ -242,16 +256,46 @@ async function finishAttempt(
   }
 }
 
+const senderColumns = (actor: Actor) => ({
+  sent_by: actor.id,
+  sent_by_email: actor.email,
+  sent_by_role: actor.role,
+});
+
+/** An attempt that never finished may be taken over after this long. */
+const STALE_MS = 2 * 60_000;
+
 /** Attempt SMTP delivery for an existing email_logs row. */
 async function attemptSend(
   admin: SupabaseClient,
   logId: string,
+  actor: Actor,
   to: string,
   toName: string | null,
   subject: string,
   html: string,
   text: string,
 ): Promise<SendNotificationResult> {
+  // Claim the row, so that two clicks can never send the same email twice.
+  // (Two plain updates: PostgREST does not support "or" filters on updates.)
+  const claimRow = () =>
+    admin
+      .from("email_logs")
+      .update({ status: "sending", last_error: null, ...senderColumns(actor) })
+      .eq("id", logId);
+  let { data: claim, error: claimError } = await claimRow()
+    .in("status", ["pending", "failed"])
+    .select("id");
+  if (!claimError && !claim?.length)
+    ({ data: claim, error: claimError } = await claimRow()
+      .eq("status", "sending")
+      .lt("updated_at", new Date(Date.now() - STALE_MS).toISOString())
+      .select("id"));
+  if (claimError)
+    return { status: "failed", logId, error: "Could not start sending." };
+  if (!claim?.length)
+    return { status: "skipped", logId, reason: "already_pending" };
+
   const cfg = smtpConfig();
   if (!cfg) {
     await finishAttempt(admin, logId, {
@@ -266,13 +310,9 @@ async function attemptSend(
     };
   }
 
-  await admin
-    .from("email_logs")
-    .update({ status: "sending", last_error: null })
-    .eq("id", logId);
-
+  let response: string;
   try {
-    await sendViaGmail(cfg, { to, toName, subject, html, text });
+    response = await sendViaGmail(cfg, { to, toName, subject, html, text });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await finishAttempt(admin, logId, {
@@ -290,19 +330,21 @@ async function attemptSend(
     status: "sent",
     sent_at: new Date().toISOString(),
     last_error: null,
+    provider_response: response.slice(0, 500),
   });
   return { status: "sent", logId };
 }
 
-/** Retry a failed email_logs row (also re-sends with the stored template). */
+/** Retry a failed email_logs row, rebuilt from the current data. */
 export async function retryEmailLog(
   admin: SupabaseClient,
   logId: string,
+  actor: Actor,
 ): Promise<SendNotificationResult> {
   const { data: row, error } = await admin
     .from("email_logs")
     .select(
-      "id, email_type, team_id, team_code, payment_id, recipient_email, recipient_name, subject, status",
+      "id, email_type, team_id, team_code, payment_id, recipient_email, recipient_name, subject, status, created_at",
     )
     .eq("id", logId)
     .maybeSingle();
@@ -311,6 +353,15 @@ export async function retryEmailLog(
   }
   if (row.status === "sent") {
     return { status: "skipped", logId, reason: "already_sent" };
+  }
+
+  if (row.email_type.startsWith("verifier_")) {
+    return {
+      status: "failed",
+      logId,
+      error:
+        "This link has expired. Send a new one from the Payment Verifiers page.",
+    };
   }
 
   const content = await buildTemplateForRow(admin, row);
@@ -326,6 +377,7 @@ export async function retryEmailLog(
   return attemptSend(
     admin,
     logId,
+    actor,
     row.recipient_email,
     row.recipient_name,
     content.subject,
@@ -338,11 +390,13 @@ export async function retryEmailLog(
 /* Templates                                                            */
 /* ------------------------------------------------------------------ */
 
+export const SITE_URL = "https://udbhav-2k27.vercel.app";
+
 const BRAND = {
   eventName: "UDBHAV 2K27",
   college: "SRKR Engineering College",
   club: "SRKR CSI Club",
-  site: "https://udbhav-2k27.vercel.app",
+  site: SITE_URL,
   contact: "srkreccsibody@gmail.com",
 };
 
@@ -379,7 +433,7 @@ function layout(title: string, bodyHtml: string): string {
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#020c09;padding:32px 12px;">
       <tr>
         <td align="center">
-          <table role="presentation" width="620" cellspacing="0" cellpadding="0" style="max-width:620px;background:#041a13;border:1px solid #0f3d2e;border-radius:16px;overflow:hidden;">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="width:100%;max-width:620px;background:#041a13;border:1px solid #0f3d2e;border-radius:16px;overflow:hidden;">
             <tr>
               <td style="padding:28px 32px 8px 32px;">
                 <p style="margin:0;font-size:12px;letter-spacing:3px;color:#6ee7b7;text-transform:uppercase;">${BRAND.eventName}</p>
@@ -394,7 +448,7 @@ function layout(title: string, bodyHtml: string): string {
               </td>
             </tr>
           </table>
-          <p style="margin:16px 0 0 0;font-size:11px;color:#475569;">This is an automated email from ${escapeHtml(BRAND.eventName)}.</p>
+          <p style="margin:16px 0 0 0;font-size:11px;color:#475569;">Sent by the organisers of ${escapeHtml(BRAND.eventName)}.</p>
         </td>
       </tr>
     </table>
@@ -507,15 +561,19 @@ export function paymentApprovedEmail(data: PaymentEmailData): {
     data.round === 2
       ? "Your team's place in Round 2 is now confirmed."
       : "Your team's registration is now confirmed.";
+  const next =
+    data.round === 2
+      ? "The organisers will share the Round 2 schedule and instructions with your team."
+      : `The organisers will share the Round 1 PPT instructions with your team. Teams shortlisted after Round 1 pay ₹${ROUND_2_TEAM_FEE} per team for Round 2.`;
   const subject =
     data.round === 2
-      ? `Round 2 payment approved — ${data.teamCode} · ${BRAND.eventName}`
-      : `Payment approved — ${data.teamCode} is confirmed · ${BRAND.eventName}`;
+      ? `Round 2 payment verified — ${data.teamCode} · ${BRAND.eventName}`
+      : `Payment verified — ${data.teamCode} is confirmed · ${BRAND.eventName}`;
   const amountText = feeText(data.round, data.teamSize, data.amount);
   const html = layout(
     data.round === 2
-      ? "Round 2 payment approved"
-      : "Payment approved — registration confirmed",
+      ? "Round 2 payment verified"
+      : "Payment verified — registration confirmed",
     `<tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
       <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,</p>
       <p style="margin:0 0 12px 0;">Great news! We have verified your payment for <strong>${escapeHtml(BRAND.eventName)}</strong>. ${escapeHtml(outcome)}</p>
@@ -525,11 +583,13 @@ export function paymentApprovedEmail(data: PaymentEmailData): {
       ["Team Name", data.teamName],
       ["Team ID", data.teamCode],
       ["Transaction ID", data.transactionId],
-      ["Amount Paid", amountText],
-      ["Status", "Confirmed"],
+      ["Verified Amount", amountText],
+      ["Payment Status", "Verified"],
     ])}
     <tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
-      <p style="margin:0 0 8px 0;">Our team will share further event updates, schedules and instructions by email. Keep your <strong>Team ID (${escapeHtml(data.teamCode)})</strong> handy.</p>
+      <p style="margin:0 0 8px 0;color:#ecfdf5;font-weight:bold;">What happens next</p>
+      <p style="margin:0 0 8px 0;">${escapeHtml(next)}</p>
+      <p style="margin:0 0 8px 0;">Keep your <strong>Team ID (${escapeHtml(data.teamCode)})</strong> handy.</p>
     </td></tr>`,
   );
   const text = [
@@ -541,10 +601,10 @@ export function paymentApprovedEmail(data: PaymentEmailData): {
     `Team Name: ${data.teamName}`,
     `Team ID: ${data.teamCode}`,
     `Transaction ID: ${data.transactionId}`,
-    `Amount Paid: ${amountText}`,
-    "Status: Confirmed",
+    `Verified Amount: ${amountText}`,
+    "Payment Status: Verified",
     "",
-    "Our team will share further event updates, schedules and instructions by email.",
+    `What happens next: ${next}`,
     "",
     "Warm regards,",
     BRAND.club,
@@ -553,23 +613,32 @@ export function paymentApprovedEmail(data: PaymentEmailData): {
   return { subject, html, text };
 }
 
-export function paymentRejectedEmail(data: PaymentEmailData): {
+/** Rejected, or (with `correction`) corrected payment evidence is needed. */
+export function paymentRejectedEmail(
+  data: PaymentEmailData,
+  correction = false,
+): {
   subject: string;
   html: string;
   text: string;
 } {
+  const problem = correction ? "needs a correction" : "could not be verified";
+  const status = correction ? "Correction required" : "Rejected";
+  const intro = correction
+    ? "we need corrected payment details before we can verify it."
+    : "but we could not verify it at this time.";
+  // The same page takes corrected Round 1 and Round 2 payments.
+  const resubmitUrl = `${SITE_URL}/round-2`;
   const amountText = feeText(data.round, data.teamSize, data.amount);
-  const subject = `${data.round === 2 ? "Round 2 payment" : "Payment"} could not be verified — ${data.teamCode} · ${BRAND.eventName}`;
+  const subject = `${data.round === 2 ? "Round 2 payment" : "Payment"} ${problem} — ${data.teamCode} · ${BRAND.eventName}`;
   const reason =
     data.rejectionReason?.trim() ||
     "The payment details could not be verified.";
   const html = layout(
-    data.round === 2
-      ? "Round 2 payment could not be verified"
-      : "Payment could not be verified",
+    data.round === 2 ? `Round 2 payment ${problem}` : `Payment ${problem}`,
     `<tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
       <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,</p>
-      <p style="margin:0 0 12px 0;">We reviewed the payment submitted for your team in <strong>${escapeHtml(BRAND.eventName)}</strong>, but we could not verify it at this time.</p>
+      <p style="margin:0 0 12px 0;">We reviewed the payment submitted for your team in <strong>${escapeHtml(BRAND.eventName)}</strong>, ${intro.replace(/^we/, "and we")}</p>
     </td></tr>
     ${detailsTable([
       ["Round", ROUND_NAMES[data.round]],
@@ -577,30 +646,30 @@ export function paymentRejectedEmail(data: PaymentEmailData): {
       ["Team ID", data.teamCode],
       ["Transaction ID", data.transactionId],
       ["Amount", amountText],
-      ["Status", "Rejected"],
+      ["Payment Status", status],
     ])}
     <tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
       <p style="margin:0 0 8px 0;color:#ecfdf5;font-weight:bold;">Reason</p>
       <p style="margin:0 0 12px 0;padding:12px 14px;background:#020c09;border:1px solid #7f1d1d;border-radius:10px;color:#fecaca;">${escapeHtml(reason)}</p>
-      <p style="margin:0 0 8px 0;">Please contact us at ${escapeHtml(BRAND.contact)} with your Team ID <strong>${escapeHtml(data.teamCode)}</strong> so we can help resolve this.${data.round === 2 ? " You can submit your Round 2 payment details again on the Round 2 payment page." : ""}</p>
+      <p style="margin:0 0 8px 0;">You can submit your payment details again at <a href="${resubmitUrl}" style="color:#6ee7b7;">${resubmitUrl}</a> with your Team ID <strong>${escapeHtml(data.teamCode)}</strong> and this email address. For help, write to ${escapeHtml(BRAND.contact)}.</p>
     </td></tr>`,
   );
   const text = [
     `Hello ${data.leaderName},`,
     "",
-    `We reviewed the payment submitted for your team in ${BRAND.eventName}, but we could not verify it at this time.`,
+    `We reviewed the payment submitted for your team in ${BRAND.eventName}, ${intro.replace(/^we/, "and we")}`,
     "",
     `Round: ${ROUND_NAMES[data.round]}`,
     `Team Name: ${data.teamName}`,
     `Team ID: ${data.teamCode}`,
     `Transaction ID: ${data.transactionId}`,
     `Amount: ${amountText}`,
-    "Status: Rejected",
+    `Payment Status: ${status}`,
     "",
     "Reason:",
     reason,
     "",
-    `Please contact us at ${BRAND.contact} with your Team ID ${data.teamCode} so we can help resolve this.${data.round === 2 ? " You can submit your Round 2 payment details again on the Round 2 payment page." : ""}`,
+    `You can submit your payment details again at ${resubmitUrl} with your Team ID ${data.teamCode} and this email address. For help, write to ${BRAND.contact}.`,
     "",
     "Warm regards,",
     BRAND.club,
@@ -614,6 +683,7 @@ interface LogRowForTemplate {
   team_id: string | null;
   payment_id: string | null;
   recipient_name: string | null;
+  created_at: string;
 }
 
 /** Rebuild template content for a stored email_logs row (used by retry). */
@@ -654,19 +724,20 @@ async function buildTemplateForRow(
         ? admin
             .from("payments")
             .select(
-              "amount, transaction_id, rejection_reason, round, payment_status",
+              "amount, transaction_id, rejection_reason, round, payment_status, reviewed_at",
             )
             .eq("id", row.payment_id)
             .maybeSingle()
         : Promise.resolve({ data: null }),
     ]);
   if (!team || !leader) return null;
-  // A rejected Round 2 payment can be resubmitted; do not retry a decision
+  // A rejected payment can be resubmitted; do not retry a decision
   // email that no longer matches the payment.
   if (
     row.email_type.startsWith("payment_") &&
     payment &&
-    row.email_type !== `payment_${payment.payment_status}`
+    (row.email_type !== `payment_${payment.payment_status}` ||
+      row.created_at < (payment.reviewed_at ?? ""))
   ) {
     return null;
   }
@@ -694,17 +765,23 @@ async function buildTemplateForRow(
       transactionId: payment?.transaction_id ?? "",
     });
   }
-  if (row.email_type === "payment_rejected") {
-    return paymentRejectedEmail({
-      round: payment?.round === 2 ? 2 : 1,
-      teamSize: Number(team.team_size),
-      leaderName: leader.full_name,
-      teamName: team.team_name,
-      teamCode: team.team_id,
-      amount: payment?.amount != null ? Number(payment.amount) : null,
-      transactionId: payment?.transaction_id ?? "",
-      rejectionReason: payment?.rejection_reason ?? null,
-    });
+  if (
+    row.email_type === "payment_rejected" ||
+    row.email_type === "payment_correction_requested"
+  ) {
+    return paymentRejectedEmail(
+      {
+        round: payment?.round === 2 ? 2 : 1,
+        teamSize: Number(team.team_size),
+        leaderName: leader.full_name,
+        teamName: team.team_name,
+        teamCode: team.team_id,
+        amount: payment?.amount != null ? Number(payment.amount) : null,
+        transactionId: payment?.transaction_id ?? "",
+        rejectionReason: payment?.rejection_reason ?? null,
+      },
+      row.email_type === "payment_correction_requested",
+    );
   }
   return null;
 }
@@ -713,6 +790,7 @@ async function buildTemplateForRow(
 export async function sendTestEmail(
   admin: SupabaseClient,
   recipient: string,
+  actor: Actor,
 ): Promise<SendNotificationResult> {
   const to = recipient.trim().toLowerCase();
   if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(to)) {
@@ -741,5 +819,46 @@ export async function sendTestEmail(
     text: `This is a test email from the ${BRAND.eventName} admin panel. Gmail SMTP delivery is working.`,
     // Unique per call so test emails are not deduplicated against each other.
     dedupeKey: `test:${crypto.randomUUID()}`,
+    actor,
   });
+}
+
+/** Sign-in link for a Payment Verifier. The link itself is never logged. */
+export function verifierAccessEmail(data: {
+  name: string;
+  link: string;
+  invitation: boolean;
+}): { subject: string; html: string; text: string } {
+  const subject = data.invitation
+    ? `You are invited as a Payment Verifier · ${BRAND.eventName}`
+    : `Set a new password · ${BRAND.eventName} Payment Verifier`;
+  const intro = data.invitation
+    ? `You have been invited to verify payments for ${BRAND.eventName}. Set your password to open your dashboard.`
+    : "An organiser sent you this link so that you can set a new password for your Payment Verifier account.";
+  const note =
+    "The link works once and expires. If you did not expect this email, ignore it.";
+  return {
+    subject,
+    html: layout(
+      data.invitation ? "Payment Verifier invitation" : "Set a new password",
+      `<tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
+      <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">${escapeHtml(data.name)}</strong>,</p>
+      <p style="margin:0 0 20px 0;">${escapeHtml(intro)}</p>
+      <p style="margin:0 0 20px 0;"><a href="${escapeHtml(data.link)}" style="display:inline-block;background:#10b981;color:#022c22;font-weight:bold;text-decoration:none;padding:12px 22px;border-radius:10px;">Set password</a></p>
+      <p style="margin:0 0 8px 0;font-size:13px;color:#94a3b8;">${escapeHtml(note)}</p>
+    </td></tr>`,
+    ),
+    text: [
+      `Hello ${data.name},`,
+      "",
+      intro,
+      "",
+      data.link,
+      "",
+      note,
+      "",
+      BRAND.club,
+      BRAND.college,
+    ].join("\n"),
+  };
 }

@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-  CheckCircle2,
-  Clock3,
-  LoaderCircle,
-  Mail,
-  RefreshCw,
-  RotateCcw,
-  Send,
-  XCircle,
-} from "lucide-react";
+import { LoaderCircle, RefreshCw, RotateCcw, Send } from "lucide-react";
 import {
   AdminCard,
   Alert,
@@ -23,13 +14,7 @@ import {
   type EmailLogRow,
   type EmailStats,
 } from "@/lib/adminApi";
-
-const EMAIL_TYPE_LABELS: Record<string, string> = {
-  registration_confirmation: "Registration Confirmation",
-  payment_approved: "Payment Approved",
-  payment_rejected: "Payment Rejected",
-  test: "Test Email",
-};
+import { emailTypeLabel, emailTypeOptions } from "@/lib/adminLabels";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All statuses" },
@@ -41,10 +26,7 @@ const STATUS_OPTIONS = [
 
 const TYPE_OPTIONS = [
   { value: "", label: "All types" },
-  { value: "registration_confirmation", label: "Registration Confirmation" },
-  { value: "payment_approved", label: "Payment Approved" },
-  { value: "payment_rejected", label: "Payment Rejected" },
-  { value: "test", label: "Test Email" },
+  ...emailTypeOptions.map(([value, label]) => ({ value, label })),
 ];
 
 const PAGE_SIZE = 50;
@@ -159,37 +141,20 @@ export function EmailManagementSection() {
         <Alert tone="error">
           Gmail SMTP is not configured. Set the <code>GMAIL_USERNAME</code> and{" "}
           <code>GMAIL_APP_PASSWORD</code> Supabase function secrets, then
-          redeploy <code>submit-registration</code>, <code>admin-payment</code>{" "}
-          and <code>email-admin</code>. Emails will be recorded as{" "}
+          redeploy the Edge Functions. Emails will be recorded as{" "}
           <strong>Failed</strong> until then and can be retried here.
         </Alert>
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total Emails"
-          value={String(stats.total)}
-          icon={Mail}
-          tone="sky"
-        />
-        <StatCard
-          label="Sent"
-          value={String(stats.sent)}
-          icon={CheckCircle2}
-          tone="emerald"
-        />
+        <StatCard label="Total Emails" value={String(stats.total)} />
+        <StatCard label="Sent" value={String(stats.sent)} />
         <StatCard
           label="Pending / Sending"
           value={String(stats.pending + stats.sending)}
-          icon={Clock3}
-          tone="amber"
+          tone="waiting"
         />
-        <StatCard
-          label="Failed"
-          value={String(stats.failed)}
-          icon={XCircle}
-          tone="rose"
-        />
+        <StatCard label="Failed" value={String(stats.failed)} tone="problem" />
       </div>
 
       {error ? <Alert tone="error">{error}</Alert> : null}
@@ -197,7 +162,7 @@ export function EmailManagementSection() {
 
       <AdminCard
         title="Test Email"
-        subtitle="Send a test email to confirm Gmail SMTP delivery works before relying on automated notifications."
+        subtitle="Send a test email to confirm Gmail SMTP delivery works before you email the teams."
       >
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[240px] flex-1">
@@ -234,7 +199,7 @@ export function EmailManagementSection() {
 
       <AdminCard
         title="Email Logs"
-        subtitle="Delivery log for registration confirmations and payment decisions. Failed emails can be retried safely."
+        subtitle="Every email, who sent it and what happened. Emails are sent only when someone clicks Send. A failed email can be retried here."
         actions={
           <button
             type="button"
@@ -327,7 +292,8 @@ export function EmailManagementSection() {
                       ) : null}
                     </td>
                     <td className="py-3 pr-4 text-xs text-slate-300">
-                      {EMAIL_TYPE_LABELS[log.email_type] ?? log.email_type}
+                      {emailTypeLabel(log.email_type)}
+                      {log.is_resend ? " (resent)" : ""}
                     </td>
                     <td className="max-w-[220px] py-3 pr-4 text-xs text-slate-400">
                       {log.subject}
@@ -337,6 +303,11 @@ export function EmailManagementSection() {
                       {log.sent_at ? (
                         <p className="text-[11px] text-slate-500">
                           Sent {formatDateTime(log.sent_at)}
+                        </p>
+                      ) : null}
+                      {log.sent_by_email ? (
+                        <p className="text-[11px] text-slate-500">
+                          by {log.sent_by_email}
                         </p>
                       ) : null}
                     </td>

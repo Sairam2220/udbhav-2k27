@@ -1,29 +1,48 @@
 // UDBHAV 2K27 — coordinator-api Edge Function
-// Restricted gateway for the /task_adder interface. Verifies the caller's
-// Supabase Auth JWT and confirms an ACTIVE coordinators row before doing any
-// work. Coordinators can only submit and manage their OWN pending tasks.
-// They can view (never change) teams in the domains an admin assigned to them.
-// They cannot approve, publish, read other coordinators' tasks, or touch
-// anything outside their own rows.
+// Gateway for the Lab Lead / Tech Lead dashboard (/task_adder). Verifies the
+// caller's Supabase Auth JWT and an ACTIVE coordinators row (the stored name of
+// this role) before doing any work.
+//
+// A lead sees and evaluates only teams in the domains an admin assigned. They
+// never receive contact details, payment data or revenue, and there is no
+// action here that touches payments, settings, accounts or the shortlist.
 //
 // Actions (POST JSON, { action }):
 //   me              — profile + summary counts
-//   teams_list      — teams in the caller's admin-assigned domains (read-only)
+//   teams_list      — teams in the assigned domains with their PPT status
+//   team_details    — one of those teams with its evaluation history
+//   submission_save, submission_url, evaluation_save — PPT & evaluation
+//   analytics       — registration and evaluation numbers of those domains
+//   operations      — technical status and recent errors (read-only)
 //   tasks_list      — only the caller's own tasks
 //   task_create     — submit a new task (status = pending)
 //   task_update     — edit one of the caller's own PENDING tasks
 //   task_withdraw   — withdraw one of the caller's own PENDING tasks
 //   attachment_url  — short-lived signed URL for an attachment on own task
 
+import { recordSignIn, writeAudit, type Actor } from "../_shared/audit.ts";
 import { fetchAll } from "../_shared/db.ts";
+import {
+  handleEvaluationAction,
+  SUBMISSION_COLUMNS,
+} from "../_shared/evaluation.ts";
 import {
   errorResponse,
   forbidden,
   handleOptions,
   jsonResponse,
-  requireCoordinator,
+  requireLead,
   serviceClient,
 } from "../_shared/auth.ts";
+import { monitored } from "../_shared/events.ts";
+import {
+  buildAnalytics,
+  loadDataset,
+  readFilters,
+  registrationStage,
+} from "../_shared/metrics.ts";
+import { loadOperations } from "../_shared/operations.ts";
+import { teamDetails } from "../_shared/teams.ts";
 
 const TASK_BUCKET = "task-attachments";
 const MAX_TASK_BYTES = 15 * 1024 * 1024;
@@ -104,25 +123,25 @@ async function uploadAttachment(
   };
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
 
   const admin = serviceClient();
-  let coord: Awaited<ReturnType<typeof requireCoordinator>>;
+  let coord: Awaited<ReturnType<typeof requireLead>>;
   try {
-    coord = await requireCoordinator(req, admin);
+    coord = await requireLead(req, admin);
   } catch (err) {
     console.error("coordinator-api auth error", err);
-    return errorResponse("Could not verify coordinator access.", 500);
+    return errorResponse("Could not verify Lab Lead / Tech Lead access.", 500);
   }
-  if (!coord) return forbidden("Coordinator access required.");
-
-  // Best-effort last_login_at update.
-  await admin
-    .from("coordinators")
-    .update({ last_login_at: new Date().toISOString() })
-    .eq("id", coord.id);
+  if (!coord) return forbidden("Lab Lead / Tech Lead access required.");
+  const actor: Actor = {
+    id: coord.userId,
+    email: coord.email,
+    role: "lab_tech_lead",
+  };
+  await recordSignIn(admin, actor, coord.token);
 
   let body: Record<string, unknown>;
   try {
@@ -135,8 +154,13 @@ Deno.serve(async (req) => {
   try {
     switch (action) {
       case "me": {
+        // Best-effort: the dashboard calls this once when it opens.
+        await admin
+          .from("lab_tech_leads")
+          .update({ last_login_at: new Date().toISOString() })
+          .eq("id", coord.id);
         const { data, error } = await admin
-          .from("coordinators")
+          .from("lab_tech_leads")
           .select(
             "id, email, full_name, phone, is_active, assigned_domains, created_at",
           )
@@ -146,7 +170,7 @@ Deno.serve(async (req) => {
         const { data: tasks } = await admin
           .from("tasks")
           .select("id, status")
-          .eq("coordinator_id", coord.id);
+          .eq("lead_id", coord.id);
         const list = tasks ?? [];
         return jsonResponse({
           ok: true,
@@ -164,30 +188,81 @@ Deno.serve(async (req) => {
       }
 
       case "teams_list": {
-        // Read-only view of teams in the caller's assigned domains. Contact
-        // details, registration numbers and payment data are not included.
-        const { data: me, error: meErr } = await admin
-          .from("coordinators")
-          .select("assigned_domains")
-          .eq("id", coord.id)
-          .single();
-        if (meErr) return errorResponse("Could not load your domains.", 500);
-        const domains: string[] = me.assigned_domains ?? [];
-        if (domains.length === 0) return jsonResponse({ ok: true, teams: [] });
-        const { data, error } = await fetchAll((from, to) =>
-          admin
-            .from("teams")
-            .select(
-              "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, created_at, team_members(member_number, full_name, year_of_study, branch, college_type, college_name)",
-            )
-            .in("domain_id", domains)
-            .order("created_at", { ascending: false })
-            .order("id")
-            .range(from, to),
+        if (coord.domains.length === 0)
+          return jsonResponse({ ok: true, teams: [] });
+        const { data, error } = await fetchAll<{
+          id: string;
+          team_size: number;
+          registration_status: string;
+          payments: {
+            round: number;
+            payment_status: string;
+            verification_started_at: string | null;
+          }[];
+          team_members: unknown[];
+          [key: string]: unknown;
+        }>(
+          (from, to) =>
+            admin
+              .from("teams")
+              .select(
+                `id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at, team_members(member_number, full_name, year_of_study, branch, college_type, college_name), payments(round, payment_status, verification_started_at), submission:ppt_submissions(${SUBMISSION_COLUMNS})`,
+              )
+              .in("domain_id", coord.domains)
+              .order("created_at", { ascending: false })
+              .order("id")
+              // deno-lint-ignore no-explicit-any
+              .range(from, to) as any,
         );
         if (error) return errorResponse("Could not load teams.", 500);
-        return jsonResponse({ ok: true, teams: data ?? [] });
+        return jsonResponse({
+          ok: true,
+          // The payment only decides the stage; it is not sent to the lead.
+          teams: data.map(({ payments, ...team }) => {
+            const complete = team.team_members.length === team.team_size;
+            return {
+              ...team,
+              complete,
+              stage: registrationStage(
+                team,
+                complete,
+                payments.find((p) => p.round === 1),
+              ),
+            };
+          }),
+        });
       }
+
+      case "team_details":
+        return await teamDetails(admin, s(body.teamId), coord.domains);
+
+      case "submission_save":
+      case "submission_url":
+      case "evaluation_save":
+        return await handleEvaluationAction(admin, actor, coord.domains, body);
+
+      case "analytics": {
+        // Without the payment figures: revenue is for admins only.
+        const { from, to, domain } = readFilters(body.filters);
+        const a = buildAnalytics(await loadDataset(admin, coord.domains), {
+          from,
+          to,
+          domain,
+        });
+        return jsonResponse({
+          ok: true,
+          analytics: {
+            totals: a.totals,
+            registrationTrend: a.registrationTrend,
+            domains: a.domains,
+            problemStatements: a.problemStatements,
+            teamSizes: a.teamSizes,
+          },
+        });
+      }
+
+      case "operations":
+        return jsonResponse({ ok: true, ...(await loadOperations(admin)) });
 
       case "tasks_list": {
         const { data, error } = await admin
@@ -195,7 +270,7 @@ Deno.serve(async (req) => {
           .select(
             "id, task_code, title, description, category, instructions, priority, start_date, end_date, status, rejection_reason, submitted_at, reviewed_at, attachment_name, attachment_path",
           )
-          .eq("coordinator_id", coord.id)
+          .eq("lead_id", coord.id)
           .order("submitted_at", { ascending: false });
         if (error) return errorResponse("Could not load tasks.", 500);
         return jsonResponse({
@@ -254,20 +329,21 @@ Deno.serve(async (req) => {
             end_date: endDate,
             ...attachment,
             status: "pending",
-            source: "coordinator",
-            coordinator_id: coord.id,
+            source: "lab_tech_lead",
+            lead_id: coord.id,
             submitted_by_email: coord.email,
             created_by: coord.userId,
           })
           .select("id, task_code, title, status")
           .single();
         if (error) return errorResponse("Could not submit task.", 500);
+        await writeAudit(admin, actor, "task_submitted", "tasks", row.id);
         await admin.from("task_history").insert({
           task_id: row.id,
           event: "submitted",
           actor_user_id: coord.userId,
           actor_email: coord.email,
-          note: `Submitted by coordinator ${coord.fullName}`,
+          note: `Submitted by Lab Lead / Tech Lead ${coord.fullName}`,
         });
         return jsonResponse({ ok: true, task: row });
       }
@@ -278,10 +354,10 @@ Deno.serve(async (req) => {
         // Ownership + status check (only own PENDING tasks are editable).
         const { data: existing } = await admin
           .from("tasks")
-          .select("id, coordinator_id, status")
+          .select("id, lead_id, status")
           .eq("id", id)
           .maybeSingle();
-        if (!existing || existing.coordinator_id !== coord.id) {
+        if (!existing || existing.lead_id !== coord.id) {
           return errorResponse("Task not found.", 404);
         }
         if (existing.status !== "pending") {
@@ -310,17 +386,18 @@ Deno.serve(async (req) => {
           .from("tasks")
           .update(updates)
           .eq("id", id)
-          .eq("coordinator_id", coord.id)
+          .eq("lead_id", coord.id)
           .eq("status", "pending")
           .select("id, task_code, title, status")
           .single();
         if (error) return errorResponse("Could not update task.", 500);
+        await writeAudit(admin, actor, "task_updated", "tasks", id);
         await admin.from("task_history").insert({
           task_id: id,
           event: "edited",
           actor_user_id: coord.userId,
           actor_email: coord.email,
-          note: "Edited by coordinator",
+          note: "Edited by Lab Lead / Tech Lead",
         });
         return jsonResponse({ ok: true, task: data });
       }
@@ -330,10 +407,10 @@ Deno.serve(async (req) => {
         if (!id) return errorResponse("id is required.", 400);
         const { data: existing } = await admin
           .from("tasks")
-          .select("id, coordinator_id, status")
+          .select("id, lead_id, status")
           .eq("id", id)
           .maybeSingle();
-        if (!existing || existing.coordinator_id !== coord.id) {
+        if (!existing || existing.lead_id !== coord.id) {
           return errorResponse("Task not found.", 404);
         }
         if (existing.status !== "pending") {
@@ -343,15 +420,16 @@ Deno.serve(async (req) => {
           .from("tasks")
           .update({ status: "withdrawn" })
           .eq("id", id)
-          .eq("coordinator_id", coord.id)
+          .eq("lead_id", coord.id)
           .eq("status", "pending");
         if (error) return errorResponse("Could not withdraw task.", 500);
+        await writeAudit(admin, actor, "task_withdrawn", "tasks", id);
         await admin.from("task_history").insert({
           task_id: id,
           event: "withdrawn",
           actor_user_id: coord.userId,
           actor_email: coord.email,
-          note: "Withdrawn by coordinator",
+          note: "Withdrawn by Lab Lead / Tech Lead",
         });
         return jsonResponse({ ok: true });
       }
@@ -360,12 +438,12 @@ Deno.serve(async (req) => {
         const id = s(body.id);
         const { data: existing } = await admin
           .from("tasks")
-          .select("coordinator_id, attachment_path, attachment_name")
+          .select("lead_id, attachment_path, attachment_name")
           .eq("id", id)
           .maybeSingle();
         if (
           !existing ||
-          existing.coordinator_id !== coord.id ||
+          existing.lead_id !== coord.id ||
           !existing.attachment_path
         ) {
           return errorResponse("Attachment not found.", 404);
@@ -389,4 +467,6 @@ Deno.serve(async (req) => {
     console.error("coordinator-api error", err);
     return errorResponse("Unexpected server error.", 500);
   }
-});
+}
+
+Deno.serve(monitored("coordinator-api", handle));

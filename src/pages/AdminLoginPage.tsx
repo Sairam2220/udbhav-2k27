@@ -130,12 +130,21 @@ export function AdminLoginPage() {
           project owner (admin_users allow-list).
         </p>
         <p className="mt-2 text-center text-xs text-slate-600">
-          Event coordinator?{" "}
+          Lab Lead / Tech Lead?{" "}
           <a
             href={ROUTES.TASK_ADDER_LOGIN}
             className="text-slate-400 underline-offset-4 hover:underline"
           >
-            Coordinator sign in
+            Sign in here
+          </a>
+        </p>
+        <p className="mt-2 text-center text-xs text-slate-600">
+          Payment Verifier?{" "}
+          <a
+            href={ROUTES.VERIFIER_LOGIN}
+            className="text-slate-400 underline-offset-4 hover:underline"
+          >
+            Sign in here
           </a>
         </p>
       </div>

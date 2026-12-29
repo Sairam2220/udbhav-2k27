@@ -5,13 +5,21 @@
 // the browser.
 //
 // Actions (POST JSON, { action }):
-//   overview              — dashboard stats
-//   analytics             — domain / PS analytics
-//   export                — CSV data sets
-//   coordinators_list     — list coordinator accounts
-//   coordinator_create    — create auth user + coordinators row
+//   overview              — dashboard metrics (counting rules: metrics.ts)
+//   analytics             — filtered analytics
+//   export                — teams, members, payments and PPT submissions
+//   team_details          — one team with its history
+//   team_shortlist        — add / remove a team on the Round 2 shortlist
+//   submission_save, submission_url, evaluation_save — PPT & evaluation
+//   operations            — technical status and recent errors
+//   report                — build a CSV report (audited)
+//   export_logged         — record a CSV made from a filtered table
+//   coordinators_list     — list Lab Lead / Tech Lead accounts
+//   coordinator_create    — create auth user + lab_tech_leads row
 //   coordinator_update    — rename / activate / deactivate
-//   coordinator_reset     — new password for coordinator auth user
+//   coordinator_reset     — new password for a Lab Lead / Tech Lead
+//   verifiers_list, verifier_invite, verifier_update, verifier_revoke,
+//   verifier_send_link, verifier_activity — Payment Verifier accounts
 //   ppt_list              — list sample PPT records
 //   ppt_upload            — create a new draft record + upload file (base64)
 //   ppt_update            — edit title / description / dates / status actions
@@ -25,10 +33,9 @@
 //   task_attachment_url   — signed URL for a task attachment (admin)
 //   feature_get           — read homepage feature config + resolution
 //   feature_set           — select sample_ppt / tasks / none
-//   audit_list            — recent audit log
+//   audit_list            — audit log with filters
 
 import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
-import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import {
   errorResponse,
   forbidden,
@@ -37,8 +44,31 @@ import {
   requireAdmin,
   serviceClient,
 } from "../_shared/auth.ts";
+import { recordSignIn, writeAudit, type Actor } from "../_shared/audit.ts";
 import { fetchAll, todayInIndia } from "../_shared/db.ts";
-import { triggerN8nEvent } from "../_shared/n8n.ts";
+import {
+  handleEvaluationAction,
+  SUBMISSION_COLUMNS,
+} from "../_shared/evaluation.ts";
+import { monitored } from "../_shared/events.ts";
+import {
+  buildAnalytics,
+  buildMetrics,
+  loadDataset,
+  openDrafts,
+  readFilters,
+  registrationStage,
+  type ReservationRow,
+} from "../_shared/metrics.ts";
+import { loadOperations } from "../_shared/operations.ts";
+import { normalizeTransactionId, paymentChecks } from "../_shared/payments.ts";
+import {
+  buildReport,
+  REPORT_TYPES,
+  type ReportType,
+} from "../_shared/reports.ts";
+import { teamDetails } from "../_shared/teams.ts";
+import { handleVerifierAction } from "../_shared/verifiers.ts";
 
 const PPT_BUCKET = "sample-ppt";
 const TASK_BUCKET = "task-attachments";
@@ -91,24 +121,14 @@ function dateOrNull(v: unknown): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
-async function audit(
+const audit = (
   admin: ReturnType<typeof serviceClient>,
-  actor: { id: string; email: string },
+  actor: Actor,
   action: string,
   entity: string,
   entityId: string | null,
   details: unknown = null,
-) {
-  await admin.from("audit_log").insert({
-    actor_user_id: actor.id,
-    actor_email: actor.email,
-    actor_role: "admin",
-    action,
-    entity,
-    entity_id: entityId,
-    details: details ?? null,
-  });
-}
+) => writeAudit(admin, actor, action, entity, entityId, { details });
 
 /** Public-visibility resolution for the homepage feature slot (shared logic). */
 async function resolveFeature(admin: ReturnType<typeof serviceClient>) {
@@ -163,19 +183,21 @@ async function resolveFeature(admin: ReturnType<typeof serviceClient>) {
   };
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
 
   const admin = serviceClient();
-  let actor: { id: string; email: string } | null;
+  let caller: Awaited<ReturnType<typeof requireAdmin>>;
   try {
-    actor = await requireAdmin(req, admin);
+    caller = await requireAdmin(req, admin);
   } catch (err) {
     console.error("admin-api auth error", err);
     return errorResponse("Could not verify admin access.", 500);
   }
-  if (!actor) return forbidden("Admin access required.");
+  if (!caller) return forbidden("Admin access required.");
+  const actor: Actor = { id: caller.id, email: caller.email, role: "admin" };
+  await recordSignIn(admin, actor, caller.token);
 
   let body: Record<string, unknown>;
   try {
@@ -188,187 +210,158 @@ Deno.serve(async (req) => {
   try {
     switch (action) {
       /* ---------------- overview / analytics / export ---------------- */
-      case "overview": {
-        const [teamsRes, paymentsRes, membersRes] = await Promise.all([
-          fetchAll((a, b) =>
-            admin.from("teams").select("id").order("id").range(a, b),
-          ),
-          fetchAll((a, b) =>
-            admin
-              .from("payments")
-              .select("id, amount, payment_status, round")
-              .order("id")
-              .range(a, b),
-          ),
-          fetchAll((a, b) =>
-            admin.from("team_members").select("id").order("id").range(a, b),
-          ),
-        ]);
-        if (teamsRes.error || paymentsRes.error || membersRes.error) {
-          return errorResponse("Could not load overview.", 500);
-        }
-        const teams = teamsRes.data ?? [];
-        const payments = paymentsRes.data ?? [];
-        const members = membersRes.data ?? [];
-        const approved = payments.filter(
-          (p) => p.payment_status === "approved",
-        );
-        const revenueOf = (round: number) =>
-          approved
-            .filter((p) => p.round === round)
-            .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
-        const round1Revenue = revenueOf(1);
-        const round2Revenue = revenueOf(2);
+      case "overview":
         return jsonResponse({
           ok: true,
-          stats: {
-            totalTeams: teams.length,
-            totalParticipants: members.length,
-            pendingPayments: payments.filter(
-              (p) =>
-                p.payment_status === "pending" ||
-                p.payment_status === "under_review",
-            ).length,
-            approvedPayments: approved.length,
-            rejectedPayments: payments.filter(
-              (p) => p.payment_status === "rejected",
-            ).length,
-            round1Revenue,
-            round2Revenue,
-            totalRevenue: round1Revenue + round2Revenue,
-          },
+          metrics: buildMetrics(await loadDataset(admin)),
         });
+
+      case "analytics":
+        return jsonResponse({
+          ok: true,
+          analytics: buildAnalytics(
+            await loadDataset(admin),
+            readFilters(body.filters),
+          ),
+        });
+
+      case "operations":
+        return jsonResponse({ ok: true, ...(await loadOperations(admin)) });
+
+      case "team_details":
+        return await teamDetails(admin, s(body.teamId), null);
+
+      case "submission_save":
+      case "submission_url":
+      case "evaluation_save":
+        return await handleEvaluationAction(admin, actor, null, body);
+
+      case "report": {
+        const type = s(body.type) as ReportType;
+        if (!REPORT_TYPES.includes(type))
+          return errorResponse("Unknown report.", 422);
+        const range = readFilters(body.filters);
+        const report = await buildReport(admin, type, range);
+        await audit(admin, actor, "report_exported", "reports", type, {
+          rows: report.rows.length,
+          from: range.from,
+          to: range.to,
+        });
+        return jsonResponse({ ok: true, ...report });
       }
 
-      case "analytics": {
-        const [teamsRes, paymentsRes, membersRes] = await Promise.all([
-          fetchAll((a, b) =>
-            admin
-              .from("teams")
-              .select("id, domain_id, problem_statement_id")
-              .order("id")
-              .range(a, b),
-          ),
-          fetchAll((a, b) =>
-            admin
-              .from("payments")
-              .select("team_id, amount, payment_status")
-              .eq("round", 1)
-              .order("id")
-              .range(a, b),
-          ),
-          fetchAll((a, b) =>
-            admin
-              .from("team_members")
-              .select("team_id")
-              .order("id")
-              .range(a, b),
-          ),
-        ]);
-        if (teamsRes.error || paymentsRes.error || membersRes.error) {
-          return errorResponse("Could not load analytics.", 500);
-        }
-        const teams = teamsRes.data ?? [];
-        const payments = paymentsRes.data ?? [];
-        const members = membersRes.data ?? [];
-        const payByTeam = new Map<
-          string,
-          { payment_status: string; amount: number }
-        >();
-        for (const p of payments)
-          payByTeam.set(p.team_id as string, {
-            payment_status: p.payment_status as string,
-            amount: Number(p.amount ?? 0),
-          });
-        const participantsByTeam = new Map<string, number>();
-        for (const m of members)
-          participantsByTeam.set(
-            m.team_id as string,
-            (participantsByTeam.get(m.team_id as string) ?? 0) + 1,
-          );
-
-        const domains = new Map<
-          string,
-          {
-            domainId: string;
-            teams: number;
-            participants: number;
-            approvedTeams: number;
-          }
-        >();
-        const ps = new Map<
-          string,
-          { psId: string; domainId: string; teams: number }
-        >();
-        for (const t of teams) {
-          const d = domains.get(t.domain_id) ?? {
-            domainId: t.domain_id,
-            teams: 0,
-            participants: 0,
-            approvedTeams: 0,
-          };
-          d.teams += 1;
-          d.participants += participantsByTeam.get(t.id as string) ?? 0;
-          if (payByTeam.get(t.id as string)?.payment_status === "approved")
-            d.approvedTeams += 1;
-          domains.set(t.domain_id, d);
-          const p = ps.get(t.problem_statement_id) ?? {
-            psId: t.problem_statement_id,
-            domainId: t.domain_id,
-            teams: 0,
-          };
-          p.teams += 1;
-          ps.set(t.problem_statement_id, p);
-        }
-        return jsonResponse({
-          ok: true,
-          domainAnalytics: Array.from(domains.values()).sort(
-            (a, b) => b.teams - a.teams,
-          ),
-          problemStatementAnalytics: Array.from(ps.values()).sort(
-            (a, b) => b.teams - a.teams,
-          ),
-        });
+      case "export_logged": {
+        await audit(
+          admin,
+          actor,
+          "table_exported",
+          "reports",
+          s(body.name).slice(0, 80),
+          { rows: Number(body.rows) || 0 },
+        );
+        return jsonResponse({ ok: true });
       }
 
       case "export": {
-        const [teamsRes, membersRes, paymentsRes] = await Promise.all([
-          fetchAll((a, b) =>
-            admin
-              .from("teams")
-              .select(
-                "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
-              )
-              .order("created_at", { ascending: false })
-              .order("id")
-              .range(a, b),
-          ),
-          fetchAll((a, b) =>
-            admin
-              .from("team_members")
-              .select("*")
-              .order("member_number", { ascending: true })
-              .order("id")
-              .range(a, b),
-          ),
-          fetchAll((a, b) =>
-            admin
-              .from("payments")
-              .select(
-                "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, created_at",
-              )
-              .order("id")
-              .range(a, b),
-          ),
-        ]);
-        if (teamsRes.error || membersRes.error || paymentsRes.error) {
+        const [teamsRes, membersRes, paymentsRes, pptRes, draftsRes] =
+          await Promise.all([
+            fetchAll((a, b) =>
+              admin
+                .from("teams")
+                .select(
+                  "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
+                )
+                .order("created_at", { ascending: false })
+                .order("id")
+                .range(a, b),
+            ),
+            fetchAll((a, b) =>
+              admin
+                .from("team_members")
+                .select("*")
+                .order("member_number", { ascending: true })
+                .order("id")
+                .range(a, b),
+            ),
+            fetchAll((a, b) =>
+              admin
+                .from("payments")
+                .select(
+                  "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, submitted_at, verification_started_at, received_amount, received_on, created_at",
+                )
+                .order("id")
+                .range(a, b),
+            ),
+            fetchAll((a, b) =>
+              admin
+                .from("ppt_submissions")
+                .select(SUBMISSION_COLUMNS)
+                .order("team_id")
+                .range(a, b),
+            ),
+            fetchAll<ReservationRow>((a, b) =>
+              admin
+                .from("team_id_reservations")
+                .select(
+                  "team_id, team_name, team_size, created_at, expires_at, used_at",
+                )
+                .is("used_at", null)
+                .order("team_id")
+                .range(a, b),
+            ),
+          ]);
+        if (
+          teamsRes.error ||
+          membersRes.error ||
+          paymentsRes.error ||
+          pptRes.error ||
+          draftsRes.error
+        ) {
           return errorResponse("Could not export data.", 500);
+        }
+        const memberCount = new Map<string, number>();
+        for (const m of membersRes.data)
+          memberCount.set(m.team_id, (memberCount.get(m.team_id) ?? 0) + 1);
+        const teamById = new Map(teamsRes.data.map((t) => [t.id, t]));
+        const round1 = new Map(
+          paymentsRes.data
+            .filter((p) => p.round === 1)
+            .map((p) => [p.team_id, p]),
+        );
+        const sameTransaction = new Map<string, typeof paymentsRes.data>();
+        for (const p of paymentsRes.data) {
+          const key = normalizeTransactionId(p.transaction_id);
+          sameTransaction.set(key, [...(sameTransaction.get(key) ?? []), p]);
         }
         return jsonResponse({
           ok: true,
-          teams: teamsRes.data ?? [],
-          members: membersRes.data ?? [],
-          payments: paymentsRes.data ?? [],
+          teams: teamsRes.data.map((t) => {
+            const complete = memberCount.get(t.id) === t.team_size;
+            return {
+              ...t,
+              complete,
+              stage: registrationStage(t, complete, round1.get(t.id)),
+            };
+          }),
+          members: membersRes.data,
+          payments: paymentsRes.data.map((p) => ({
+            ...p,
+            warnings: paymentChecks({
+              payment: p,
+              team: teamById.get(p.team_id),
+              memberCount: memberCount.get(p.team_id) ?? 0,
+              duplicates: sameTransaction
+                .get(normalizeTransactionId(p.transaction_id))!
+                .filter((other) => other.id !== p.id)
+                .map((other) => teamById.get(other.team_id)?.team_id ?? "—"),
+            }).filter((c) => c.status !== "pass"),
+          })),
+          submissions: pptRes.data,
+          // Started on the website but never submitted.
+          drafts: openDrafts({
+            reservations: draftsRes.data,
+            teams: teamsRes.data,
+          }),
         });
       }
 
@@ -407,26 +400,32 @@ Deno.serve(async (req) => {
             "Approve the team's Round 1 payment before shortlisting it.",
             409,
           );
-        await audit(
+        await writeAudit(
           admin,
           actor,
           body.shortlisted ? "team_shortlisted" : "team_shortlist_removed",
           "teams",
           id,
-          { team_id: data.team_id },
+          {
+            teamRef: id,
+            details: { team_id: data.team_id },
+            previous: { shortlisted: !body.shortlisted },
+            next: { shortlisted: body.shortlisted },
+          },
         );
         return jsonResponse({ ok: true, team: data });
       }
 
-      /* ---------------- coordinators ---------------- */
+      /* ---------------- Lab Leads / Tech Leads (lab_tech_leads table) ---------------- */
       case "coordinators_list": {
         const { data, error } = await admin
-          .from("coordinators")
+          .from("lab_tech_leads")
           .select(
             "id, user_id, email, full_name, phone, is_active, assigned_domains, created_at, last_login_at, deactivated_at",
           )
           .order("created_at", { ascending: false });
-        if (error) return errorResponse("Could not load coordinators.", 500);
+        if (error)
+          return errorResponse("Could not load Lab Leads / Tech Leads.", 500);
         return jsonResponse({ ok: true, coordinators: data ?? [] });
       }
 
@@ -447,16 +446,17 @@ Deno.serve(async (req) => {
             email,
             password,
             email_confirm: true,
-            user_metadata: { role: "coordinator", full_name: fullName },
+            user_metadata: { role: "lab_tech_lead", full_name: fullName },
           });
         if (createErr || !created.user) {
           return errorResponse(
-            createErr?.message ?? "Could not create coordinator account.",
+            createErr?.message ??
+              "Could not create the Lab Lead / Tech Lead account.",
             400,
           );
         }
         const { data: row, error: rowErr } = await admin
-          .from("coordinators")
+          .from("lab_tech_leads")
           .insert({
             user_id: created.user.id,
             email,
@@ -471,16 +471,11 @@ Deno.serve(async (req) => {
         if (rowErr) {
           // roll back the auth user so no orphan account remains
           await admin.auth.admin.deleteUser(created.user.id);
-          return errorResponse("Could not save coordinator.", 500);
+          return errorResponse("Could not save the Lab Lead / Tech Lead.", 500);
         }
-        await audit(
-          admin,
-          actor,
-          "coordinator_created",
-          "coordinators",
-          row.id,
-          { email },
-        );
+        await audit(admin, actor, "lead_created", "lab_tech_leads", row.id, {
+          email,
+        });
         return jsonResponse({ ok: true, coordinator: row });
       }
 
@@ -509,23 +504,36 @@ Deno.serve(async (req) => {
         }
         if (Object.keys(updates).length === 0)
           return errorResponse("Nothing to update.", 400);
+        const columns = Object.keys(updates);
+        const { data: before } = await admin
+          .from("lab_tech_leads")
+          .select("email, full_name, phone, is_active, assigned_domains")
+          .eq("id", id)
+          .maybeSingle();
+        if (!before)
+          return errorResponse("Lab Lead / Tech Lead not found.", 404);
         const { data, error } = await admin
-          .from("coordinators")
+          .from("lab_tech_leads")
           .update(updates)
           .eq("id", id)
           .select(
             "id, user_id, email, full_name, phone, is_active, assigned_domains, created_at, deactivated_at",
           )
           .single();
-        if (error) return errorResponse("Could not update coordinator.", 500);
-        await audit(
-          admin,
-          actor,
-          "coordinator_updated",
-          "coordinators",
-          id,
-          updates,
-        );
+        if (error)
+          return errorResponse(
+            "Could not update the Lab Lead / Tech Lead.",
+            500,
+          );
+        await writeAudit(admin, actor, "lead_updated", "lab_tech_leads", id, {
+          details: { email: before.email },
+          previous: Object.fromEntries(
+            Object.entries(before).filter(([key]) => columns.includes(key)),
+          ),
+          next: Object.fromEntries(
+            Object.entries(updates).filter(([key]) => key in before),
+          ),
+        });
         return jsonResponse({ ok: true, coordinator: data });
       }
 
@@ -536,25 +544,28 @@ Deno.serve(async (req) => {
         if (password.length < 8)
           return errorResponse("Password must be at least 8 characters.", 422);
         const { data: row } = await admin
-          .from("coordinators")
+          .from("lab_tech_leads")
           .select("user_id")
           .eq("id", id)
           .maybeSingle();
         if (!row?.user_id)
-          return errorResponse("Coordinator account not found.", 404);
+          return errorResponse("Lab Lead / Tech Lead account not found.", 404);
         const { error } = await admin.auth.admin.updateUserById(row.user_id, {
           password,
         });
         if (error) return errorResponse("Could not reset password.", 500);
-        await audit(
-          admin,
-          actor,
-          "coordinator_password_reset",
-          "coordinators",
-          id,
-        );
+        await audit(admin, actor, "lead_password_reset", "lab_tech_leads", id);
         return jsonResponse({ ok: true });
       }
+
+      /* ---------------- Payment Verifiers ---------------- */
+      case "verifiers_list":
+      case "verifier_invite":
+      case "verifier_update":
+      case "verifier_revoke":
+      case "verifier_send_link":
+      case "verifier_activity":
+        return await handleVerifierAction(admin, actor, body);
 
       /* ---------------- sample PPT ---------------- */
       case "ppt_list": {
@@ -808,7 +819,7 @@ Deno.serve(async (req) => {
         const [tasksRes, historyRes] = await Promise.all([
           admin
             .from("tasks")
-            .select("*, coordinators ( id, full_name, email )")
+            .select("*, lead:lab_tech_leads ( id, full_name, email )")
             .order("submitted_at", { ascending: false }),
           admin
             .from("task_history")
@@ -1129,15 +1140,44 @@ Deno.serve(async (req) => {
 
       /* ---------------- audit ---------------- */
       case "audit_list": {
-        const { data, error } = await admin
+        const pageSize = 50;
+        const page = Math.max(1, Math.floor(Number(body.page)) || 1);
+        const { from, to } = readFilters(body);
+        const role = s(body.role);
+        const search = s(body.search).replace(/[%_,()"\\]/g, "");
+        let query = admin
           .from("audit_log")
           .select(
-            "id, actor_email, actor_role, action, entity, entity_id, details, created_at",
+            "id, actor_email, actor_role, action, entity, entity_id, details, previous_value, new_value, created_at",
+            { count: "exact" },
           )
           .order("created_at", { ascending: false })
-          .limit(100);
+          .order("id");
+        if (
+          ["admin", "lab_tech_lead", "payment_verifier", "system"].includes(
+            role,
+          )
+        )
+          query = query.eq("actor_role", role);
+        if (s(body.entity)) query = query.eq("entity", s(body.entity));
+        if (from) query = query.gte("created_at", `${from}T00:00:00+05:30`);
+        if (to) query = query.lte("created_at", `${to}T23:59:59.999+05:30`);
+        if (search)
+          query = query.or(
+            `actor_email.ilike.%${search}%,action.ilike.%${search.replace(/ /g, "_")}%,entity_id.ilike.%${search}%,details->>team_id.ilike.%${search}%`,
+          );
+        const { data, error, count } = await query.range(
+          (page - 1) * pageSize,
+          page * pageSize - 1,
+        );
         if (error) return errorResponse("Could not load audit log.", 500);
-        return jsonResponse({ ok: true, entries: data ?? [] });
+        return jsonResponse({
+          ok: true,
+          entries: data ?? [],
+          total: count ?? 0,
+          page,
+          pageSize,
+        });
       }
 
       default:
@@ -1147,4 +1187,6 @@ Deno.serve(async (req) => {
     console.error("admin-api error", err);
     return errorResponse("Unexpected server error.", 500);
   }
-});
+}
+
+Deno.serve(monitored("admin-api", handle));

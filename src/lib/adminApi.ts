@@ -59,15 +59,124 @@ async function invoke<T>(
 /* Shared types                                                        */
 /* ------------------------------------------------------------------ */
 
-export interface AdminOverviewStats {
-  totalTeams: number;
-  totalParticipants: number;
-  pendingPayments: number;
-  approvedPayments: number;
-  rejectedPayments: number;
-  round1Revenue: number;
-  round2Revenue: number;
-  totalRevenue: number;
+/** Registration lifecycle, worked out on the server from the stored statuses. */
+export type Stage =
+  | "DRAFT"
+  | "INCOMPLETE"
+  | "PENDING_PAYMENT"
+  | "PAYMENT_SUBMITTED"
+  | "UNDER_VERIFICATION"
+  | "PAYMENT_VERIFIED"
+  | "PAYMENT_REJECTED"
+  | "CORRECTION_REQUIRED"
+  | "EXPIRED"
+  | "CONFIRMED";
+
+/** Dashboard numbers; the counting rules are in _shared/metrics.ts. */
+export interface AdminMetrics {
+  registration: {
+    started: number;
+    complete: number;
+    incomplete: number;
+    confirmed: number;
+    confirmedParticipants: number;
+    expired: number;
+    averageTeamSize: number | null;
+    stages: Record<Stage, number>;
+  };
+  payments: {
+    submitted: number;
+    pendingVerification: number;
+    /** Opened by a reviewer, not decided. Part of pendingVerification. */
+    underReview: number;
+    correctionRequested: number;
+    verified: number;
+    rejected: number;
+    round1Revenue: number;
+    round2Revenue: number;
+    verifiedRevenue: number;
+    unverifiedAmount: number;
+    rejectedAmount: number;
+  };
+  emails: { sent: number; failed: number };
+  evaluation: {
+    received: number;
+    pending: number;
+    completed: number;
+    recommended: number;
+    shortlisted: number;
+  };
+}
+
+export interface AnalyticsFilters {
+  from?: string;
+  to?: string;
+  round?: 1 | 2;
+  domain?: string;
+  paymentStatus?: string;
+  stage?: string;
+  /** Email of the reviewer. */
+  verifier?: string;
+}
+export interface DomainProgress {
+  domainId: string;
+  teams: number;
+  confirmed: number;
+  participants: number;
+  pptReceived: number;
+  pptPending: number;
+  notStarted: number;
+  inReview: number;
+  completed: number;
+  recommended: number;
+  shortlisted: number;
+}
+/** What a Lab Lead / Tech Lead receives: no payment figures. */
+export interface LeadAnalyticsData {
+  totals: {
+    started: number;
+    submitted: number;
+    confirmed: number;
+    unconfirmed: number;
+    participants: number;
+  };
+  registrationTrend: { date: string; submitted: number; confirmed: number }[];
+  domains: DomainProgress[];
+  problemStatements: { psId: string; teams: number }[];
+  teamSizes: { size: number; teams: number }[];
+}
+export interface AdminAnalyticsData extends LeadAnalyticsData {
+  rounds: { round: number; teams: number; confirmed: number }[];
+  funnel: { label: string; count: number }[];
+  incomplete: { label: string; count: number }[];
+  deadline: { at: string; daysLeft: number; submittedLast7Days: number };
+  revenueTrend: { date: string; round1: number; round2: number }[];
+  revenue: { round1: number; round2: number };
+  verificationTrend: {
+    date: string;
+    approved: number;
+    rejected: number;
+    correction_requested: number;
+  }[];
+  ageing: { label: string; count: number; amount: number }[];
+  rejectionReasons: { reason: string; count: number }[];
+  turnaround: {
+    decisions: number;
+    medianHours: number | null;
+    averageHours: number | null;
+  };
+  paymentComparison: { label: string; count: number; amount: number }[];
+  successRatio: number | null;
+  reviewerActivity: {
+    email: string;
+    open: number;
+    approved: number;
+    rejected: number;
+    corrections: number;
+  }[];
+  emailTrend: { date: string; sent: number; failed: number }[];
+  leadActivity: { email: string; actions: number; last: string }[];
+  incidentTrend: { date: string; error: number; warning: number }[];
 }
 
 export interface AdminTeamRow {
@@ -81,6 +190,19 @@ export interface AdminTeamRow {
   /** Set when the team is shortlisted for Round 2. */
   shortlisted_at: string | null;
   created_at: string;
+  /** Every member of the chosen team size is registered. */
+  complete: boolean;
+  stage: Stage;
+}
+
+/** Started on the website but never submitted. */
+export interface DraftRow {
+  team_id: string;
+  team_name: string;
+  team_size: number;
+  created_at: string;
+  expires_at: string;
+  stage: "DRAFT" | "EXPIRED";
 }
 
 export interface AdminMemberRow {
@@ -108,8 +230,187 @@ export interface AdminPaymentRow {
   payment_status: string;
   rejection_reason: string | null;
   reviewed_at: string | null;
+  submitted_at: string | null;
+  verification_started_at: string | null;
+  received_amount: number | null;
+  received_on: string | null;
   created_at: string;
+  /** Checks that did not pass. */
+  warnings: PaymentCheck[];
 }
+
+export interface PaymentCheck {
+  id: string;
+  label: string;
+  status: "pass" | "warning" | "fail";
+  detail: string;
+}
+
+export type EvaluationStatus = "not_started" | "in_review" | "completed";
+export interface SubmissionRow {
+  team_id: string;
+  file_name: string | null;
+  file_size: number | null;
+  external_url: string | null;
+  submitted_at: string;
+  recorded_by_email: string | null;
+  evaluation_status: EvaluationStatus;
+  score: number | null;
+  recommended: boolean | null;
+  evaluation_notes: string | null;
+  evaluated_by_email: string | null;
+  evaluated_at: string | null;
+}
+
+export interface AdminData {
+  teams: AdminTeamRow[];
+  members: AdminMemberRow[];
+  payments: AdminPaymentRow[];
+  submissions: SubmissionRow[];
+  drafts: DraftRow[];
+}
+
+/** Whether the team was emailed about the payment's current decision. */
+export interface EmailState {
+  status: "not_due" | "not_sent" | "sending" | "sent" | "failed";
+  type: EmailType | null;
+  sentAt: string | null;
+  sentBy: string | null;
+  recipient: string | null;
+  error: string | null;
+  count: number;
+}
+
+interface ReviewerColumns {
+  has_screenshot: boolean;
+  verification_started_email: string | null;
+  reviewed_by_email: string | null;
+  reviewed_by_role: string | null;
+}
+export interface QueueRow
+  extends
+    Omit<AdminPaymentRow, "screenshot_path" | "submitted_at">,
+    ReviewerColumns {
+  submitted_at: string;
+  team_code: string | null;
+  team_name: string | null;
+  leader_name: string | null;
+  leader_email: string | null;
+  member_count: number;
+  expected_amount: number;
+  email: EmailState;
+}
+
+export interface PaymentEmail {
+  type: EmailType;
+  recipient: string;
+  recipientName: string;
+  subject: string;
+  html: string;
+}
+
+export interface VerifierRow {
+  id: string;
+  email: string;
+  full_name: string;
+  is_active: boolean;
+  revoked_at: string | null;
+  invited_at: string | null;
+  accepted_at: string | null;
+  last_login_at: string | null;
+  created_at: string;
+  stats: {
+    underReview: number;
+    verified: number;
+    rejected: number;
+    corrections: number;
+    emailsSent: number;
+    lastActivity: string | null;
+  };
+}
+
+export interface PaymentDetails {
+  payment: Omit<AdminPaymentRow, "warnings" | "screenshot_path"> &
+    ReviewerColumns & {
+      receipt_confirmed_at: string | null;
+    };
+  team: AdminTeamRow & {
+    member_count: number;
+    leader?: { full_name: string; email: string; phone: string | null };
+  };
+  members: Pick<
+    AdminMemberRow,
+    | "member_number"
+    | "full_name"
+    | "year_of_study"
+    | "branch"
+    | "college_type"
+    | "college_name"
+  >[];
+  email: EmailState;
+  expectedAmount: number;
+  checks: PaymentCheck[];
+  reasonCodes: string[];
+  history: AuditEntry[];
+}
+
+export interface TeamDetailsData {
+  team: AdminTeamRow & { first_year_team: boolean };
+  /** Leads receive members without contact details. */
+  members: (Omit<
+    AdminMemberRow,
+    | "id"
+    | "team_id"
+    | "registration_number"
+    | "email"
+    | "whatsapp_mobile_number"
+    | "alternate_mobile_number"
+  > &
+    Partial<AdminMemberRow>)[];
+  payments: Omit<AdminPaymentRow, "warnings">[];
+  submission: SubmissionRow | null;
+  timeline: AuditEntry[];
+}
+
+export type Health = "healthy" | "warning" | "failed";
+export interface OperationsData {
+  checkedAt: string;
+  services: ServiceCheck[];
+  functions: ServiceCheck[];
+  errors24h: number;
+  eventsAvailable: boolean;
+  events: {
+    id: string;
+    source: string;
+    level: "warning" | "error";
+    message: string;
+    status_code: number | null;
+    created_at: string;
+  }[];
+  storage: { bucket: string; files: number; bytes: number }[];
+  email: Record<"pending" | "sending" | "sent" | "failed", number | null>;
+  emailFailures: {
+    id: string;
+    email_type: string;
+    team_code: string | null;
+    last_error: string | null;
+    updated_at: string;
+  }[];
+  certificates: Record<
+    "pending" | "generated" | "failed" | "emailed" | "emailFailed",
+    number | null
+  >;
+  ppt: { received: number | null; uploaded: number | null };
+}
+export interface ServiceCheck {
+  id: string;
+  label: string;
+  status: Health;
+  detail: string;
+  latencyMs?: number;
+}
+
+export type ReportCell = string | number | null;
 
 /** One round's payments, keyed by team. */
 export function paymentsByTeam(
@@ -121,18 +422,7 @@ export function paymentsByTeam(
   );
 }
 
-export interface DomainAnalyticsRow {
-  domainId: string;
-  teams: number;
-  participants: number;
-  approvedTeams: number;
-}
-export interface PsAnalyticsRow {
-  psId: string;
-  domainId: string;
-  teams: number;
-}
-
+/** A Lab Lead / Tech Lead account (stored in the lab_tech_leads table). */
 export interface CoordinatorRow {
   id: string;
   user_id: string | null;
@@ -140,7 +430,7 @@ export interface CoordinatorRow {
   full_name: string;
   phone: string | null;
   is_active: boolean;
-  /** Domains whose teams this coordinator may view. */
+  /** Domains whose teams this lead may view and evaluate. */
   assigned_domains: string[];
   created_at: string;
   last_login_at: string | null;
@@ -191,14 +481,14 @@ export interface AdminTaskRow {
   attachment_path: string | null;
   attachment_name: string | null;
   status: TaskStatus;
-  source: "coordinator" | "admin";
-  coordinator_id: string | null;
+  source: "lab_tech_lead" | "admin";
+  lead_id: string | null;
   submitted_by_email: string | null;
   submitted_at: string;
   reviewed_by_email: string | null;
   reviewed_at: string | null;
   rejection_reason: string | null;
-  coordinators?: { id: string; full_name: string; email: string } | null;
+  lead?: { id: string; full_name: string; email: string } | null;
   history?: TaskHistoryRow[];
 }
 
@@ -235,7 +525,9 @@ export interface AuditEntry {
   action: string;
   entity: string;
   entity_id: string | null;
-  details: unknown;
+  details: Record<string, unknown> | null;
+  previous_value: Record<string, unknown> | null;
+  new_value: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -279,25 +571,180 @@ export interface EligibleParticipant {
 /* Admin API                                                           */
 /* ------------------------------------------------------------------ */
 
+/** Team details and PPT evaluation: same actions for admins and leads. */
+export interface EvaluationApi {
+  teamDetails: (teamId: string) => Promise<ApiResult<TeamDetailsData>>;
+  submissionSave: (payload: {
+    teamId: string;
+    fileName?: string;
+    fileBase64?: string;
+    externalUrl?: string;
+  }) => Promise<ApiResult<{ submission: SubmissionRow }>>;
+  submissionUrl: (teamId: string) => Promise<ApiResult<{ url: string }>>;
+  evaluationSave: (payload: {
+    teamId: string;
+    status: EvaluationStatus;
+    score: number | null;
+    recommended: boolean | null;
+    notes: string;
+  }) => Promise<ApiResult<{ submission: SubmissionRow }>>;
+}
+const evaluationApi = (fn: "admin-api" | "coordinator-api"): EvaluationApi => ({
+  teamDetails: (teamId) => invoke(fn, { action: "team_details", teamId }),
+  submissionSave: (payload) =>
+    invoke(fn, { action: "submission_save", ...payload }),
+  submissionUrl: (teamId) => invoke(fn, { action: "submission_url", teamId }),
+  evaluationSave: (payload) =>
+    invoke(fn, { action: "evaluation_save", ...payload }),
+});
+
+/** Payment verification, for Admins and Payment Verifiers. */
+export const paymentApi = {
+  me: () =>
+    invoke<{ role: "admin" | "payment_verifier"; fullName: string | null }>(
+      "admin-payment",
+      { action: "me" },
+    ),
+  queue: () =>
+    invoke<{ payments: QueueRow[] }>("admin-payment", { action: "queue" }),
+  activity: (page: number) =>
+    invoke<{ entries: AuditEntry[]; total: number; pageSize: number }>(
+      "admin-payment",
+      { action: "activity", page },
+    ),
+  emailHistory: (params: { page: number; status?: string; search?: string }) =>
+    invoke<{ emails: EmailLogRow[]; total: number; pageSize: number }>(
+      "admin-payment",
+      { action: "email_history", ...params },
+    ),
+  emailPreview: (paymentId: string) =>
+    invoke<{ state: EmailState; email: PaymentEmail }>("admin-payment", {
+      action: "email_preview",
+      paymentId,
+    }),
+  /** Sends one email. The server refuses if the preview is out of date. */
+  sendEmail: (paymentId: string, email: PaymentEmail, resend: boolean) =>
+    invoke<{ state: EmailState }>("admin-payment", {
+      action: "send_email",
+      paymentId,
+      emailType: email.type,
+      recipient: email.recipient,
+      resend,
+    }),
+  /** Admin only: take the decision back. */
+  reopen: (paymentId: string, overrideReason: string) =>
+    invoke<{ paymentStatus: string }>("admin-payment", {
+      action: "reopen",
+      paymentId,
+      overrideReason,
+    }),
+  details: (paymentId: string) =>
+    invoke<PaymentDetails>("admin-payment", { action: "details", paymentId }),
+  screenshotUrl: (paymentId: string) =>
+    invoke<{ url: string }>("admin-payment", {
+      action: "screenshot_url",
+      paymentId,
+    }),
+  addNote: (paymentId: string, note: string) =>
+    invoke<Record<string, unknown>>("admin-payment", {
+      action: "add_note",
+      paymentId,
+      note,
+    }),
+  /** `overrideReason` (admin only) replaces an existing decision. */
+  approve: (
+    paymentId: string,
+    receivedAmount: number,
+    receivedOn: string,
+    overrideReason?: string,
+  ) =>
+    invoke<{ paymentStatus: string; registrationStatus: string }>(
+      "admin-payment",
+      {
+        action: "approve",
+        paymentId,
+        receiptConfirmed: true,
+        receivedAmount,
+        receivedOn,
+        overrideReason,
+      },
+    ),
+  decline: (
+    action: "reject" | "request_correction",
+    paymentId: string,
+    reason: string,
+    reasonCode: string,
+    overrideReason?: string,
+  ) =>
+    invoke<{ paymentStatus: string; registrationStatus: string }>(
+      "admin-payment",
+      { action, paymentId, reason, reasonCode, overrideReason },
+    ),
+};
+
 export const adminApi = {
+  ...evaluationApi("admin-api"),
   overview: () =>
-    invoke<{ stats: AdminOverviewStats }>("admin-api", { action: "overview" }),
-  analytics: () =>
-    invoke<{
-      domainAnalytics: DomainAnalyticsRow[];
-      problemStatementAnalytics: PsAnalyticsRow[];
-    }>("admin-api", { action: "analytics" }),
-  export: () =>
-    invoke<{
-      teams: AdminTeamRow[];
-      members: AdminMemberRow[];
-      payments: AdminPaymentRow[];
-    }>("admin-api", { action: "export" }),
+    invoke<{ metrics: AdminMetrics }>("admin-api", { action: "overview" }),
+  analytics: (filters: AnalyticsFilters) =>
+    invoke<{ analytics: AdminAnalyticsData }>("admin-api", {
+      action: "analytics",
+      filters,
+    }),
+  export: () => invoke<AdminData>("admin-api", { action: "export" }),
+  operations: () =>
+    invoke<OperationsData>("admin-api", { action: "operations" }),
+  report: (type: string, filters: { from?: string; to?: string }) =>
+    invoke<{ columns: string[]; rows: ReportCell[][] }>("admin-api", {
+      action: "report",
+      type,
+      filters,
+    }),
+  /** Record a CSV made in the browser from a filtered table. */
+  exportLogged: (name: string, rows: number) =>
+    invoke<Record<string, unknown>>("admin-api", {
+      action: "export_logged",
+      name,
+      rows,
+    }),
   teamShortlist: (id: string, shortlisted: boolean) =>
     invoke<{ team: Pick<AdminTeamRow, "id" | "team_id" | "shortlisted_at"> }>(
       "admin-api",
       { action: "team_shortlist", id, shortlisted },
     ),
+
+  verifiersList: () =>
+    invoke<{ waiting: number; verifiers: VerifierRow[] }>("admin-api", {
+      action: "verifiers_list",
+    }),
+  /** `emailError` is set when the account exists but the email failed. */
+  verifierInvite: (email: string, fullName: string) =>
+    invoke<{ emailError: string | null }>("admin-api", {
+      action: "verifier_invite",
+      email,
+      fullName,
+    }),
+  verifierSendLink: (id: string) =>
+    invoke<{ emailError: string | null }>("admin-api", {
+      action: "verifier_send_link",
+      id,
+    }),
+  verifierSetActive: (id: string, isActive: boolean) =>
+    invoke<Record<string, unknown>>("admin-api", {
+      action: "verifier_update",
+      id,
+      isActive,
+    }),
+  verifierRevoke: (id: string) =>
+    invoke<Record<string, unknown>>("admin-api", {
+      action: "verifier_revoke",
+      id,
+    }),
+  verifierActivity: (id: string) =>
+    invoke<{ entries: AuditEntry[] }>("admin-api", {
+      action: "verifier_activity",
+      id,
+    }),
 
   coordinatorsList: () =>
     invoke<{ coordinators: CoordinatorRow[] }>("admin-api", {
@@ -395,8 +842,19 @@ export const adminApi = {
       fallbackToOther,
     }),
 
-  auditList: () =>
-    invoke<{ entries: AuditEntry[] }>("admin-api", { action: "audit_list" }),
+  auditList: (params: {
+    page: number;
+    role?: string;
+    search?: string;
+    from?: string;
+    to?: string;
+  }) =>
+    invoke<{
+      entries: AuditEntry[];
+      total: number;
+      page: number;
+      pageSize: number;
+    }>("admin-api", { action: "audit_list", ...params }),
 };
 
 /* ------------------------------------------------------------------ */
@@ -407,6 +865,9 @@ export type EmailType =
   | "registration_confirmation"
   | "payment_approved"
   | "payment_rejected"
+  | "payment_correction_requested"
+  | "verifier_invitation"
+  | "verifier_access_reset"
   | "test";
 
 export type EmailLogStatus = "pending" | "sending" | "sent" | "failed";
@@ -424,6 +885,10 @@ export interface EmailLogRow {
   attempts: number;
   last_error: string | null;
   sent_at: string | null;
+  sent_by_email: string | null;
+  sent_by_role: string | null;
+  is_resend: boolean;
+  provider_response: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -527,7 +992,7 @@ export const certificateApi = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Coordinator API                                                     */
+/* Lab Lead / Tech Lead API                                            */
 /* ------------------------------------------------------------------ */
 
 export interface CoordinatorProfile {
@@ -547,7 +1012,10 @@ export interface CoordinatorTeamRow {
   team_size: number;
   domain_id: string;
   problem_statement_id: string;
-  registration_status: string;
+  shortlisted_at: string | null;
+  complete: boolean;
+  stage: Stage;
+  submission: SubmissionRow | null;
   created_at: string;
   team_members: {
     member_number: number;
@@ -560,6 +1028,14 @@ export interface CoordinatorTeamRow {
 }
 
 export const coordinatorApi = {
+  ...evaluationApi("coordinator-api"),
+  analytics: (filters: AnalyticsFilters) =>
+    invoke<{ analytics: LeadAnalyticsData }>("coordinator-api", {
+      action: "analytics",
+      filters,
+    }),
+  operations: () =>
+    invoke<OperationsData>("coordinator-api", { action: "operations" }),
   me: () =>
     invoke<{
       coordinator: CoordinatorProfile;
@@ -701,7 +1177,9 @@ export function downloadCsv(
   rows: (string | number | null | undefined)[][],
 ) {
   const escape = (value: string | number | null | undefined) => {
-    const s = value === null || value === undefined ? "" : String(value);
+    let s = value === null || value === undefined ? "" : String(value);
+    // Text typed by a visitor must not run as a formula in Excel or Sheets.
+    if (typeof value === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = "\uFEFF" + rows.map((r) => r.map(escape).join(",")).join("\r\n");
