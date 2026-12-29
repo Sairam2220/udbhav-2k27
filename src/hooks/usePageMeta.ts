@@ -35,7 +35,7 @@ function metaFor(pathname: string): { title: string; description: string } {
     case ROUTES.REGISTER:
       return page(
         "Register",
-        "Register your team of 4–6 members for UDBHAV 2K27.",
+        "Register your team of 4–6 Avengers for UDBHAV 2K27.",
       );
     case ROUTES.ROUND_2:
       return page(

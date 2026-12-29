@@ -224,7 +224,7 @@ export function Round2Page() {
                       {formatInr(fee)}
                     </span>
                     {round === 1
-                      ? `₹${FEE_PER_MEMBER} × ${team.team.teamSize} members`
+                      ? `₹${FEE_PER_MEMBER} × ${team.team.teamSize} Avengers`
                       : "Fixed fee per team"}
                   </p>
                 </div>

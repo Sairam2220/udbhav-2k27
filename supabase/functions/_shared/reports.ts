@@ -213,7 +213,7 @@ export async function buildReport(
       };
       rows.push([
         `Round ${round}`,
-        round === 1 ? "₹50 per member" : "₹800 per team",
+        round === 1 ? "₹50 per Avenger" : "₹800 per team",
         ...part("approved"),
         ...part("pending", "under_review"),
         ...part("correction_requested"),
@@ -275,7 +275,7 @@ export async function buildReport(
     "Leader Phone",
     "Domain",
     "PS ID",
-    "Members",
+    "Avengers",
   ];
 
   if (type.endsWith("_payments")) {
@@ -359,7 +359,7 @@ export async function buildReport(
       columns: [
         "Team ID",
         "Team Name",
-        "Planned Members",
+        "Planned Avengers",
         "Status",
         "Started (IST)",
         "Expires (IST)",

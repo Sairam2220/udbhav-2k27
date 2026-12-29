@@ -116,7 +116,7 @@ export function RegistrationsSection({
       [
         "Team ID",
         "Team Name",
-        "Members",
+        "Avengers",
         "Team Leader",
         "Leader Email",
         "Domain",
@@ -152,7 +152,7 @@ export function RegistrationsSection({
         "Team ID",
         "Team Name",
         "Registration Status",
-        "Member",
+        "Avenger",
         "Full Name",
         "Year of Study",
         "Branch",
@@ -305,7 +305,7 @@ export function RegistrationsSection({
                 <th className="px-3 py-2 font-medium">Team</th>
                 <th className="px-3 py-2 font-medium">Leader</th>
                 <th className="px-3 py-2 font-medium">Domain</th>
-                <th className="px-3 py-2 font-medium">Members</th>
+                <th className="px-3 py-2 font-medium">Avengers</th>
                 <th className="px-3 py-2 font-medium">Started</th>
                 <th className="px-3 py-2 font-medium">Status</th>
                 <th className="px-3 py-2" />

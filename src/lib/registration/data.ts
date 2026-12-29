@@ -260,7 +260,7 @@ export function validateTeamDetails(input: {
     errors.teamName = "Team name must be 60 characters or fewer.";
   }
   if (!(TEAM_SIZES as readonly number[]).includes(input.teamSize)) {
-    errors.teamSize = "Select a valid team size (4, 5 or 6 members).";
+    errors.teamSize = "Select a valid team size (4, 5 or 6 Avengers).";
   }
   return errors;
 }
@@ -286,8 +286,8 @@ export function validateMember(
     if (!allowed.includes(m.yearOfStudy as YearOfStudy)) {
       errors[`${prefix}.yearOfStudy`] =
         opts.leaderYearOfStudy === FIRST_YEAR
-          ? "1st Year team requires every member to be in 1st Year."
-          : "Team members must be in 2nd, 3rd or 4th Year.";
+          ? "1st Year team requires every Avenger to be in 1st Year."
+          : "Avengers must be in 2nd, 3rd or 4th Year.";
     }
   }
   if (!BRANCH_OPTIONS.includes(m.branch as Branch)) {
@@ -369,7 +369,7 @@ export function validateMembers(
   for (let i = 1; i <= count; i++) {
     const member = members.find((m) => m.memberNumber === i);
     if (!member) {
-      errors[`m${i}.fullName`] = "Member details are required.";
+      errors[`m${i}.fullName`] = "Avenger details are required.";
       continue;
     }
     Object.assign(

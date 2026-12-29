@@ -88,7 +88,7 @@ import {
 const STEPS = [
   { id: 1, label: "Team Details" },
   { id: 2, label: "Team Leader" },
-  { id: 3, label: "Team Members" },
+  { id: 3, label: "Avengers" },
   { id: 4, label: "Domain & Problem" },
   { id: 5, label: "Payment" },
   { id: 6, label: "Final Review" },
@@ -699,7 +699,7 @@ export function RegisterPage() {
               Register for UDBHAV 2K27
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-sage-bright/90 sm:text-base">
-              Assemble your squad of 4–6 members, choose a domain and problem
+              Assemble your squad of 4–6 Avengers, choose a domain and problem
               statement, and complete your team payment by{" "}
               <strong className="font-semibold text-white">
                 {REGISTRATION_DEADLINE_LABEL}
@@ -936,7 +936,7 @@ function TeamSummary({
 }) {
   const rows = [
     { label: "Team ID", value: teamId ?? "—", mono: true },
-    { label: "Team size", value: `${teamSize} members` },
+    { label: "Team size", value: `${teamSize} Avengers` },
     {
       label: "Round 1 fee",
       value: `${formatInr(fee)} (${teamSize} × ${formatInr(FEE_PER_MEMBER)})`,
@@ -1201,7 +1201,7 @@ function StepTeam({
           onChange={(v) => onSize(Number(v) as TeamSize)}
           options={TEAM_SIZES.map((s) => ({
             value: String(s),
-            label: `${s} Members`,
+            label: `${s} Avengers`,
           }))}
           hideLabel
         />
@@ -1324,8 +1324,8 @@ function StepMembers({
   return (
     <div className="space-y-5">
       <StepHeading
-        title="Team Member Details"
-        subtitle="Add details for every remaining member of your team."
+        title="Avenger Details"
+        subtitle="Add details for every remaining Avenger of your team."
       />
       {others.map((m) => (
         <MemberFormSection
@@ -1520,13 +1520,13 @@ function StepPayment({
             </div>
             <dl className="grid grid-cols-1 gap-1.5 text-sm sm:grid-cols-2">
               <div className="flex items-center justify-between gap-3 sm:block">
-                <dt className="text-xs text-sage-dim">Number of Members</dt>
+                <dt className="text-xs text-sage-dim">Number of Avengers</dt>
                 <dd className="font-medium text-sage-bright">
                   {state.teamSize}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3 sm:block">
-                <dt className="text-xs text-sage-dim">Fee per Member</dt>
+                <dt className="text-xs text-sage-dim">Fee per Avenger</dt>
                 <dd className="font-medium text-sage-bright">
                   {formatInr(FEE_PER_MEMBER)}
                 </dd>
@@ -1830,7 +1830,7 @@ function StepReview({
         onEdit={isSubmitted ? undefined : () => onEdit(1)}
       >
         <ReviewRow label="Team Name" value={state.teamName} />
-        <ReviewRow label="Team Size" value={`${state.teamSize} Members`} />
+        <ReviewRow label="Team Size" value={`${state.teamSize} Avengers`} />
         <ReviewRow label="Team ID" value={teamId ?? "—"} />
       </ReviewBlock>
 

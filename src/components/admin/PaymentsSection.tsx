@@ -111,7 +111,7 @@ export function PaymentsSection({
           "Team Leader",
           "Leader Email",
           "Round",
-          "Members",
+          "Avengers",
           "Expected Amount (INR)",
           "Submitted Amount (INR)",
           "Transaction ID",
@@ -281,8 +281,8 @@ export function PaymentsSection({
                       {formatInr(p.expected_amount)}
                       <p className="text-xs text-slate-400">
                         {p.round === 2
-                          ? `₹${ROUND_2_TEAM_FEE} per team, ${p.member_count} members`
-                          : `₹${FEE_PER_MEMBER} × ${p.member_count} members`}
+                          ? `₹${ROUND_2_TEAM_FEE} per team, ${p.member_count} Avengers`
+                          : `₹${FEE_PER_MEMBER} × ${p.member_count} Avengers`}
                       </p>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">

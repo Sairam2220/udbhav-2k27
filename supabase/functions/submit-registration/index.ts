@@ -124,17 +124,17 @@ async function handle(req: Request): Promise<Response> {
       );
     }
     if (msg.includes("TEAM_MEMBER_COUNT_MISMATCH")) {
-      return errorResponse("Team member count does not match team size.", 422);
+      return errorResponse("Avenger count does not match team size.", 422);
     }
     if (msg.includes("FIRST_YEAR_TEAM_INVALID")) {
       return errorResponse(
-        "1st Year teams require every member to be in 1st Year.",
+        "1st Year teams require every Avenger to be in 1st Year.",
         422,
       );
     }
     if (msg.includes("MEMBER_YEAR_INVALID")) {
       return errorResponse(
-        "Team members must be in 2nd, 3rd or 4th Year.",
+        "Avengers must be in 2nd, 3rd or 4th Year.",
         422,
       );
     }

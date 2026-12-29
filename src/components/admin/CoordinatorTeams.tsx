@@ -50,7 +50,7 @@ export function CoordinatorTeams({
             id="lead-team-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Team ID, team, member or PS ID"
+            placeholder="Team ID, team, Avenger or PS ID"
             className={adminInputClass}
           />
         </div>
@@ -104,7 +104,7 @@ export function CoordinatorTeams({
               <tr>
                 <th className="px-3 py-2 font-medium">Team</th>
                 <th className="px-3 py-2 font-medium">Domain</th>
-                <th className="px-3 py-2 font-medium">Members</th>
+                <th className="px-3 py-2 font-medium">Avengers</th>
                 <th className="px-3 py-2 font-medium">Registration</th>
                 <th className="px-3 py-2 font-medium">PPT</th>
                 <th className="px-3 py-2" />

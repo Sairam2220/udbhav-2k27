@@ -106,7 +106,7 @@ function EventRules() {
         <dl className="grid gap-4 text-sm sm:grid-cols-3">
           {[
             ["Registration deadline", REGISTRATION_DEADLINE_LABEL],
-            ["Round 1 fee", `${formatInr(FEE_PER_MEMBER)} per member`],
+            ["Round 1 fee", `${formatInr(FEE_PER_MEMBER)} per Avenger`],
             ["Round 2 fee", `${formatInr(ROUND_2_TEAM_FEE)} per team`],
           ].map(([label, value]) => (
             <div key={label}>

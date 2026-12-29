@@ -614,7 +614,7 @@ export function buildAnalytics(
         ).length,
       },
       {
-        label: "Submitted with member details missing",
+        label: "Submitted with Avenger details missing",
         count: teams.filter((t) => !t.complete).length,
       },
       {

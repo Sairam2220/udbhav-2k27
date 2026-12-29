@@ -88,9 +88,9 @@ export function paymentChecks(input: CheckInput): PaymentCheck[] {
       "team",
       "Team registration",
       complete,
-      `${memberCount} members registered`,
+      `${memberCount} Avengers registered`,
       team
-        ? `${memberCount} of ${team.team_size} members registered`
+        ? `${memberCount} of ${team.team_size} Avengers registered`
         : "No team is linked to this payment",
     ),
     payment.round === 2
@@ -106,7 +106,7 @@ export function paymentChecks(input: CheckInput): PaymentCheck[] {
           "round",
           "Round 1 payment",
           payment.round === 1,
-          "₹50 per registered member",
+          "₹50 per registered Avenger",
           "Unknown round",
         ),
     check(

@@ -4,7 +4,7 @@ import { EVENT_DOMAINS } from "@/data/heroDomains";
 import { domainStyleVars } from "@/lib/domainTheme";
 
 /**
- * The five event domains as image-backed cards. Every card carries its own
+ * The five event domains as equally sized, image-backed cards. Every card carries its own
  * domain identity colour so the tracks never look interchangeable, and opens
  * that domain's page.
  */
@@ -15,21 +15,22 @@ export function DomainCards({ className = "" }: { className?: string }) {
     >
       {EVENT_DOMAINS.map((domain, index) => {
         const Icon = domain.icon;
-        const span =
-          index < 2
-            ? "lg:col-span-3"
+        // Same size for all five; the incomplete last row is centred.
+        const position =
+          index === 3
+            ? "lg:col-start-2"
             : index === 4
-              ? "sm:col-span-2 lg:col-span-2"
-              : "lg:col-span-2";
+              ? "sm:col-span-2 sm:mx-auto sm:w-[calc(50%-0.625rem)] lg:mx-0 lg:w-auto"
+              : "";
         return (
-          <div key={domain.id} className={`reveal-child ${span}`}>
+          <div key={domain.id} className={`reveal-child lg:col-span-2 ${position}`}>
             <Link
               to={domain.to}
               style={{
                 ...domainStyleVars(domain.theme),
                 animationDelay: `${index * 0.35}s`,
               }}
-              className="domain-scope domain-card domain-float group relative flex h-full min-h-[17rem] flex-col justify-end overflow-hidden rounded-3xl border bg-forest-deep p-6 hover:-translate-y-1.5 sm:p-7"
+              className="domain-scope domain-card domain-float group relative flex h-full min-h-[19rem] flex-col justify-end overflow-hidden rounded-3xl border bg-forest-deep p-6 hover:-translate-y-1.5 sm:p-7"
             >
               <img
                 src={domain.image}
@@ -37,11 +38,11 @@ export function DomainCards({ className = "" }: { className?: string }) {
                 loading="lazy"
                 decoding="async"
                 aria-hidden="true"
-                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+                className="domain-card-image absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
               />
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-[#03130c] via-[#03130c]/45 to-transparent"
+                className="absolute inset-0 domain-card-shade"
               />
               {/* Domain-tinted wash */}
               <div
@@ -64,10 +65,10 @@ export function DomainCards({ className = "" }: { className?: string }) {
                 </span>
               </div>
 
-              <h3 className="relative mt-4 font-display text-xl font-semibold tracking-tight text-sage-bright transition-colors group-hover:text-[color:var(--d-primary)] sm:text-2xl">
+              <h3 className="relative mt-4 font-display text-xl font-semibold tracking-tight text-white transition-colors group-hover:text-[color:var(--d-primary)] sm:text-2xl">
                 {domain.name}
               </h3>
-              <p className="relative mt-2 max-w-md text-sm leading-relaxed text-sage-bright/90">
+              <p className="relative mt-2 max-w-md text-sm leading-relaxed text-sage-bright">
                 {domain.tagline}
               </p>
 

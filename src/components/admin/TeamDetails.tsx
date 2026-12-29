@@ -46,7 +46,7 @@ export function TeamDetails({
         <div className="grid gap-8 lg:grid-cols-2">
           <div className="space-y-7">
             <Summary data={data} />
-            <Block title="Members">
+            <Block title="Avengers">
               <ul className="space-y-4">
                 {data.members.map((m) => (
                   <li key={m.member_number} className="text-sm">
@@ -146,7 +146,7 @@ function Summary({ data }: { data: TeamDetailsData }) {
       `${team.problem_statement_id}${ps ? `: ${ps.title}` : ""}`,
     ],
     [
-      "Members",
+      "Avengers",
       `${data.members.length} of ${team.team_size}${team.complete ? "" : " (incomplete)"}`,
     ],
     ["Registered", formatDateTime(team.created_at)],

@@ -33,7 +33,7 @@ export const siteConfig = {
       (import.meta.env.VITE_EVENT_START as string | undefined) ||
       "2027-02-19T00:00:00+05:30",
     endsAt: "2027-02-21T00:00:00+05:30",
-    teamSize: "4–6 Members",
+    teamSize: "4–6 Avengers",
     teamSizeShort: "4–6",
     prizePoolAmount: "₹60,000",
     scheduleNote:
@@ -42,7 +42,7 @@ export const siteConfig = {
       {
         label: "Round 1",
         title: "Online PPT Submission",
-        fee: "₹50 per member",
+        fee: "₹50 per Avenger",
         summary:
           "Participants submit their innovative ideas through PPT. Ideas are reviewed based on innovation, feasibility, and impact. Shortlisted teams advance to the next round.",
       },

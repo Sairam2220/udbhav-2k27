@@ -124,7 +124,7 @@ export function TeamsSection({
         "Team ID",
         "Team Name",
         "Team Leader",
-        "Members",
+        "Avengers",
         "Team Size",
         "Domain",
         "Registration",
@@ -237,7 +237,7 @@ export function TeamsSection({
                 <tr>
                   <th className="px-3 py-2 font-medium">Team</th>
                   <th className="px-3 py-2 font-medium">Domain</th>
-                  <th className="px-3 py-2 font-medium">Members</th>
+                  <th className="px-3 py-2 font-medium">Avengers</th>
                   <th className="px-3 py-2 font-medium">Registration</th>
                   <th className="px-3 py-2 font-medium">PPT & evaluation</th>
                   <th className="px-3 py-2 font-medium">Round 2</th>

@@ -640,12 +640,12 @@ function TeamSizes({ a }: { a: LeadAnalyticsData }) {
   return (
     <ChartCard
       title="Team sizes"
-      columns={["Members", "Teams"]}
-      rows={a.teamSizes.map((s) => [`${s.size} members`, s.teams])}
+      columns={["Avengers", "Teams"]}
+      rows={a.teamSizes.map((s) => [`${s.size} Avengers`, s.teams])}
     >
       <BarList
         items={a.teamSizes.map((s) => ({
-          label: `${s.size} members`,
+          label: `${s.size} Avengers`,
           value: s.teams,
         }))}
       />

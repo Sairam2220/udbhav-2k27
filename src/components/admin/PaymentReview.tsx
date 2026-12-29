@@ -129,7 +129,7 @@ function Review({
           </ul>
         </section>
         <section>
-          <Heading>Registered members</Heading>
+          <Heading>Registered Avengers</Heading>
           <ol className="space-y-2 text-sm">
             {data.members.map((m) => (
               <li key={m.member_number}>
@@ -161,7 +161,7 @@ function Review({
               <span className="block text-xs text-slate-400">
                 {payment.round === 2
                   ? `₹${ROUND_2_TEAM_FEE} per team`
-                  : `₹${FEE_PER_MEMBER} × ${team.member_count} registered members`}
+                  : `₹${FEE_PER_MEMBER} × ${team.member_count} registered Avengers`}
               </span>
             </Item>
             <Item label="Submitted amount">

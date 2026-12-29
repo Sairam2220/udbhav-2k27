@@ -281,7 +281,7 @@ export function HeroSection() {
         {/* Supporting CTA row */}
         <div className="animate-hero-enter-delay-3 mt-8 flex flex-col items-center gap-3 sm:mt-10 sm:gap-4">
           <p className="text-center text-sm font-medium text-sage-bright sm:text-base">
-            {siteConfig.event.dates} · {siteConfig.event.teamSizeShort} Members
+            {siteConfig.event.dates} · {siteConfig.event.teamSizeShort} Avengers
             · {siteConfig.event.prizePoolAmount} Prize Pool
           </p>
           <p className="text-center text-sm text-emerald-200 sm:text-base">

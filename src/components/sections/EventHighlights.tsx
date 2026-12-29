@@ -33,7 +33,7 @@ const HIGHLIGHTS = [
     icon: Users,
     label: "Team Size",
     value: siteConfig.event.teamSize,
-    note: "Build together — assemble a squad of four to six members.",
+    note: "Build together — assemble a squad of four to six Avengers.",
   },
   {
     icon: Trophy,

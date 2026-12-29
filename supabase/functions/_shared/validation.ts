@@ -220,7 +220,7 @@ export function validateRegistration(input: unknown): ValidationResult {
     for (let i = 1; i <= teamSize; i++) {
       const m = membersRaw.find((x) => Number(x?.memberNumber) === i) ?? null;
       if (!m) {
-        errors.push(`member ${i}: missing details.`);
+        errors.push(`AVENGER-${i}: missing details.`);
         continue;
       }
       const fullName = s(m.fullName);
@@ -248,8 +248,8 @@ export function validateRegistration(input: unknown): ValidationResult {
       ) {
         errors.push(
           isFirstYearLeader
-            ? `AVENGER-${i}: 1st Year team requires every member to be in 1st Year.`
-            : `AVENGER-${i}: team members must be in 2nd, 3rd or 4th Year (team leader is in ${leaderYearOfStudy}).`,
+            ? `AVENGER-${i}: 1st Year team requires every Avenger to be in 1st Year.`
+            : `AVENGER-${i}: Avengers must be in 2nd, 3rd or 4th Year (team leader is in ${leaderYearOfStudy}).`,
         );
       }
       if (!(BRANCH_OPTIONS as readonly string[]).includes(branch)) {
@@ -327,7 +327,7 @@ export function validateRegistration(input: unknown): ValidationResult {
       return !Number.isInteger(n) || n < 1 || n > teamSize;
     });
     if (extras.length > 0) {
-      errors.push("members: contains members beyond the selected team size.");
+      errors.push("members: contains Avengers beyond the selected team size.");
     }
   }
 

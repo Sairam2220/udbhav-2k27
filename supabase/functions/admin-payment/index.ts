@@ -86,7 +86,7 @@ const DECISION_ERRORS: [string, string, number][] = [
     422,
   ],
   ["SCREENSHOT_MISSING", "There is no screenshot for this payment.", 422],
-  ["REGISTRATION_INCOMPLETE", "The team's member details are incomplete.", 422],
+  ["REGISTRATION_INCOMPLETE", "The team's Avenger details are incomplete.", 422],
   ["TEAM_NOT_SHORTLISTED", "This team is not on the Round 2 shortlist.", 422],
   [
     "DUPLICATE_TRANSACTION",

@@ -101,7 +101,7 @@ export function OverviewSection({
 
       <MetricGroup
         title="Payments"
-        note={`Round 1 is ${formatInr(FEE_PER_MEMBER)} per member. Round 2 is ${formatInr(ROUND_2_TEAM_FEE)} per team.`}
+        note={`Round 1 is ${formatInr(FEE_PER_MEMBER)} per Avenger. Round 2 is ${formatInr(ROUND_2_TEAM_FEE)} per team.`}
       >
         <StatCard label="Submitted" value={n(p.submitted)} />
         <StatCard
