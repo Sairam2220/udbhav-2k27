@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { GalleryPhoto } from '@/data/gallery';
 
@@ -49,7 +50,9 @@ export function GalleryLightbox({
   const handlePrev = () => onNavigate((activeIndex - 1 + items.length) % items.length);
   const handleNext = () => onNavigate((activeIndex + 1) % items.length);
 
-  return (
+  // Rendered on <body>: inside the page, a transformed or clipped section would
+  // position and cut the overlay, and the navbar would cover it.
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
@@ -115,6 +118,7 @@ export function GalleryLightbox({
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
