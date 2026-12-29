@@ -3,20 +3,12 @@ import { ArrowUpRight } from "lucide-react";
 import { EVENT_DOMAINS } from "@/data/heroDomains";
 import { domainStyleVars } from "@/lib/domainTheme";
 
-type EventDomain = (typeof EVENT_DOMAINS)[number];
-
 /**
  * The five event domains as image-backed cards. Every card carries its own
- * domain identity colour so the tracks never look interchangeable. Cards open
- * the domain's page unless `linkTo` says otherwise.
+ * domain identity colour so the tracks never look interchangeable, and opens
+ * that domain's page.
  */
-export function DomainCards({
-  className = "",
-  linkTo = (domain) => domain.to,
-}: {
-  className?: string;
-  linkTo?: (domain: EventDomain) => string;
-}) {
+export function DomainCards({ className = "" }: { className?: string }) {
   return (
     <div
       className={`grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-6 ${className}`}
@@ -32,7 +24,7 @@ export function DomainCards({
         return (
           <div key={domain.id} className={`reveal-child ${span}`}>
             <Link
-              to={linkTo(domain)}
+              to={domain.to}
               style={{
                 ...domainStyleVars(domain.theme),
                 animationDelay: `${index * 0.35}s`,
