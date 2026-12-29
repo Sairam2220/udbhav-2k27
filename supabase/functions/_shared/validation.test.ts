@@ -26,6 +26,7 @@ function registration(
       email: `member${n}@example.com`,
       collegeType: "SRKR",
       collegeName: "",
+      tshirtSize: "M",
       whatsappMobileNumber: n === 1 ? "9876543210" : "",
       alternateMobileNumber: n === 1 ? "9876543211" : "",
     })),
@@ -50,6 +51,14 @@ function expectErrors(body: unknown, pattern: RegExp | null) {
 Deno.test("accepts a valid registration", () =>
   expectErrors(registration(), null),
 );
+
+Deno.test("requires every member's own T-shirt size", () => {
+  const body = registration();
+  body.members[2]!.tshirtSize = "";
+  expectErrors(body, /^AVENGER-3: select a T-shirt size/);
+  body.members[2]!.tshirtSize = "XXXL";
+  expectErrors(body, /^AVENGER-3: select a T-shirt size/);
+});
 
 Deno.test("accepts a 1st Year team on the First-Year track", () =>
   expectErrors(registration("first-year", "UDB27-FY-001", "1st Year"), null),

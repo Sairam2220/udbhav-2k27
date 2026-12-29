@@ -217,6 +217,8 @@ export interface AdminMemberRow {
   email: string;
   college_type: string;
   college_name: string | null;
+  /** Empty for teams that registered before sizes were asked. */
+  tshirt_size: string | null;
   whatsapp_mobile_number: string | null;
   alternate_mobile_number: string | null;
 }
@@ -363,6 +365,7 @@ export interface TeamDetailsData {
     | "id"
     | "team_id"
     | "registration_number"
+    | "tshirt_size"
     | "email"
     | "whatsapp_mobile_number"
     | "alternate_mobile_number"

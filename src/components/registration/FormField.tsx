@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 
 interface FieldShellProps {
   label: string;
@@ -149,28 +150,34 @@ export function SelectField({
       required={required}
       className={className}
     >
-      <select
-        id={id}
-        name={id}
-        value={value}
-        disabled={disabled}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={Boolean(error)}
-        className={`${inputBase} ${borderClass(error)} appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2216%22 height=%2216%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%2393aba0%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22><polyline points=%226 9 12 15 18 9%22/></svg>')] bg-[right_0.9rem_center] bg-no-repeat pr-10`}
-      >
-        <option value="" disabled>
-          {placeholder}
-        </option>
-        {options.map((opt) => (
-          <option
-            key={opt}
-            value={opt}
-            className="bg-[#052419] text-sage-bright"
-          >
-            {opt}
+      <div className="relative">
+        <select
+          id={id}
+          name={id}
+          value={value}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={Boolean(error)}
+          className={`${inputBase} ${borderClass(error)} appearance-none pr-10`}
+        >
+          <option value="" disabled>
+            {placeholder}
           </option>
-        ))}
-      </select>
+          {options.map((opt) => (
+            <option
+              key={opt}
+              value={opt}
+              className="bg-[#052419] text-sage-bright"
+            >
+              {opt}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-sage-muted"
+          aria-hidden="true"
+        />
+      </div>
     </FieldShell>
   );
 }

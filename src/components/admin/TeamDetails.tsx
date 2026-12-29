@@ -65,6 +65,11 @@ export function TeamDetails({
                         ? ` · ${m.registration_number}`
                         : ""}
                     </p>
+                    {isAdmin ? (
+                      <p className="text-slate-300">
+                        T-shirt size: {m.tshirt_size ?? "Not given"}
+                      </p>
+                    ) : null}
                     {m.email ? (
                       <p className="break-words text-slate-400">
                         {m.email}

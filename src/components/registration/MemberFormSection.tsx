@@ -2,6 +2,7 @@ import {
   BRANCH_OPTIONS,
   COLLEGE_TYPES,
   MEMBER_LABELS,
+  TSHIRT_SIZES,
   memberHeading,
   type ErrorMap,
   type MemberInput,
@@ -105,6 +106,16 @@ export function MemberFormSection({
           error={errors[`${p}.email`]}
           placeholder="name@example.com"
           autoComplete="email"
+          required
+        />
+        <SelectField
+          id={`${p}-tshirt`}
+          label="T-Shirt Size"
+          value={member.tshirtSize}
+          onChange={(v) => onChange({ tshirtSize: v })}
+          options={TSHIRT_SIZES}
+          placeholder="Select T-Shirt Size"
+          error={errors[`${p}.tshirtSize`]}
           required
         />
         <RadioGroup

@@ -474,6 +474,23 @@ export async function buildReport(
 
   // confirmed_registrations, domain_teams
   const confirmedOnly = type === "confirmed_registrations";
+  const sizes = new Map<string, string[]>();
+  for (const m of await all<{
+    team_id: string;
+    member_number: number;
+    tshirt_size: string | null;
+  }>((from, to) =>
+    admin
+      .from("team_members")
+      .select("team_id, member_number, tshirt_size")
+      .order("member_number")
+      .order("id")
+      .range(from, to),
+  ))
+    sizes.set(m.team_id, [
+      ...(sizes.get(m.team_id) ?? []),
+      `AVENGER-${m.member_number}: ${m.tshirt_size ?? "Not given"}`,
+    ]);
   return {
     columns: [
       ...teamColumns,
@@ -482,6 +499,7 @@ export async function buildReport(
       "Round 1 Verified (INR)",
       "Shortlisted",
       "Round 2 Verified (INR)",
+      "T-Shirt Sizes",
     ],
     rows: selected
       .filter((t) => !confirmedOnly || t.stage === "CONFIRMED")
@@ -498,6 +516,7 @@ export async function buildReport(
           verified(t.round1),
           t.shortlisted_at ? "Yes" : "No",
           verified(t.round2),
+          sizes.get(t.id)?.join("; ") ?? null,
         ];
       }),
   };

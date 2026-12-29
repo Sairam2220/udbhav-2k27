@@ -37,6 +37,19 @@ export const BRANCH_OPTIONS = [
 export const MAX_NAME_LENGTH = 120;
 export const COLLEGE_TYPES = ["SRKR", "Other"] as const;
 
+/** T-shirt sizes. Keep in step with src/lib/registration/data.ts and migration 0012. */
+export const TSHIRT_SIZES = [
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL (2XL)",
+  "3XL",
+  "4XL",
+  "5XL",
+] as const;
+
 /** Max payment screenshot size accepted server-side (5 MB). */
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 export const ACCEPTED_IMAGE_TYPES = [
@@ -118,6 +131,7 @@ export interface MemberPayload {
   email: string;
   collegeType: string;
   collegeName?: string;
+  tshirtSize: string;
   whatsappMobileNumber?: string | null;
   alternateMobileNumber?: string | null;
 }
@@ -216,6 +230,7 @@ export function validateRegistration(input: unknown): ValidationResult {
       const email = s(m.email);
       const collegeType = s(m.collegeType);
       const collegeName = s(m.collegeName);
+      const tshirtSize = s(m.tshirtSize);
 
       if (fullName.length < 2) {
         errors.push(`AVENGER-${i}: full name is required.`);
@@ -248,6 +263,10 @@ export function validateRegistration(input: unknown): ValidationResult {
         errors.push(`AVENGER-${i}: college type must be SRKR or Other.`);
       } else if (collegeType === "Other" && !collegeName) {
         errors.push(`AVENGER-${i}: college name is required for Other.`);
+      }
+
+      if (!(TSHIRT_SIZES as readonly string[]).includes(tshirtSize)) {
+        errors.push(`AVENGER-${i}: select a T-shirt size.`);
       }
 
       // The same student cannot fill two places in one team. Registration
@@ -296,6 +315,7 @@ export function validateRegistration(input: unknown): ValidationResult {
         email,
         collegeType,
         collegeName: collegeType === "Other" ? collegeName : "",
+        tshirtSize,
         whatsappMobileNumber: whatsapp,
         alternateMobileNumber: alternate,
       });

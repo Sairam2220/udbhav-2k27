@@ -104,6 +104,7 @@ function emptyMember(memberNumber: number): MemberInput {
     email: "",
     collegeType: "",
     collegeName: "",
+    tshirtSize: "",
     whatsappMobileNumber: "",
     alternateMobileNumber: "",
   };
@@ -1851,6 +1852,7 @@ function StepReview({
           <ReviewRow label="Branch" value={m.branch} />
           <ReviewRow label="Registration Number" value={m.registrationNumber} />
           <ReviewRow label="Email" value={m.email} />
+          <ReviewRow label="T-Shirt Size" value={m.tshirtSize} />
           <ReviewRow
             label="College"
             value={m.collegeType === "Other" ? m.collegeName : m.collegeType}

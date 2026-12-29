@@ -25,7 +25,7 @@ export async function teamDetails(
 
   const memberColumns = domains
     ? "member_number, full_name, year_of_study, branch, college_type, college_name"
-    : "member_number, full_name, year_of_study, branch, registration_number, email, college_type, college_name, whatsapp_mobile_number, alternate_mobile_number";
+    : "member_number, full_name, year_of_study, branch, registration_number, email, college_type, college_name, tshirt_size, whatsapp_mobile_number, alternate_mobile_number";
   let history = admin
     .from("audit_log")
     .select(
