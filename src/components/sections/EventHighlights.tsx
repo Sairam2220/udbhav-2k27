@@ -1,6 +1,7 @@
 import {
-  CalendarDays,
+  Calendar,
   GraduationCap,
+  Landmark,
   Sparkles,
   Trophy,
   Users,
@@ -11,38 +12,44 @@ import { useReveal } from "@/hooks/useReveal";
 
 const HIGHLIGHTS = [
   {
-    icon: CalendarDays,
-    label: "Dates",
-    value: siteConfig.event.dates,
-    note: "Two days of building and live demos.",
-  },
-  {
-    icon: Users,
-    label: "Team size",
-    value: siteConfig.event.teamSize,
-    note: "Assemble a squad of four to six.",
-  },
-  {
-    icon: Trophy,
-    label: "Prize pool",
-    value: siteConfig.event.prizePoolAmount,
-    note: "Cash rewards and recognition.",
+    icon: Sparkles,
+    label: "Event Type",
+    value: siteConfig.eventType,
+    note: "Built to turn bold ideas into working prototypes over two focused days.",
   },
   {
     icon: GraduationCap,
-    label: "Open to",
+    label: "Open To",
     value: "All Students",
-    note: "Student innovators across five domains.",
+    note: "Open to student innovators across the five official UDBHAV 2K27 domains.",
   },
   {
-    icon: Sparkles,
-    label: "Event type",
-    value: siteConfig.eventType,
-    note: "Turn bold ideas into working prototypes.",
+    icon: Calendar,
+    label: "Event Dates",
+    value: siteConfig.event.dates,
+    note: "Two action-packed days of ideation, building, and live demos.",
+  },
+  {
+    icon: Users,
+    label: "Team Size",
+    value: siteConfig.event.teamSize,
+    note: "Build together — assemble a squad of four to six members.",
+  },
+  {
+    icon: Trophy,
+    label: "Prize Pool",
+    value: siteConfig.event.prizePoolAmount,
+    note: "Exciting cash rewards, recognition, and opportunities for standout teams.",
+  },
+  {
+    icon: Landmark,
+    label: "Venue",
+    value: "IT Block",
+    note: "SRKR Engineering College, Bhimavaram.",
   },
 ] as const;
 
-/** Event facts at a glance. */
+/** Event facts at a glance, one card each. */
 export function EventHighlights() {
   const { ref, isVisible } = useReveal<HTMLElement>(0.05);
 
@@ -63,32 +70,46 @@ export function EventHighlights() {
           align="center"
         />
 
-        <dl className="mt-12 grid grid-cols-1 gap-x-8 gap-y-10 min-[480px]:grid-cols-2 md:grid-cols-6 lg:grid-cols-5">
-          {HIGHLIGHTS.map((item, index) => {
+        <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:mt-14 lg:grid-cols-3">
+          {HIGHLIGHTS.map((item) => {
             const Icon = item.icon;
             return (
               <div
                 key={item.label}
-                className={`reveal-child flex flex-col items-center text-center md:col-span-2 lg:col-span-1 ${
-                  index === 3 ? "md:col-start-2 lg:col-start-auto" : ""
-                } ${index === 4 ? "min-[480px]:col-span-2 md:col-span-2 lg:col-span-1" : ""}`}
+                className="reveal-child glass-panel group relative flex h-full flex-col overflow-hidden rounded-3xl p-7 transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300/35 hover:shadow-[0_24px_60px_-30px_rgba(16,185,129,0.55)] sm:p-8"
               >
-                <Icon
-                  className="h-10 w-10 text-emerald-300 drop-shadow-[0_0_14px_rgba(52,211,153,0.6)]"
-                  strokeWidth={1.5}
+                {/* Top hover glow line */}
+                <span
                   aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-300/70 to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                 />
-                <dt className="mt-4 text-sm text-sage-muted">{item.label}</dt>
-                <dd className="mt-1 font-display text-xl leading-tight font-semibold text-white">
+                {/* Corner energy wash */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-16 -right-16 h-36 w-36 rounded-full bg-emerald-400/10 blur-2xl transition-opacity duration-500 group-hover:bg-emerald-300/20"
+                />
+                <div className="relative flex items-center gap-4">
+                  <div className="icon-glow flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 group-hover:border-emerald-300/70 group-hover:text-white">
+                    <Icon
+                      className="h-8 w-8"
+                      strokeWidth={1.7}
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <p className="font-mono text-[11px] font-medium tracking-[0.18em] text-sage-dim uppercase">
+                    {item.label}
+                  </p>
+                </div>
+                <p className="relative mt-5 font-display text-2xl font-semibold tracking-tight text-sage-bright">
                   {item.value}
-                </dd>
-                <dd className="mt-2 max-w-[15rem] text-sm leading-relaxed text-sage-muted">
+                </p>
+                <p className="relative mt-2.5 flex-1 text-sm leading-relaxed text-sage-muted">
                   {item.note}
-                </dd>
+                </p>
               </div>
             );
           })}
-        </dl>
+        </div>
 
         <p className="mt-12 text-center text-sm text-sage-muted">
           {siteConfig.event.scheduleNote}
