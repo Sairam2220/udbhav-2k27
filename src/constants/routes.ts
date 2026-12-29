@@ -25,6 +25,8 @@ export const ROUTES = {
   TASK_BOARD: "/task-board",
   /** PPT upload for teams, open only while an admin shows it. */
   PPT_SUBMISSION: "/ppt-submission",
+  /** Round 1 payment status by Team ID. Always open. */
+  PAYMENT_STATUS: "/payment-status",
 } as const;
 
 export const buildDomainRoute = (domainId: string) => `/domains/${domainId}`;

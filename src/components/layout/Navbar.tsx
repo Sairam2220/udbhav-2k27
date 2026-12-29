@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowUpRight, ChevronDown, Menu, X } from "lucide-react";
-import { KnowYourStatus } from "@/components/sections/KnowYourStatus";
+import { ArrowUpRight, Menu, X } from "lucide-react";
 import { NAV_ITEMS, siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
 
@@ -18,7 +17,6 @@ function isNavActive(to: string, pathname: string): boolean {
  */
 export function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [statusOpen, setStatusOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
 
@@ -34,7 +32,7 @@ export function Navbar() {
   }, [location.key]);
 
   useEffect(() => {
-    if (!menuOpen) return setStatusOpen(false);
+    if (!menuOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMenuOpen(false);
     };
@@ -208,27 +206,13 @@ export function Navbar() {
             <ArrowUpRight className="relative h-6 w-6" aria-hidden="true" />
           </Link>
           {/* Large screens have this as a tab on the left edge instead. */}
-          <div className="mt-2 rounded-xl border border-emerald-400/30 bg-emerald-950/40 lg:hidden">
-            <button
-              type="button"
-              aria-expanded={statusOpen}
-              aria-controls="menu-status-panel"
-              tabIndex={menuOpen ? 0 : -1}
-              onClick={() => setStatusOpen((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm font-semibold text-emerald-200"
-            >
-              Know Your Payment Status
-              <ChevronDown
-                className={`h-5 w-5 transition-transform ${statusOpen ? "rotate-180" : ""}`}
-                aria-hidden="true"
-              />
-            </button>
-            {statusOpen ? (
-              <div id="menu-status-panel" className="px-4 pb-4">
-                <KnowYourStatus id="menu-status" />
-              </div>
-            ) : null}
-          </div>
+          <Link
+            to={ROUTES.PAYMENT_STATUS}
+            tabIndex={menuOpen ? 0 : -1}
+            className="mt-2 rounded-xl border border-emerald-400/30 bg-emerald-950/40 px-4 py-3 text-center text-sm font-semibold text-emerald-200 transition-colors hover:text-white lg:hidden"
+          >
+            Know Your Payment Status
+          </Link>
         </div>
       </nav>
     </header>

@@ -45,6 +45,7 @@ const ok = (n, c, x) => {
         "/first-year",
         "/register",
         "/round-2",
+        "/payment-status",
         "/sample-ppt",
         "/tasks",
         "/important-dates",

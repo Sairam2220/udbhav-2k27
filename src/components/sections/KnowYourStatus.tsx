@@ -8,12 +8,8 @@ import {
   type TeamStatus,
 } from "@/lib/pptSubmission";
 
-/**
- * Round 1 payment status search. Opened from the left tab below Register Now
- * on large screens and from the menu on smaller ones. It depends on no admin
- * setting. `id` keeps the two apart on one page.
- */
-export function KnowYourStatus({ id }: { id: string }) {
+/** Round 1 payment status search by Team ID. */
+export function KnowYourStatus() {
   const [teamId, setTeamId] = useState("");
   const [team, setTeam] = useState<TeamStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,27 +37,26 @@ export function KnowYourStatus({ id }: { id: string }) {
         aria-label="Know Your Payment Status"
       >
         <label
-          htmlFor={`${id}-team-id`}
+          htmlFor="status-team-id"
           className="mb-1.5 block text-[13px] font-medium text-emerald-200"
         >
           Team ID
         </label>
         <div className="flex h-11 min-w-0 items-center rounded-full border border-emerald-400/25 bg-emerald-950/40 pl-1.5 focus-within:border-emerald-300/60">
           <input
-            id={`${id}-team-id`}
+            id="status-team-id"
             value={teamId}
             onChange={(e) => {
               setTeamId(e.target.value);
               setTeam(null);
             }}
             placeholder="UDB27-T-1001"
-            autoFocus
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={24}
             aria-invalid={Boolean(error)}
-            aria-describedby={`${id}-result`}
+            aria-describedby="status-result"
             className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-sage-dim focus:outline-none"
           />
           <button
@@ -74,7 +69,7 @@ export function KnowYourStatus({ id }: { id: string }) {
           </button>
         </div>
       </form>
-      <div id={`${id}-result`} aria-live="polite">
+      <div id="status-result" aria-live="polite">
         {error ? <p className="mt-2.5 text-sm text-rose-200">{error}</p> : null}
         {team ? (
           <div

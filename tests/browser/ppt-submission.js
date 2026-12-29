@@ -75,11 +75,12 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     await p.goto(U + "/");
     await p.waitForTimeout(1500);
   };
-  /** Opens the status search: the left tab, or the menu on a phone. */
+  /** Opens the status page: the left tab, or the menu on a phone. */
   const openStatus = async (p) => {
     const menu = p.getByRole("button", { name: "Open navigation menu" });
     if (p.viewportSize().width < 1024) await menu.click();
-    await p.getByRole("button", { name: "Know Your Payment Status" }).click();
+    await p.getByRole("link", { name: "Know Your Payment Status" }).click();
+    await p.waitForURL(/\/payment-status$/);
     await p.getByRole("search").waitFor();
   };
   const d = await open(1360, 800),
@@ -101,7 +102,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
           .getByText("Know Your Payment Status")
           .count()) === 0,
       );
-      const tab = p.getByRole("button", { name: "Know Your Payment Status" });
+      const tab = p.getByRole("link", { name: "Know Your Payment Status" });
       if (n === "desktop") {
         const R = await p
             .getByRole("link", { name: "Register Now for UDBHAV 2K27" })
@@ -122,12 +123,6 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
         ok(
           "desktop: stays there while scrolling",
           Math.abs((await tab.boundingBox()).y - F.y) < 1,
-        );
-        await tab.click();
-        await p.keyboard.press("Escape");
-        ok(
-          "desktop: Escape closes the panel",
-          (await p.getByRole("search").count()) === 0,
         );
       } else
         ok(
@@ -180,6 +175,26 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
         r.includes("Pending") && !r.includes("Iron"),
         r,
       );
+      // The server that is live before this version answers like this.
+      await p.route(/get-registration/, (r) =>
+        r.fulfill({
+          status: 400,
+          headers: { "access-control-allow-origin": "*" },
+          contentType: "application/json",
+          body: '{"error":"teamId and email are required."}',
+        }),
+      );
+      await go.click();
+      await out
+        .getByText(
+          "Payment status cannot be checked right now. Please try again later.",
+        )
+        .waitFor();
+      ok(
+        n + ": a server without this feature gives a plain message",
+        !/email/.test(await out.innerText()),
+      );
+      await p.unroute(/get-registration/);
       ok(n + ": no sideways scrolling", await fits(p));
     }
     await d.goto(U + "/ppt-submission");

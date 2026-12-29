@@ -35,11 +35,28 @@ export const isTeamId = (value: string) =>
   /^UDB27-T-\d{4,9}$/i.test(value.trim());
 export const TEAM_ID_ERROR = "Enter your Team ID, for example UDB27-T-1001.";
 
-export const checkPaymentStatus = (teamId: string) =>
-  invoke<TeamStatus>("get-registration", {
+/**
+ * Only the two answers meant for visitors are passed on. Anything else (no
+ * connection, or a server that is not updated yet) becomes one plain message.
+ */
+export async function checkPaymentStatus(
+  teamId: string,
+): Promise<ApiResult<TeamStatus>> {
+  const res = await invoke<TeamStatus>("get-registration", {
     action: "payment_status",
     teamId: teamId.trim(),
   });
+  if (res.ok ? res.data.teamName && res.data.paymentStatus : false) return res;
+  const message = res.ok ? "" : (res.errors[0] ?? "");
+  return {
+    ok: false,
+    errors: [
+      /^(Team ID not found|Too many attempts)/.test(message)
+        ? message
+        : "Payment status cannot be checked right now. Please try again later.",
+    ],
+  };
+}
 export const getPptWindow = () =>
   invoke<PptWindow>("submit-ppt", { action: "window" });
 export const checkPptEligibility = (teamId: string, email: string) =>
