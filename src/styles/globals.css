@@ -1509,9 +1509,10 @@ body:has(.admin-scope) {
 
 /* ============================================================
    UDBHAV 2K27 — Emerald atmosphere
-   One fixed field of green smoke sits behind every public page. Sections stay
+   One fixed forest-green texture with light smoke sits behind every public
+   page. Sections stay
    translucent over it and vary only in tint, light or material, so they
-   read as one place. In the hero the smoke gathers around the glowing hand.
+   read as one place. The hero uses its own artwork.
    ============================================================ */
 
 .site-atmosphere {
@@ -1519,7 +1520,20 @@ body:has(.admin-scope) {
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: #04170f url("/images/smoke-site.webp") center / cover;
+  background:
+    linear-gradient(rgba(4, 24, 17, 0.6), rgba(4, 24, 17, 0.6)),
+    #0b2c21 url("/images/atmosphere-section.webp") center / cover;
+}
+
+/* Light smoke over the forest-green texture: ambient, never an overlay */
+.site-atmosphere::before,
+.hero-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/images/smoke-site.webp") center / cover;
+  mix-blend-mode: screen;
+  opacity: 0.2;
 }
 
 /* A thin veil of smoke drifting slowly across every page */
@@ -1528,7 +1542,7 @@ body:has(.admin-scope) {
   position: absolute;
   inset: -12%;
   background: url("/images/smoke-drift.webp") center / cover no-repeat;
-  opacity: 0.4;
+  opacity: 0.1;
   animation: smoke-drift 48s ease-in-out infinite alternate;
 }
 
@@ -1550,9 +1564,75 @@ body:has(.admin-scope) {
 .hero-atmosphere {
   position: absolute;
   inset: 0;
-  background: url("/images/smoke-hero.webp") center top / cover;
+  isolation: isolate;
+  background:
+    linear-gradient(rgba(4, 24, 17, 0.6), rgba(4, 24, 17, 0.6)),
+    url("/images/atmosphere-hero.webp") center top / cover;
   -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
+}
+
+.hero-atmosphere::before {
+  background: url("/images/smoke-hero.webp") center top / cover;
+}
+
+/* Registration page: its original artwork, on the right and never cropped,
+   stretched or distorted. The top and left edges fade into the atmosphere. */
+.registration-backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.registration-backdrop::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  height: 88%;
+  aspect-ratio: 1920 / 1076;
+  background: url("/images/registration-bg.png.jpg") center / 100% 100%;
+  opacity: 0.92;
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent, #000 38%),
+    linear-gradient(180deg, transparent, #000 12%);
+  mask-image:
+    linear-gradient(90deg, transparent, #000 38%),
+    linear-gradient(180deg, transparent, #000 12%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+
+/* Left-to-right wash so the form stays readable while the character on the
+   right stays clearly visible. */
+.registration-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(3, 18, 12, 0.7) 0%,
+    rgba(3, 18, 12, 0.55) 34%,
+    rgba(3, 20, 14, 0.25) 58%,
+    rgba(2, 8, 5, 0.08) 78%,
+    rgba(2, 8, 5, 0.25) 100%
+  );
+}
+
+@media (max-width: 1023px) {
+  .registration-backdrop::before {
+    height: 84%;
+    opacity: 0.5;
+  }
+  .registration-backdrop::after {
+    background: rgba(3, 18, 12, 0.4);
+  }
+}
+
+@media (max-width: 639px) {
+  .registration-backdrop::before {
+    height: 72%;
+    opacity: 0.42;
+  }
 }
 
 .surface-mist {
@@ -1563,7 +1643,7 @@ body:has(.admin-scope) {
   background:
     radial-gradient(
       ellipse 60% 55% at 50% 42%,
-      rgba(52, 211, 153, 0.14),
+      rgba(52, 211, 153, 0.07),
       transparent 75%
     ),
     rgba(3, 20, 13, 0.4);
@@ -1573,7 +1653,7 @@ body:has(.admin-scope) {
   background:
     radial-gradient(
       ellipse 46% 52% at 50% 44%,
-      rgba(74, 222, 128, 0.26),
+      rgba(74, 222, 128, 0.12),
       transparent 74%
     ),
     rgba(3, 20, 13, 0.2);
