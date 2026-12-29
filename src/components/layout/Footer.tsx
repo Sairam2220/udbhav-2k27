@@ -96,6 +96,9 @@ export function Footer() {
 
             {/* Official contact details — directly below the college name */}
             <div className="mt-6 space-y-3.5">
+              <p className="text-[15px] font-semibold text-white">
+                For any queries, contact
+              </p>
               {phones.map((phone) => (
                 <a
                   key={phone.label}

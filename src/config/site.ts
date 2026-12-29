@@ -71,8 +71,8 @@ export const siteConfig = {
   contact: {
     email: "srkreccsibody@gmail.com" as string | null,
     phones: [
-      { label: "Phone 1", value: "+91 8500216667" },
-      { label: "Phone 2", value: "+91 7997266366" },
+      { label: "Phone 1", value: "+91 9392824219" },
+      { label: "Phone 2", value: "+91 8499801605" },
     ] as readonly { label: string; value: string }[],
     location: "IT Block, SRKR Engineering College, Bhimavaram",
   },

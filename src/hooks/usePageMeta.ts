@@ -27,6 +27,11 @@ function metaFor(pathname: string): { title: string; description: string } {
       const track = findDomain("first-year")!;
       return page(track.name, track.description);
     }
+    case ROUTES.IMPORTANT_DATES:
+      return page(
+        "Important Dates",
+        "Registration, PPT submission, evaluation and final dates of UDBHAV 2K27.",
+      );
     case ROUTES.REGISTER:
       return page(
         "Register",
@@ -39,6 +44,8 @@ function metaFor(pathname: string): { title: string; description: string } {
       );
     case ROUTES.SAMPLE_PPT:
       return page("Sample PPT");
+    case ROUTES.TASK_BOARD:
+      return page("Hackathon Task Board");
     case ROUTES.TASKS:
       return page("Tasks");
   }

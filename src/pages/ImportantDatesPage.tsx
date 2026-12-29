@@ -1,27 +1,26 @@
 import { IMPORTANT_DATES } from "@/data/importantDates";
-import { SectionHeading } from "@/components/ui/SectionHeading";
-import { useReveal } from "@/hooks/useReveal";
+import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { ROUTES } from "@/constants/routes";
 
 /**
- * Important Dates table. On phones each row stacks into one block; the explicit
+ * Important Dates, opened from the navbar. On phones each row stacks into one block; the explicit
  * roles keep it a table for screen readers when CSS changes the display.
  */
-export function ImportantDates() {
-  const { ref, isVisible } = useReveal<HTMLElement>(0.05);
+export function ImportantDatesPage() {
   const cell = "block px-5 md:table-cell md:px-7 md:py-6 md:align-top";
 
   return (
-    <section
-      ref={ref}
-      id="important-dates"
-      className="surface-mist relative scroll-mt-16 overflow-hidden py-16 sm:scroll-mt-20 sm:py-24"
-    >
-      <div
-        className={`reveal relative mx-auto max-w-6xl px-5 sm:px-8 lg:px-10 ${
-          isVisible ? "is-visible" : ""
-        }`}
-      >
-        <SectionHeading title="Important Dates" align="center" />
+    <section className="flex-1 pt-14 pb-20 sm:pt-20 sm:pb-28">
+      <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
+        <Breadcrumbs
+          items={[
+            { label: "Home", to: ROUTES.HOME },
+            { label: "Important Dates" },
+          ]}
+        />
+        <h1 className="font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+          Important Dates
+        </h1>
 
         <div className="mt-10 overflow-hidden rounded-2xl border border-emerald-300/30 bg-[#06251b]/85 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] sm:mt-12">
           <table

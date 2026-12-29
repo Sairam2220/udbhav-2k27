@@ -6,8 +6,7 @@ export const ROUTES = {
   FIRST_YEAR: "/first-year",
   FIRST_YEAR_PS_DETAIL: "/first-year/:psId",
   REGISTER: "/register",
-  /** Section of the homepage. */
-  IMPORTANT_DATES: "/#important-dates",
+  IMPORTANT_DATES: "/important-dates",
   /** Fixed-fee payment for teams shortlisted after Round 1. */
   ROUND_2: "/round-2",
   ADMIN_LOGIN: "/admin/login",

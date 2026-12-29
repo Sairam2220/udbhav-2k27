@@ -1,6 +1,5 @@
 import { HeroSection } from "@/components/sections/HeroSection";
 import { HomeJourney } from "@/components/sections/HomeJourney";
-import { ImportantDates } from "@/components/sections/ImportantDates";
 import { HomeCta } from "@/components/sections/HomeCta";
 import { EventHighlights } from "@/components/sections/EventHighlights";
 import { HomeDomainsShowcase } from "@/components/sections/HomeDomainsShowcase";
@@ -15,7 +14,6 @@ export function HomePage() {
     <>
       <HeroSection />
       <HomeJourney />
-      <ImportantDates />
       <HomeCta />
       <EventHighlights />
       <HomeDomainsShowcase />

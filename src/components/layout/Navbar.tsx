@@ -4,17 +4,10 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import { NAV_ITEMS, siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
 
-/** A page link is active on its page; a section link only with its hash. */
-function isNavActive(to: string, pathname: string, hash: string): boolean {
-  const [path = "", section] = to.split("#");
-  if (section) return pathname === path && hash === `#${section}`;
-  if (path === ROUTES.HOME) {
-    return (
-      pathname === path &&
-      !NAV_ITEMS.some((item) => hash !== "" && item.to.endsWith(hash))
-    );
-  }
-  return pathname === path || pathname.startsWith(`${path}/`);
+/** A link is active on its page and on the pages below it. */
+function isNavActive(to: string, pathname: string): boolean {
+  if (to === ROUTES.HOME) return pathname === to;
+  return pathname === to || pathname.startsWith(`${to}/`);
 }
 
 /**
@@ -88,11 +81,7 @@ export function Navbar() {
               className="hidden items-center gap-0.5 xl:flex"
             >
               {NAV_ITEMS.map((item) => {
-                const isActive = isNavActive(
-                  item.to,
-                  location.pathname,
-                  location.hash,
-                );
+                const isActive = isNavActive(item.to, location.pathname);
                 return (
                   <Link
                     key={item.to}
@@ -188,11 +177,7 @@ export function Navbar() {
       >
         <div className="mx-auto flex max-w-[90rem] flex-col gap-1 px-4 py-4 sm:px-6">
           {NAV_ITEMS.map((item) => {
-            const isActive = isNavActive(
-              item.to,
-              location.pathname,
-              location.hash,
-            );
+            const isActive = isNavActive(item.to, location.pathname);
             return (
               <Link
                 key={item.to}
