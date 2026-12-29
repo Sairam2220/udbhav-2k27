@@ -1,3 +1,4 @@
+import { FunctionsFetchError } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { MemberInput } from "@/lib/registration/data";
 
@@ -38,6 +39,9 @@ export interface PaymentLookup {
   rejectionReason: string | null;
 }
 
+/** How a team is found: its Team ID, or a payment's transaction ID (UTR). */
+export type TeamKey = { teamId: string } | { transactionId: string };
+
 export interface RegistrationLookup {
   team: {
     teamId: string;
@@ -46,6 +50,8 @@ export interface RegistrationLookup {
     registrationStatus: string;
     /** Set by the organisers after the Round 1 evaluation. */
     shortlisted: boolean;
+    /** Round 1 is verified and evaluated, and the team is selected. */
+    round2Open: boolean;
   };
   /** Round 1 payment. */
   payment: PaymentLookup | null;
@@ -104,7 +110,14 @@ async function callFunction<T>(
           // ignore parse errors
         }
       }
-      return { ok: false, errors: [error.message || "Request failed."] };
+      return {
+        ok: false,
+        errors: [
+          error instanceof FunctionsFetchError
+            ? "Could not reach the server. Check your internet connection and try again."
+            : error.message || "Request failed.",
+        ],
+      };
     }
     const payload = data as { ok?: boolean; error?: string; details?: unknown };
     if (payload && payload.ok === false) {
@@ -127,10 +140,15 @@ async function callFunction<T>(
  * final submission). The returned claim token is stored with the wizard state
  * and sent along with the final registration so the same Team ID is saved.
  */
-export function generateTeamId(teamName: string, teamSize: number) {
+export function generateTeamId(
+  teamName: string,
+  teamSize: number,
+  captchaToken?: string,
+) {
   return callFunction<TeamIdReservation>("generate-team-id", {
     teamName,
     teamSize,
+    captchaToken,
   });
 }
 
@@ -138,9 +156,9 @@ export function submitRegistration(args: SubmitRegistrationArgs) {
   return callFunction<SubmitRegistrationResult>("submit-registration", args);
 }
 
-export function getRegistration(teamId: string, email: string) {
+export function getRegistration(key: TeamKey, email: string) {
   return callFunction<RegistrationLookup>("get-registration", {
-    teamId,
+    ...key,
     email,
   });
 }

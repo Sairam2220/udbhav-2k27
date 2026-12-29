@@ -11,7 +11,12 @@ import {
 import { ROUTES } from "@/constants/routes";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { EnergySparks } from "@/components/ui/EnergyField";
-import { publicContentApi, formatDate, type PublicTask } from "@/lib/adminApi";
+import {
+  publicContentApi,
+  formatDate,
+  saveBlob,
+  type PublicTask,
+} from "@/lib/adminApi";
 
 const PRIORITY_LABEL: Record<string, string> = {
   low: "Low",
@@ -56,7 +61,7 @@ export function TasksPage() {
       setDownloadError(res.errors[0] ?? "Attachment is no longer available.");
       return;
     }
-    window.location.href = res.data.url;
+    saveBlob(res.data, task.attachmentName ?? task.taskCode);
   };
 
   return (

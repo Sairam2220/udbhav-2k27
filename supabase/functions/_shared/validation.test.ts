@@ -3,6 +3,7 @@ import {
   REGISTRATION_DEADLINE,
   REGISTRATION_DOMAIN_IDS,
   computeTeamFee,
+  normalizeTransactionId,
   registrationClosed,
   validateRegistration,
 } from "./validation.ts";
@@ -31,7 +32,7 @@ function registration(
       alternateMobileNumber: n === 1 ? "9876543211" : "",
     })),
     payment: {
-      transactionId: "TXN12345",
+      transactionId: "412345678901",
       screenshotBase64: PNG,
       screenshotMime: "image/png",
     },
@@ -108,4 +109,70 @@ Deno.test("closes right after 11:59 PM IST on 10 February 2027", () => {
 Deno.test("Round 1 fee is ₹50 per member", () => {
   const fees = [4, 5, 6].map(computeTeamFee);
   if (fees.join() !== "200,250,300") throw new Error(fees.join());
+});
+
+const reference = (transactionId: string) => {
+  const body = registration();
+  body.payment.transactionId = transactionId;
+  return body;
+};
+
+Deno.test("accepts UPI, IMPS, NEFT and RTGS references", () => {
+  for (const good of [
+    "412345678901", // UPI or IMPS
+    "SBIN322123456789", // NEFT
+    "N123456789012345", // NEFT, one bank letter
+    "HDFCH23012345678", // NEFT
+    "AXISCN0123456789", // NEFT
+    "SBIN1241231234567", // NEFT, 17 characters
+    "SBINN2412312345678", // NEFT, 18 characters
+    "HDFCN52027011012345678", // NEFT, 22 characters
+    "SBINR52027011012345678", // RTGS
+    "012345678901", // UPI, starting with zero
+  ]) {
+    expectErrors(reference(good), null);
+    expectErrors(reference(` ${good.toLowerCase()} `), null);
+  }
+});
+
+Deno.test("refuses anything that is not a bank reference", () => {
+  for (const bad of [
+    "",
+    "   ",
+    "abcd996",
+    "my payment done 1",
+    "MYPAYMENTDONE123",
+    "UTR4123456789012",
+    "41234567890",
+    "4123456789012",
+    "000000000000",
+    "SBIN32212345678",
+    "SBINR5202701101234567890",
+    "T2701101234567890123456", // app transaction ID, not the UTR
+    "౪౧౨౩౪౫౬౭౮౯౦౧",
+    "4".repeat(200),
+  ])
+    expectErrors(reference(bad), /^transactionId: enter the UTR/);
+});
+
+Deno.test("every way of typing one reference is stored the same", () => {
+  for (const typed of [
+    "412345678901",
+    "4123 4567 8901",
+    "4123-4567-8901",
+    "4123\u20134567\u20118901",
+    "4123.4567/8901",
+    "4123\u200b45678901",
+    "４１２３45678901",
+    "UTR: 412345678901",
+    "UPI Ref No 412345678901",
+    "utr no. 412345678901",
+  ]) {
+    const saved = validateRegistration(reference(typed)).normalized?.payment;
+    if (saved?.transactionId !== "412345678901")
+      throw new Error(`${typed}: ${saved?.transactionId}`);
+  }
+  for (const typed of ["sbin-3221 23456789", "UTR No: SBIN322123456789"])
+    if (normalizeTransactionId(typed) !== "SBIN322123456789")
+      throw new Error(`${typed}: ${normalizeTransactionId(typed)}`);
 });

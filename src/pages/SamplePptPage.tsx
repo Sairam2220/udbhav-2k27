@@ -13,6 +13,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { EnergySparks } from "@/components/ui/EnergyField";
 import {
   publicContentApi,
+  saveBlob,
   formatBytes,
   formatDate,
   type PublicPpt,
@@ -58,7 +59,7 @@ export function SamplePptPage() {
       );
       return;
     }
-    window.location.href = res.data.url;
+    saveBlob(res.data, ppt.fileName);
   };
 
   return (

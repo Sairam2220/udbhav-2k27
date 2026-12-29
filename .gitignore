@@ -45,3 +45,7 @@ certificates-worker/out/
 certificates-worker/__pycache__/
 certificates-worker/*.pyc
 certificates-worker/config.json
+
+# Local end-to-end tests: downloads, logs, screenshots
+tests/.cache/
+tests/.work/

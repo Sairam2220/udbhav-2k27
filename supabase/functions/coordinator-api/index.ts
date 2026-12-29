@@ -271,7 +271,10 @@ async function handle(req: Request): Promise<Response> {
       }
 
       case "operations":
-        return jsonResponse({ ok: true, ...(await loadOperations(admin)) });
+        return jsonResponse({
+          ok: true,
+          ...(await loadOperations(admin, req)),
+        });
 
       case "tasks_list": {
         const { data, error } = await admin

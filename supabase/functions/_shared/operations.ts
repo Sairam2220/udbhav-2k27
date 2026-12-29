@@ -3,7 +3,9 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import { smtpConfigured, SITE_URL } from "./email.ts";
+import { captchaConfigured } from "./captcha.ts";
 import { redact } from "./events.ts";
+import { visitorAddress } from "./rateLimit.ts";
 
 type Health = "healthy" | "warning" | "failed";
 interface Check {
@@ -65,7 +67,7 @@ async function probe(
   }
 }
 
-export async function loadOperations(admin: SupabaseClient) {
+export async function loadOperations(admin: SupabaseClient, req: Request) {
   const base = Deno.env.get("SUPABASE_URL")!;
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
   const count = async (
@@ -106,6 +108,7 @@ export async function loadOperations(admin: SupabaseClient) {
     generation,
     delivery,
     ppt,
+    limiter,
   ] = await Promise.all([
     database,
     probe("website", "Website", SITE_URL, "GET"),
@@ -150,6 +153,12 @@ export async function loadOperations(admin: SupabaseClient) {
       count("ppt_submissions"),
       count("ppt_submissions", (q) => q.not("file_path", "is", null)),
     ]),
+    admin.rpc("take_request", {
+      p_key: "status",
+      p_limit: 1,
+      p_window_seconds: 1,
+      p_count: false,
+    }),
   ]);
 
   const recent = errors24h.data ?? [];
@@ -200,6 +209,28 @@ export async function loadOperations(admin: SupabaseClient) {
       "submit-round2-payment",
       "admin-payment",
     ]),
+    {
+      id: "request_limits",
+      label: "Request limits",
+      status: limiter.error
+        ? "failed"
+        : visitorAddress(req)
+          ? "healthy"
+          : "warning",
+      detail: limiter.error
+        ? "Off: apply migration 0013"
+        : visitorAddress(req)
+          ? "Limited per visitor and in total"
+          : "Total limit only: no visitor address received",
+    },
+    {
+      id: "captcha",
+      label: "Human check (CAPTCHA)",
+      status: captchaConfigured() ? "healthy" : "warning",
+      detail: captchaConfigured()
+        ? "Required for a new Team ID"
+        : "Off: not configured",
+    },
     {
       id: "email",
       label: "Email delivery",

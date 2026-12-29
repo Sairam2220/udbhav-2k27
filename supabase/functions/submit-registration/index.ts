@@ -22,7 +22,9 @@ import {
   registrationClosed,
   validateRegistration,
 } from "../_shared/validation.ts";
+import { findSameRegistration } from "../_shared/db.ts";
 import { monitored } from "../_shared/events.ts";
+import { overLimit } from "../_shared/rateLimit.ts";
 
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
@@ -30,6 +32,14 @@ async function handle(req: Request): Promise<Response> {
   if (registrationClosed()) {
     return errorResponse(REGISTRATION_CLOSED_MESSAGE, 403);
   }
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false } },
+  );
+  const limited = await overLimit(supabase, req, "submit");
+  if (limited) return limited;
 
   let body: Record<string, unknown>;
   try {
@@ -48,12 +58,6 @@ async function handle(req: Request): Promise<Response> {
   if (!screenshot.ok) {
     return errorResponse("Validation failed.", 422, [screenshot.error]);
   }
-
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false } },
-  );
 
   const screenshotPath = await storeScreenshot(supabase, screenshot);
   if (!screenshotPath) {
@@ -118,6 +122,14 @@ async function handle(req: Request): Promise<Response> {
     console.error("register_team rpc failed", rpcError);
     const msg = rpcError?.message ?? "";
     if (msg.includes("duplicate key") && msg.includes("transaction_id")) {
+      // The first answer may have been lost on the way: the same team sending
+      // the same registration again gets the Team ID it already has.
+      const saved = await findSameRegistration(
+        supabase,
+        payload.payment.transactionId,
+        payload.members,
+      );
+      if (saved) return jsonResponse({ ok: true, ...saved });
       return errorResponse(
         "This payment transaction ID has already been used.",
         409,

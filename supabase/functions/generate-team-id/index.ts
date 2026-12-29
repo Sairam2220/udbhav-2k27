@@ -19,6 +19,8 @@ import {
   registrationClosed,
 } from "../_shared/validation.ts";
 import { monitored } from "../_shared/events.ts";
+import { failedCaptcha } from "../_shared/captcha.ts";
+import { overTotalLimit, overVisitorLimit } from "../_shared/rateLimit.ts";
 
 const MAX_TEAM_NAME = 60;
 /** Reservation lifetime in hours. Unclaimed reservations cannot be reused. */
@@ -63,6 +65,13 @@ async function handle(req: Request): Promise<Response> {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } },
   );
+
+  // The shared total is used up last, so refused requests cannot exhaust it.
+  const refused =
+    (await overVisitorLimit(supabase, req, "team_id")) ??
+    (await failedCaptcha(req, body.captchaToken)) ??
+    (await overTotalLimit(supabase, "team_id"));
+  if (refused) return refused;
 
   const claimToken = randomToken();
   const expiresAt = new Date(

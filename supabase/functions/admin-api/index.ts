@@ -233,7 +233,10 @@ async function handle(req: Request): Promise<Response> {
         });
 
       case "operations":
-        return jsonResponse({ ok: true, ...(await loadOperations(admin)) });
+        return jsonResponse({
+          ok: true,
+          ...(await loadOperations(admin, req)),
+        });
 
       case "team_details":
         return await teamDetails(admin, s(body.teamId), null);
@@ -399,6 +402,26 @@ async function handle(req: Request): Promise<Response> {
               "This team already submitted a Round 2 payment.",
               409,
             );
+        }
+        if (body.shortlisted) {
+          const { data: ppt, error: pptErr } = await admin
+            .from("ppt_submissions")
+            .select("evaluation_status")
+            .eq("team_id", id)
+            .maybeSingle();
+          if (pptErr) return errorResponse("Could not update the team.", 500);
+          if (ppt?.evaluation_status !== "completed") {
+            const { data: known } = await admin
+              .from("teams")
+              .select("registration_status")
+              .eq("id", id)
+              .maybeSingle();
+            if (known?.registration_status === "confirmed")
+              return errorResponse(
+                "Complete the team's Round 1 evaluation before shortlisting it.",
+                409,
+              );
+          }
         }
         // Only a team whose Round 1 payment is approved can be shortlisted.
         const { data, error } = await admin

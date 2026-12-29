@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { siteConfig } from "@/config/site";
 import { FormAlert } from "@/components/registration/FormAlert";
 import { TextField } from "@/components/registration/FormField";
@@ -17,6 +18,7 @@ import {
   FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
   ROUND_2_TEAM_FEE,
+  TRANSACTION_ID_HINT,
   formatInr,
   isValidEmail,
   isValidTransactionId,
@@ -30,10 +32,14 @@ const buttonClass =
 /**
  * Round 2 payment for shortlisted teams: find the team by Team ID and leader
  * email, then submit the fixed team fee. The server checks the shortlist and
- * sets the amount.
+ * sets the amount. A team that lost its Team ID finds it here with the
+ * transaction ID of its payment (?find=utr).
  */
 export function Round2Page() {
   const [teamId, setTeamId] = useState("");
+  const [params, setParams] = useSearchParams();
+  const byUtr = params.get("find") === "utr";
+  const [paidUtr, setPaidUtr] = useState("");
   const [email, setEmail] = useState("");
   const [transactionId, setTransactionId] = useState("");
   const [screenshot, setScreenshot] = useState<File | null>(null);
@@ -42,8 +48,13 @@ export function Round2Page() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = async () => {
-    const res = await getRegistration(teamId.trim(), email.trim());
+  const load = async (knownId?: string) => {
+    const res = await getRegistration(
+      byUtr && !knownId
+        ? { transactionId: paidUtr }
+        : { teamId: knownId ?? teamId.trim() },
+      email.trim(),
+    );
     if (res.ok) setTeam(res.data);
     else setFailure(res.errors[0] ?? "Could not find this team.");
   };
@@ -51,7 +62,10 @@ export function Round2Page() {
   const handleLookup = async (event: FormEvent) => {
     event.preventDefault();
     const e: ErrorMap = {};
-    if (!teamId.trim()) e.teamId = "Enter your Team ID.";
+    if (byUtr) {
+      if (!isValidTransactionId(paidUtr))
+        e.paidUtr = "Enter the UTR of your payment.";
+    } else if (!teamId.trim()) e.teamId = "Enter your Team ID.";
     if (!isValidEmail(email)) e.email = "Enter the team leader's email.";
     setErrors(e);
     setFailure(null);
@@ -65,15 +79,15 @@ export function Round2Page() {
     event.preventDefault();
     const e: ErrorMap = {};
     if (!isValidTransactionId(transactionId))
-      e.transactionId = "Enter a valid transaction ID or UTR number.";
+      e.transactionId = "Enter the UTR of your payment (12 digits for UPI).";
     if (!screenshot) e.screenshot = "Upload your payment screenshot.";
     setErrors(e);
     setFailure(null);
-    if (!screenshot || Object.keys(e).length > 0) return;
+    if (!team || !screenshot || Object.keys(e).length > 0) return;
     setBusy(true);
     const res = await submitRound2Payment({
       round,
-      teamId: teamId.trim(),
+      teamId: team.team.teamId,
       email: email.trim(),
       payment: {
         transactionId: transactionId.trim(),
@@ -84,7 +98,7 @@ export function Round2Page() {
     if (res.ok) {
       setTransactionId("");
       setScreenshot(null);
-      await load();
+      await load(team.team.teamId);
     } else {
       setFailure(res.errors[0] ?? "Could not submit the payment.");
     }
@@ -102,10 +116,10 @@ export function Round2Page() {
   // A Round 1 payment the organisers sent back is fixed first, on this page.
   const round = needsResend(team?.payment?.paymentStatus) ? 1 : 2;
   const payment = (round === 1 ? team?.payment : team?.round2Payment) ?? null;
+  const isConfirmed = team?.team.registrationStatus === "confirmed";
   const canPay =
     round === 1 ||
-    (team?.team.shortlisted &&
-      (!payment || needsResend(payment.paymentStatus)));
+    (team?.team.round2Open && (!payment || needsResend(payment.paymentStatus)));
   const fee =
     round === 1 && team
       ? FEE_PER_MEMBER * team.team.teamSize
@@ -114,14 +128,20 @@ export function Round2Page() {
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
       <h1 className="font-display text-3xl leading-[1.08] font-bold tracking-[-0.02em] text-white sm:text-5xl">
-        Round 2 Payment
+        {byUtr ? "Find Your Team" : "Round 2 Payment"}
       </h1>
       <p className="mt-3 max-w-2xl text-base leading-relaxed text-sage-bright/90">
-        For teams shortlisted after Round 1. The fee is{" "}
-        <strong className="font-semibold text-white">
-          {formatInr(ROUND_2_TEAM_FEE)} per team
-        </strong>
-        , whatever your team size.
+        {byUtr ? (
+          "See your Team ID and payment status."
+        ) : (
+          <>
+            For teams shortlisted after Round 1. The fee is{" "}
+            <strong className="font-semibold text-white">
+              {formatInr(ROUND_2_TEAM_FEE)} per team
+            </strong>
+            , whatever your team size.
+          </>
+        )}
       </p>
 
       <div className="register-glass mt-7 rounded-3xl p-5 sm:p-8">
@@ -133,15 +153,27 @@ export function Round2Page() {
             noValidate
             className="space-y-5"
           >
-            <TextField
-              id="round2-team-id"
-              label="Team ID"
-              value={teamId}
-              onChange={setTeamId}
-              error={errors.teamId}
-              placeholder="UDB27-T-1001"
-              required
-            />
+            {byUtr ? (
+              <TextField
+                id="paid-utr"
+                label="Transaction ID / UTR of your payment"
+                value={paidUtr}
+                onChange={setPaidUtr}
+                error={errors.paidUtr}
+                hint={TRANSACTION_ID_HINT}
+                required
+              />
+            ) : (
+              <TextField
+                id="round2-team-id"
+                label="Team ID"
+                value={teamId}
+                onChange={setTeamId}
+                error={errors.teamId}
+                placeholder="UDB27-T-1001"
+                required
+              />
+            )}
             <TextField
               id="round2-email"
               label="Team Leader Email"
@@ -154,6 +186,17 @@ export function Round2Page() {
             />
             <button type="submit" disabled={busy} className={buttonClass}>
               {busy ? "Checking…" : "Find My Team"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setErrors({});
+                setFailure(null);
+                setParams(byUtr ? {} : { find: "utr" }, { replace: true });
+              }}
+              className="block py-1 text-sm text-sage-bright underline underline-offset-4 hover:text-white"
+            >
+              {byUtr ? "I know my Team ID" : "Lost your Team ID?"}
             </button>
           </form>
         ) : (
@@ -180,7 +223,12 @@ export function Round2Page() {
             </div>
 
             <div role="status">
-              {!team.team.shortlisted && round === 2 ? (
+              {round === 2 && !isConfirmed ? (
+                <p className="mt-5 text-base leading-relaxed text-sage-bright/90">
+                  Your Round 1 payment is not verified yet. Your registration is
+                  confirmed after the organisers verify it.
+                </p>
+              ) : !team.team.round2Open && !payment && round === 2 ? (
                 <p className="mt-5 text-base leading-relaxed text-sage-bright/90">
                   This team is not on the Round 2 shortlist. Teams are
                   shortlisted after the Round 1 PPT evaluation.
@@ -234,7 +282,8 @@ export function Round2Page() {
                   value={transactionId}
                   onChange={setTransactionId}
                   error={errors.transactionId}
-                  placeholder="Enter the UPI / bank transaction ID or UTR"
+                  hint={TRANSACTION_ID_HINT}
+                  placeholder="Enter the UTR of your payment"
                   required
                 />
                 <ScreenshotField

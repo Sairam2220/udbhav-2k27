@@ -7,7 +7,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
-import { findTeamByLeader } from "../_shared/db.ts";
+import { findTeamByLeader, round2Open } from "../_shared/db.ts";
 import {
   readScreenshot,
   removeScreenshot,
@@ -17,12 +17,24 @@ import {
   ROUND_2_TEAM_FEE,
   computeTeamFee,
   isValidTransactionId,
+  normalizeTransactionId,
 } from "../_shared/validation.ts";
 import { monitored } from "../_shared/events.ts";
+import { overLimit } from "../_shared/rateLimit.ts";
 
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
   if (req.method !== "POST") return errorResponse("Method not allowed", 405);
+
+  const supabase = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    { auth: { persistSession: false } },
+  );
+  const limited =
+    (await overLimit(supabase, req, "submit")) ??
+    (await overLimit(supabase, req, "failed_lookup", { count: false }));
+  if (limited) return limited;
 
   let body: Record<string, unknown> | null;
   try {
@@ -34,14 +46,11 @@ async function handle(req: Request): Promise<Response> {
     return errorResponse("Invalid JSON body.", 400);
   }
 
-  const supabase = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-    { auth: { persistSession: false } },
-  );
-
   const team = await findTeamByLeader(supabase, body.teamId, body.email);
-  if (!team) return errorResponse("Registration not found.", 404);
+  if (!team) {
+    await overLimit(supabase, req, "failed_lookup");
+    return errorResponse("Registration not found.", 404);
+  }
   const round = body.round === 1 ? 1 : 2;
   if (round === 2 && !team.shortlisted_at) {
     return errorResponse(
@@ -49,15 +58,21 @@ async function handle(req: Request): Promise<Response> {
       403,
     );
   }
+  if (round === 2 && !(await round2Open(supabase, team))) {
+    return errorResponse(
+      "Round 2 opens after the Round 1 payment is verified, the evaluation is complete and the team is selected.",
+      403,
+    );
+  }
 
   const payment = (body.payment ?? {}) as Record<string, unknown>;
   const transactionId =
     typeof payment.transactionId === "string"
-      ? payment.transactionId.trim()
+      ? normalizeTransactionId(payment.transactionId)
       : "";
   if (!isValidTransactionId(transactionId)) {
     return errorResponse("Validation failed.", 422, [
-      "transactionId: enter a valid payment transaction ID.",
+      "transactionId: enter the UTR of your payment (12 digits for UPI).",
     ]);
   }
   const screenshot = readScreenshot(payment);
@@ -110,6 +125,9 @@ async function handle(req: Request): Promise<Response> {
   if (error || !saved) {
     await removeScreenshot(supabase, screenshotPath);
     const message = error?.message ?? "";
+    // Taken back between the check above and saving: the database refuses.
+    if (message.includes("TEAM_NOT_SHORTLISTED"))
+      return errorResponse("Round 2 is not open for this team.", 403);
     if (message.includes("transaction_id")) {
       return errorResponse(
         "This payment transaction ID has already been used.",

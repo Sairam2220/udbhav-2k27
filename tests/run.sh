@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Runs every backend and browser check on this computer only: its own database,
+# the real migrations and Edge Functions, and a fake Gmail and Cloudflare.
+# It never contacts the live Supabase project or sends a real email.
+# Usage: bash tests/run.sh          (see tests/README.md for what it needs)
+set -u
+[ "$(id -u)" = 0 ] || { echo "Run as root, in a disposable Linux machine or container."; exit 2; }
+export TESTS=$(cd "$(dirname "$0")" && pwd) ROOT=$(cd "$(dirname "$0")/.." && pwd)
+CACHE=$TESTS/.cache; export WORK=$TESTS/.work
+PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}
+[ -x "$PGBIN/initdb" ] || { echo "PostgreSQL server not found. Install it, or set PGBIN."; exit 2; }
+for port in 55432 54399 3001 5174 5175 465 443; do
+  if (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; then echo "Port $port is in use. Stop that program first."; exit 2; fi
+done
+rm -rf "$WORK"; mkdir -p "$CACHE" "$WORK/shots"; cd "$WORK"
+PGDATA_DIR=$(mktemp -d /var/tmp/udbhav-tests.XXXXXX); chown postgres "$PGDATA_DIR"
+HOSTS_MARK="# udbhav-tests"; PIDS=()
+cleanup() {
+  [ ${#PIDS[@]} -gt 0 ] && kill "${PIDS[@]}" 2>/dev/null
+  su postgres -c "$PGBIN/pg_ctl -D $PGDATA_DIR -m immediate stop" >/dev/null 2>&1
+  rm -rf "$PGDATA_DIR"
+  grep -v "$HOSTS_MARK" /etc/hosts > "$WORK/hosts" && cat "$WORK/hosts" > /etc/hosts
+}
+trap cleanup EXIT; trap 'exit 130' INT TERM
+
+# ---- tools (downloaded once into tests/.cache)
+[ -d "$ROOT/node_modules/vite" ] || { echo "Run npm ci in the project folder first."; exit 2; }
+[ -d "$TESTS/node_modules/deno" ] || (cd "$TESTS" && npm ci --no-audit --no-fund) || exit 2
+export DENO=$TESTS/node_modules/.bin/deno DENO_NO_PACKAGE_JSON=1 DENO_NO_UPDATE_CHECK=1
+if [ ! -x "$CACHE/postgrest" ]; then
+  V=12.2.3; SUM=9f71269e61ac3a940281e93ff415760f5957e430e475ba4c3889f3ede7d5527c
+  curl -fsSL -o "$CACHE/p.tar.xz" "https://github.com/PostgREST/postgrest/releases/download/v$V/postgrest-v$V-linux-static-x64.tar.xz" &&
+    echo "$SUM  $CACHE/p.tar.xz" | sha256sum -c --quiet && tar -xJf "$CACHE/p.tar.xz" -C "$CACHE" || exit 2
+fi
+[ -x "$CACHE/venv/bin/python" ] || { python3 -m venv "$CACHE/venv" && "$CACHE/venv/bin/pip" -q --disable-pip-version-check install -r "$ROOT/certificates-worker/requirements.txt"; } || exit 2
+FUNCTIONS=("$ROOT"/supabase/functions/*/index.ts)
+DENO_TLS_CA_STORE=system,mozilla "$DENO" cache --quiet --node-modules-dir=none "${FUNCTIONS[@]}" || exit 2
+
+# ---- keys made for this run; none is a real credential
+printf 'subjectAltName=DNS:smtp.gmail.com' > ext
+{ openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=udbhav test CA"
+  openssl req -newkey rsa:2048 -nodes -keyout k.pem -out csr -subj /CN=smtp.gmail.com
+  openssl x509 -req -in csr -CA ca.pem -CAkey ca.key -CAcreateserial -out c.pem -days 2 -extfile ext; } 2>/dev/null
+SECRET=local-test-secret-local-test-secret-123
+token() { NODE_PATH=$TESTS/node_modules node -e "console.log(require('jsonwebtoken').sign({role:'$1'},'$SECRET'))"; }
+token anon > anon; token service_role > svc
+export ANON=$(cat anon) SERVICE=$(cat svc)
+echo 'GMAIL_USERNAME=u@gmail.com GMAIL_APP_PASSWORD=goodpassword1234 WORKER_URL=http://127.0.0.1:8099 WORKER_SECRET=ws' > fnenv
+cp "$TESTS/support/sample.png" contact.png; cp "$TESTS/support/sample.png" px.png
+printf '127.0.0.1 smtp.gmail.com %s\n127.0.0.1 challenges.cloudflare.com %s\n' "$HOSTS_MARK" "$HOSTS_MARK" >> /etc/hosts
+
+# ---- database with the real migrations
+su postgres -c "$PGBIN/initdb -D $PGDATA_DIR -A trust" >/dev/null &&
+  su postgres -c "$PGBIN/pg_ctl -D $PGDATA_DIR -o '-p 55432 -k $PGDATA_DIR -c listen_addresses=127.0.0.1' -l $PGDATA_DIR/log -w start" >/dev/null || exit 2
+SQL="$PGBIN/psql -h 127.0.0.1 -p 55432 -U postgres -v ON_ERROR_STOP=1 -q"
+export PGOPTIONS="-c client_min_messages=warning"
+$SQL -c 'create database udb' && $SQL -d udb -f "$TESTS/support/prelude.sql" || exit 2
+for file in "$ROOT"/supabase/migrations/*.sql; do $SQL -d udb -1 -f "$file" || { echo "Migration failed: $file"; exit 1; }; done
+
+# ---- API, functions, fake Gmail, certificate worker, website
+PGRST_DB_URI=postgres://authenticator:x@127.0.0.1:55432/udb PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$SECRET \
+  PGRST_SERVER_PORT=3001 PGRST_DB_MAX_ROWS=1000 "$CACHE/postgrest" > pgrst.log 2>&1 & PIDS+=($!)
+MAP=; port=9100
+for file in "${FUNCTIONS[@]}"; do
+  name=$(basename "$(dirname "$file")"); port=$((port + 1)); MAP="$MAP\"$name\":$port,"
+  env -u HTTPS_PROXY -u HTTP_PROXY -u https_proxy -u http_proxy -u TURNSTILE_SECRET_KEY DENO_CERT="$WORK/ca.pem" DENO_SERVE_ADDRESS=tcp:127.0.0.1:$port \
+    SUPABASE_URL=http://127.0.0.1:54399 SUPABASE_ANON_KEY="$ANON" SUPABASE_SERVICE_ROLE_KEY="$SERVICE" $(cat fnenv) \
+    "$DENO" run -A --node-modules-dir=none --no-check "$file" > "fn-$name.log" 2>&1 & PIDS+=($!)
+done
+FN="{${MAP%,}}" node "$TESTS/support/gateway.js" > gateway.log 2>&1 & PIDS+=($!)
+node "$TESTS/support/smtp.js" > smtp.log 2>&1 & PIDS+=($!)
+env $(grep -o 'GMAIL[A-Z_]*=[^ ]*' fnenv) PORT=8099 HOST=127.0.0.1 WORKER_SECRET=ws PYTHONDONTWRITEBYTECODE=1 \
+  CERTIFICATE_TEMPLATE_PATH="$TESTS/support/sample.png" "$CACHE/venv/bin/python" "$TESTS/support/worker.py" > worker.log 2>&1 & PIDS+=($!)
+build() { (cd "$ROOT" && VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY="$ANON" VITE_TURNSTILE_SITE_KEY=$2 VITE_PAYMENT_QR_IMAGE= \
+  VITE_PAYMENT_INSTRUCTIONS= VITE_WHATSAPP_GROUP_URL= VITE_EVENT_START= npx vite build --outDir "$WORK/$1" --emptyOutDir > "$WORK/$1.log" 2>&1) || { cat "$1.log"; exit 1; }; }
+build site ""; build site-captcha site-test
+DIST=$WORK/site P=5174 node "$TESTS/support/site.js" & PIDS+=($!)
+DIST=$WORK/site-captcha P=5175 node "$TESTS/support/site.js" & PIDS+=($!)
+for _ in $(seq 60); do
+  curl -s -m 2 -X POST -H 'content-type: application/json' -H "authorization: Bearer $ANON" -d '{"action":"home_buttons"}' \
+    http://127.0.0.1:54399/functions/v1/public-content | grep -q '"ok":true' && break; sleep 0.5
+done; sleep 1
+
+# ---- suites: file, expected number of checks. Fewer means one stopped early.
+suite() { local log=${1//\//-}.log
+  timeout 240 node "$TESTS/$1.js" > "$log" 2>&1; local code=$? p f
+  p=$(grep -c '^PASS' "$log"); f=$(grep -cE '^(FAIL|STOP|CRASH)' "$log")
+  if [ "$f" = 0 ] && [ "$p" = "$2" ] && [ $code = 0 ]; then echo "ok      $1  $p/$2"; else echo "FAILED  $1  $p/$2 (exit $code)"; grep -E '^(FAIL|STOP|CRASH)' "$log" | cut -c1-400; fi | tee -a results; }
+export EXPECT=sent CERT=1 VE=verifier$(date +%s)@test.local
+suite backend/migration-0013 38 & MIG=$!
+suite backend/core 104; suite backend/operations 152; suite backend/roles 129; suite backend/task-board 92; suite backend/tshirts 53; suite backend/security-fixes 113
+wait $MIG
+suite browser/downloads 3
+$SQL -d udb -c "update homepage_feature set task_board_visible=false,sample_ppt_visible=false" \
+  -c "with u as (insert into auth.users(email,password) values('wizc@test.local','password1') returning id) insert into lab_tech_leads(user_id,email,full_name) select id,'wizc@test.local','Wizard Coord' from u"
+A=(); (suite browser/task-board 32; suite browser/home-buttons 61) & A+=($!)
+suite browser/registration-admin 58 & A+=($!)
+(suite browser/tshirts 36; suite browser/public-site 52) & A+=($!)
+wait "${A[@]}"; A=()
+(suite browser/verifier 36; suite browser/mobile 58) & A+=($!)
+(suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 19) & A+=($!)
+wait "${A[@]}"
+UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log
+if echo "$UNIT" | grep -q '| 0 failed'; then echo "ok      unit tests  $(echo "$UNIT" | grep -oE '[0-9]+ passed')"; else echo "FAILED  unit tests"; fi | tee -a results
+echo; echo "Logs and screenshots: tests/.work"
+if grep -q '^FAILED' results; then echo "SOME CHECKS FAILED"; exit 1; fi
+awk '{split($3,n,"/"); if ($2 ~ /^(backend|browser)/) s+=n[1]} END {print "ALL PASSED: " s " backend and browser checks, plus the unit tests"}' results

@@ -1,0 +1,67 @@
+# Local end-to-end tests
+
+One command starts a complete private copy of the system, runs every check and
+removes it again:
+
+```bash
+sudo bash tests/run.sh
+```
+
+It uses the real migrations (0001 to 0013), the real Edge Functions, the real
+certificate worker and a production build of the website. PostgreSQL, PostgREST,
+Gmail and Cloudflare Turnstile run or are imitated on this computer.
+
+**It never touches the live project.** Every address in it is 127.0.0.1, no
+real email is sent, and all keys and passwords are made up for the test. Do not
+put real credentials in this folder. None are needed.
+
+## What it needs
+
+- A disposable Linux x64 machine or container, as root. While running, it adds two
+  lines to `/etc/hosts` (removed at the end) so that Gmail and Cloudflare point
+  to this computer, and uses ports 443, 465, 3001, 5174, 5175, 54399 and 55432.
+- Node 22+, Python 3 with `venv`, `openssl`, `curl`, PostgreSQL 15+ server
+  (Ubuntu: `apt install postgresql python3-venv`).
+- `npm ci` in the project folder.
+- Chromium for Playwright. If it is missing, after the first run:
+  `cd tests && npx playwright install chromium`.
+
+The first run downloads the test packages, PostgREST (checked by SHA-256) and
+Pillow into `tests/node_modules` and `tests/.cache`. The website's own
+dependencies do not change. A run takes about five minutes.
+
+## What it checks
+
+| Suite                     | Checks | Covers                                                       |
+| ------------------------- | -----: | ------------------------------------------------------------ |
+| `backend/core`            |    104 | Registration, Team IDs, payments, tasks, certificates, email |
+| `backend/operations`      |    152 | Payment centre, evaluation, dashboards, reports              |
+| `backend/roles`           |    129 | Admin, Lab Lead / Tech Lead, Payment Verifier rights         |
+| `backend/task-board`      |     92 | Hackathon Task Board                                         |
+| `backend/tshirts`         |     53 | T-shirt sizes                                                |
+| `backend/security-fixes`  |    113 | C3, H1, H3, H4, H5, H6                                       |
+| `backend/migration-0013`  |     38 | Data kept, access rules, Round 2 rule, limits, undo          |
+| `browser/*` (first seven) |    333 | Public pages, registration, dashboards, desktop and phone    |
+| `browser/security-fixes`  |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off               |
+| `browser/gallery`         |     19 | The seven "Our Moments" photographs and the lightbox         |
+| `browser/captcha`         |      9 | CAPTCHA on, with a stand-in for Cloudflare                   |
+| `browser/downloads`       |      3 | Sample PPT and task files                                    |
+
+The first seven browser suites are task-board 32, home-buttons 61, public-site
+52, tshirts 36, registration-admin 58, verifier 36 and mobile 58.
+
+A suite counts as failed when one check fails or when fewer checks ran than
+expected. Update the number in `run.sh` when you add a check. Logs and
+screenshots are in `tests/.work`.
+
+Only the unit tests:
+
+```bash
+npx deno test --allow-env --allow-read supabase/functions/_shared/
+```
+
+## What it cannot show
+
+Whether Supabase's servers really pass on `cf-connecting-ip`, whether the live
+Gmail and Turnstile keys work, and what is in the live database. Those need a
+check on the deployed project.

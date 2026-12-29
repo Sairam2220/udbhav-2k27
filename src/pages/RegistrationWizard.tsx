@@ -32,6 +32,10 @@ import {
   TriangleAlert,
   XCircle,
 } from "lucide-react";
+import {
+  HumanCheck,
+  captchaSiteKey,
+} from "@/components/registration/HumanCheck";
 import { ROUTES } from "@/constants/routes";
 import { useNow } from "@/hooks/useNow";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -43,6 +47,7 @@ import {
 } from "@/components/registration/FormField";
 import { MemberFormSection } from "@/components/registration/MemberFormSection";
 import {
+  TRANSACTION_ID_HINT,
   FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
   TEAM_SIZES,
@@ -200,6 +205,45 @@ function writeStoredTeamId(value: StoredTeamId | null) {
   }
 }
 
+/** Keeps the success screen across a reload of this tab. */
+const SUBMITTED_STORAGE_KEY = "udbhav2k27.registration.submitted";
+
+interface StoredSubmission {
+  teamId: string;
+  email: string;
+  teamName: string;
+  teamSize: TeamSize;
+}
+
+function readSubmission(): StoredSubmission | null {
+  try {
+    const value = JSON.parse(
+      window.sessionStorage.getItem(SUBMITTED_STORAGE_KEY) ?? "null",
+    ) as Partial<StoredSubmission> | null;
+    return typeof value?.teamId === "string" &&
+      typeof value.email === "string" &&
+      typeof value.teamName === "string" &&
+      (TEAM_SIZES as readonly number[]).includes(Number(value.teamSize))
+      ? (value as StoredSubmission)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSubmission(value: StoredSubmission | null) {
+  try {
+    if (value)
+      window.sessionStorage.setItem(
+        SUBMITTED_STORAGE_KEY,
+        JSON.stringify(value),
+      );
+    else window.sessionStorage.removeItem(SUBMITTED_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 /**
  * Backend payment status for the submitted registration. Kept separate from
  * the local wizard state so the Final Review step can reflect the live status
@@ -207,6 +251,8 @@ function writeStoredTeamId(value: StoredTeamId | null) {
  */
 interface SubmittedStatus {
   teamId: string;
+  /** Leader email, needed to ask for the status. */
+  email: string;
   paymentStatus: PaymentStatus;
   registrationStatus: string;
   rejectionReason: string | null;
@@ -228,6 +274,10 @@ export function RegisterPage() {
   const submitLock = useRef(false);
   const teamIdLock = useRef(false);
   const restoredRef = useRef(false);
+  const captchaToken = useRef<string | null>(null);
+  /** Changes when a fresh human check is needed: a token works only once. */
+  const [captchaRound, setCaptchaRound] = useState(0);
+  const [captchaReady, setCaptchaReady] = useState(!captchaSiteKey());
   const reservedAtRef = useRef<number | null>(null);
 
   const patch = (p: Partial<WizardState>) => setState((s) => ({ ...s, ...p }));
@@ -243,7 +293,16 @@ export function RegisterPage() {
       if (teamIdLock.current) return;
       teamIdLock.current = true;
       setTeamId((t) => ({ ...t, loading: true, error: null }));
-      const res = await generateTeamId(teamName, teamSize);
+      const res = await generateTeamId(
+        teamName,
+        teamSize,
+        captchaToken.current ?? undefined,
+      );
+      if (captchaSiteKey()) {
+        captchaToken.current = null;
+        setCaptchaReady(false);
+        if (!res.ok) setCaptchaRound((n) => n + 1);
+      }
       teamIdLock.current = false;
       if (!res.ok) {
         setTeamId({
@@ -275,6 +334,24 @@ export function RegisterPage() {
   useEffect(() => {
     if (restoredRef.current) return;
     restoredRef.current = true;
+    const done = readSubmission();
+    if (done) {
+      setTeamId({ ...INITIAL_TEAM_ID, teamId: done.teamId });
+      setState((s) => ({
+        ...s,
+        teamName: done.teamName,
+        teamSize: done.teamSize,
+      }));
+      setSubmitted({
+        teamId: done.teamId,
+        email: done.email,
+        paymentStatus: "under_review",
+        registrationStatus: "pending_payment",
+        rejectionReason: null,
+      });
+      setStep(6);
+      return;
+    }
     const stored = readStoredTeamId();
     if (!stored) return;
     if (Date.now() - stored.reservedAt < RESERVATION_MAX_AGE_MS) {
@@ -304,7 +381,8 @@ export function RegisterPage() {
    * afterwards keeps the same ID instead of using up another one.
    */
   useEffect(() => {
-    if (!teamNameValid || teamId.teamId || teamId.loading) return;
+    if (!teamNameValid || teamId.teamId || teamId.loading || !captchaReady)
+      return;
     // After a failed attempt, wait for the explicit Retry / a changed name so
     // we do not hammer the function in a loop.
     if (teamId.error && teamId.failedFor === teamNameTrimmed) return;
@@ -314,6 +392,7 @@ export function RegisterPage() {
     );
     return () => window.clearTimeout(timer);
   }, [
+    captchaReady,
     teamNameValid,
     teamNameTrimmed,
     teamId.teamId,
@@ -570,6 +649,16 @@ export function RegisterPage() {
       // the details changed after the ID was reserved, the backend falls back
       // to allocating a fresh collision-safe ID.
       let claimToken = teamId.claimToken;
+      if (!claimToken && captchaSiteKey()) {
+        setErrors({});
+        setStep(1);
+        setTeamId((t) => ({
+          ...t,
+          error: "Complete the human check to get your Team ID.",
+          failedFor: teamNameTrimmed,
+        }));
+        return;
+      }
       if (!claimToken) {
         const reservation = await generateTeamId(
           teamNameTrimmed,
@@ -617,6 +706,13 @@ export function RegisterPage() {
       // The claim token has been consumed by the successful registration —
       // drop the stored reservation so a revisit cannot reuse a stale token.
       writeStoredTeamId(null);
+      const email = state.members[0]!.email.trim();
+      writeSubmission({
+        teamId: result.data.teamId,
+        email,
+        teamName: teamNameTrimmed,
+        teamSize: state.teamSize,
+      });
       setTeamId((t) => ({
         ...t,
         teamId: result.data.teamId,
@@ -624,6 +720,7 @@ export function RegisterPage() {
       }));
       setSubmitted({
         teamId: result.data.teamId,
+        email,
         paymentStatus: (result.data.paymentStatus ??
           "under_review") as PaymentStatus,
         registrationStatus: result.data.registrationStatus,
@@ -639,12 +736,11 @@ export function RegisterPage() {
 
   /* ---------------- live payment status (after submission) ---------------- */
 
-  const leaderEmail = state.members[0]?.email ?? "";
-
+  const leaderEmail = submitted?.email ?? "";
   const currentTeamId = submitted?.teamId ?? null;
   const refreshStatus = useCallback(async () => {
     if (!currentTeamId) return;
-    const res = await getRegistration(currentTeamId, leaderEmail);
+    const res = await getRegistration({ teamId: currentTeamId }, leaderEmail);
     if (!res.ok) return;
     const payment = res.data.payment;
     setSubmitted((prev) =>
@@ -660,6 +756,11 @@ export function RegisterPage() {
         : prev,
     );
   }, [currentTeamId, leaderEmail]);
+
+  // Ask once at the start, so a reloaded page shows the real status.
+  useEffect(() => {
+    void refreshStatus();
+  }, [refreshStatus]);
 
   useEffect(() => {
     if (!submitted) return;
@@ -705,6 +806,15 @@ export function RegisterPage() {
                 {REGISTRATION_DEADLINE_LABEL}
               </strong>
               .
+            </p>
+            <p className="mt-2 text-sm text-sage-bright/90">
+              Already registered?{" "}
+              <Link
+                to={`${ROUTES.ROUND_2}?find=utr`}
+                className="font-semibold text-emerald-300 underline underline-offset-4 hover:text-white"
+              >
+                Find your Team ID
+              </Link>
             </p>
           </div>
         </section>
@@ -804,12 +914,26 @@ export function RegisterPage() {
                             teamId={teamId}
                             onName={(v) => patch({ teamName: v })}
                             onSize={handleTeamSizeChange}
-                            onRetryTeamId={() =>
-                              void requestTeamId(
-                                teamNameTrimmed,
-                                state.teamSize,
-                              )
+                            onRetryTeamId={
+                              captchaReady
+                                ? () =>
+                                    void requestTeamId(
+                                      teamNameTrimmed,
+                                      state.teamSize,
+                                    )
+                                : null
                             }
+                            captchaRound={captchaRound}
+                            onHuman={(token) => {
+                              captchaToken.current = token;
+                              setCaptchaReady(Boolean(token));
+                              if (token)
+                                setTeamId((t) =>
+                                  t.error
+                                    ? { ...t, error: null, failedFor: null }
+                                    : t,
+                                );
+                            }}
                           />
                         ) : null}
 
@@ -1170,13 +1294,18 @@ function StepTeam({
   onName,
   onSize,
   onRetryTeamId,
+  captchaRound,
+  onHuman,
 }: {
   state: WizardState;
   errors: ErrorMap;
   teamId: TeamIdState;
   onName: (v: string) => void;
   onSize: (v: TeamSize) => void;
-  onRetryTeamId: () => void;
+  /** Null while the human check has to be done first. */
+  onRetryTeamId: (() => void) | null;
+  captchaRound: number;
+  onHuman: (token: string | null) => void;
 }) {
   return (
     <div className="space-y-5">
@@ -1253,14 +1382,16 @@ function StepTeam({
             <p role="alert" className="text-xs font-medium text-rose-300">
               {teamId.error}
             </p>
-            <button
-              type="button"
-              onClick={onRetryTeamId}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-950/40 px-3 py-1.5 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
-            >
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry Team ID
-            </button>
+            {onRetryTeamId ? (
+              <button
+                type="button"
+                onClick={onRetryTeamId}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-950/40 px-3 py-1.5 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry Team ID
+              </button>
+            ) : null}
           </div>
         ) : teamId.teamId ? (
           <p className="relative mt-3 text-xs leading-relaxed text-sage-muted">
@@ -1268,6 +1399,9 @@ function StepTeam({
             with your registration.
           </p>
         ) : null}
+        {teamId.teamId ? null : (
+          <HumanCheck key={captchaRound} onToken={onHuman} />
+        )}
       </div>
     </div>
   );
@@ -1570,7 +1704,8 @@ function StepPayment({
         value={state.transactionId}
         onChange={onTransactionId}
         error={errors.transactionId}
-        placeholder="Enter the UPI / bank transaction ID or UTR"
+        hint={TRANSACTION_ID_HINT}
+        placeholder="Enter the UTR of your payment"
         required
       />
 
@@ -1708,6 +1843,8 @@ function StepReview({
     isSubmitted &&
     (paymentStatus === "rejected" || paymentStatus === "correction_requested");
   const isAwaitingReview = isSubmitted && !isApproved && !isRejected;
+  // After a reload only the team itself is known here, not the whole form.
+  const hasDetails = state.transactionId !== "";
 
   return (
     <div className="space-y-6">
@@ -1835,7 +1972,7 @@ function StepReview({
       </ReviewBlock>
 
       {/* Members — mobile numbers ONLY ever shown for AVENGER-1 */}
-      {state.members.map((m) => (
+      {(isSubmitted && !hasDetails ? [] : state.members).map((m) => (
         <ReviewBlock
           key={m.memberNumber}
           title={
@@ -1873,30 +2010,36 @@ function StepReview({
       ))}
 
       {/* Domain */}
-      <ReviewBlock
-        title="Domain & Problem Statement"
-        onEdit={isSubmitted ? undefined : () => onEdit(4)}
-      >
-        <ReviewRow label="Domain" value={domain ? domain.name : "—"} />
-        <ReviewRow label="Problem Statement" value={ps?.title ?? "—"} />
-        <ReviewRow label="PS ID" value={ps?.id ?? "—"} />
-      </ReviewBlock>
+      {isSubmitted && !hasDetails ? null : (
+        <ReviewBlock
+          title="Domain & Problem Statement"
+          onEdit={isSubmitted ? undefined : () => onEdit(4)}
+        >
+          <ReviewRow label="Domain" value={domain ? domain.name : "—"} />
+          <ReviewRow label="Problem Statement" value={ps?.title ?? "—"} />
+          <ReviewRow label="PS ID" value={ps?.id ?? "—"} />
+        </ReviewBlock>
+      )}
 
       {/* Payment */}
       <ReviewBlock
         title="Payment"
         onEdit={isSubmitted ? undefined : () => onEdit(5)}
       >
-        <ReviewRow label="Transaction ID / UTR" value={state.transactionId} />
+        {hasDetails ? (
+          <ReviewRow label="Transaction ID / UTR" value={state.transactionId} />
+        ) : null}
         <ReviewRow label="Payment Amount" value={formatInr(fee)} />
         <ReviewRow
           label="Payment Status"
           value={PAYMENT_STATUS_LABELS[paymentStatus]}
         />
-        <ReviewRow
-          label="Screenshot"
-          value={state.screenshot ? state.screenshot.name : "—"}
-        />
+        {hasDetails ? (
+          <ReviewRow
+            label="Screenshot"
+            value={state.screenshot ? state.screenshot.name : "—"}
+          />
+        ) : null}
       </ReviewBlock>
 
       {!isSubmitted ? (
@@ -2004,6 +2147,16 @@ function StepReview({
               >
                 Back to Home
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  writeSubmission(null);
+                  window.location.reload();
+                }}
+                className="px-2 py-2.5 text-sm text-sage-bright underline underline-offset-4 hover:text-white"
+              >
+                Register another team
+              </button>
             </div>
           ) : null}
         </div>

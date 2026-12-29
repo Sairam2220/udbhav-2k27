@@ -4,7 +4,13 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import { fetchAll } from "./db.ts";
-import { FEE_PER_MEMBER, ROUND_2_TEAM_FEE } from "./validation.ts";
+import {
+  FEE_PER_MEMBER,
+  ROUND_2_TEAM_FEE,
+  normalizeTransactionId,
+} from "./validation.ts";
+
+export { normalizeTransactionId };
 
 export interface PaymentCheck {
   id: string;
@@ -35,9 +41,6 @@ export interface CheckInput {
   /** Team IDs of other payments with the same transaction ID. */
   duplicates: string[];
 }
-
-export const normalizeTransactionId = (id: string) =>
-  id.replace(/\s/g, "").toUpperCase();
 
 export const expectedAmount = (round: number, memberCount: number) =>
   round === 2 ? ROUND_2_TEAM_FEE : FEE_PER_MEMBER * memberCount;

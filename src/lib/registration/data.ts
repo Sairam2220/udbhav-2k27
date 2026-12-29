@@ -213,7 +213,30 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 // E.164-ish: optional +, digits, spaces and dashes; 10–15 digits.
 const MOBILE_RE = /^\+?[\d][\d\s-]{8,17}$/;
 const REGNO_RE = /^[A-Za-z0-9/-]{4,25}$/;
-const TXN_RE = /^(?!.*\s{2,})\S.{3,79}$/;
+// Same rule as supabase/functions/_shared/validation.ts.
+const REFERENCE_FORMATS = [
+  // UPI and IMPS: 12 digits (UTR / RRN), but not one digit repeated.
+  /^(?!(\d)\1{11}$)\d{12}$/,
+  // NEFT and RTGS: usually 16 or 22 characters, but banks differ, so only the
+  // shared part is checked: a bank letter first and at least 10 digits.
+  /^(?!UTR|UPI|RRN|REF)(?=(?:[A-Z]*\d){10})[A-Z][A-Z0-9]{15,21}$/,
+];
+
+/**
+ * One payment has one stored reference, however it was typed: spaces, dashes
+ * and other punctuation, letter case, full-width digits and a "UTR" label in
+ * front are only formatting.
+ */
+function normalizeTransactionId(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/[\s\p{P}\p{S}\p{Cf}]/gu, "")
+    .toUpperCase()
+    .replace(
+      /^(?:UTR|UPI|RRN|REF)(?:UTR|UPI|RRN|REF|NO)*(?=(?:\d{12}|[A-Z][A-Z0-9]{15,21})$)/,
+      "",
+    );
+}
 
 export function isValidEmail(value: string): boolean {
   return EMAIL_RE.test(value.trim());
@@ -228,8 +251,12 @@ export function isValidRegistrationNumber(value: string): boolean {
   return REGNO_RE.test(value.trim());
 }
 
+export const TRANSACTION_ID_HINT =
+  "UPI: the 12-digit UTR or UPI reference number. NEFT or RTGS: the UTR from your bank.";
+
 export function isValidTransactionId(value: string): boolean {
-  return TXN_RE.test(value.trim());
+  const reference = normalizeTransactionId(value);
+  return REFERENCE_FORMATS.some((format) => format.test(reference));
 }
 
 export interface MemberInput {
@@ -387,7 +414,7 @@ export function validatePayment(input: {
 }): ErrorMap {
   const errors: ErrorMap = {};
   if (!input.transactionId || !isValidTransactionId(input.transactionId)) {
-    errors.transactionId = "Enter a valid payment transaction ID.";
+    errors.transactionId = "Enter the UTR of your payment (12 digits for UPI).";
   }
   if (!input.hasScreenshot) {
     errors.screenshot = "Upload a payment screenshot.";

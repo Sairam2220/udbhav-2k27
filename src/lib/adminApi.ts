@@ -1172,6 +1172,7 @@ export interface PublicTask {
   startDate: string | null;
   endDate: string | null;
   hasAttachment: boolean;
+  attachmentName: string | null;
 }
 
 export interface PublicTeamTask {
@@ -1186,6 +1187,18 @@ export interface PublicTeamTask {
   status: TeamTaskStatus;
   priority: TaskPriority;
   updatedAt: string;
+}
+
+/** Save a file that a function sent back. */
+export function saveBlob(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 export const publicContentApi = {
@@ -1204,14 +1217,14 @@ export const publicContentApi = {
   ppt: () =>
     invoke<{ ppt: PublicPpt | null }>("public-content", { action: "ppt" }),
   pptDownload: (id: string) =>
-    invoke<{ url: string; fileName: string }>("public-content", {
+    invoke<Blob>("public-content", {
       action: "ppt_download",
       id,
     }),
   tasks: () =>
     invoke<{ tasks: PublicTask[] }>("public-content", { action: "tasks" }),
   taskAttachmentDownload: (id: string) =>
-    invoke<{ url: string; fileName: string }>("public-content", {
+    invoke<Blob>("public-content", {
       action: "task_attachment_download",
       id,
     }),

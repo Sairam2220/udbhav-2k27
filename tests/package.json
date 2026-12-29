@@ -1,0 +1,16 @@
+{
+  "name": "udbhav-2k27-tests",
+  "private": true,
+  "description": "Local end-to-end tests. See README.md.",
+  "scripts": {
+    "test": "bash run.sh"
+  },
+  "dependencies": {
+    "deno": "2.9.10",
+    "jsonwebtoken": "9.0.3",
+    "mailparser": "3.15.16",
+    "pg": "8.23.1",
+    "playwright": "1.63.0",
+    "smtp-server": "3.23.5"
+  }
+}

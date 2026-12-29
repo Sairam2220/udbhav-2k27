@@ -1,12 +1,18 @@
 // UDBHAV 2K27 — get-registration Edge Function
-// Public status lookup by Team ID + leader email. Returns only the team's own
+// Public status lookup by Team ID + leader email, or by transaction ID (UTR) +
+// leader email for a team that lost its Team ID. Returns only the team's own
 // registration and payment status: no member details, phone numbers or emails.
 // Used by the registration success screen and the Round 2 payment page.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
-import { findTeamByLeader } from "../_shared/db.ts";
+import {
+  findTeamByLeader,
+  round2Open,
+  teamCodeByTransaction,
+} from "../_shared/db.ts";
 import { monitored } from "../_shared/events.ts";
+import { overLimit } from "../_shared/rateLimit.ts";
 
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
@@ -18,8 +24,11 @@ async function handle(req: Request): Promise<Response> {
   } catch {
     body = null;
   }
-  if (!body?.teamId || !body?.email) {
-    return errorResponse("teamId and email are required.", 400);
+  if (!(body?.teamId || body?.transactionId) || !body?.email) {
+    return errorResponse(
+      "teamId (or transactionId) and email are required.",
+      400,
+    );
   }
 
   const supabase = createClient(
@@ -28,8 +37,18 @@ async function handle(req: Request): Promise<Response> {
     { auth: { persistSession: false } },
   );
 
-  const team = await findTeamByLeader(supabase, body.teamId, body.email);
-  if (!team) return errorResponse("Registration not found.", 404);
+  const limited = await overLimit(supabase, req, "failed_lookup", {
+    count: false,
+  });
+  if (limited) return limited;
+
+  const teamId =
+    body.teamId || (await teamCodeByTransaction(supabase, body.transactionId));
+  const team = await findTeamByLeader(supabase, teamId, body.email);
+  if (!team) {
+    await overLimit(supabase, req, "failed_lookup");
+    return errorResponse("Registration not found.", 404);
+  }
 
   const { data: payments, error } = await supabase
     .from("payments")
@@ -57,6 +76,7 @@ async function handle(req: Request): Promise<Response> {
       teamSize: team.team_size,
       registrationStatus: team.registration_status,
       shortlisted: Boolean(team.shortlisted_at),
+      round2Open: await round2Open(supabase, team),
     },
     payment: forRound(1),
     round2Payment: forRound(2),

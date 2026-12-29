@@ -61,7 +61,34 @@ export const ACCEPTED_IMAGE_TYPES = [
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const MOBILE_RE = /^\+?\d{10,15}$/;
 export const REGNO_RE = /^[A-Za-z0-9/-]{4,25}$/;
-export const TXN_RE = /^(?!.*\s{2,})\S.{3,79}$/;
+/**
+ * Bank references an organiser can look up: UPI, IMPS, NEFT and RTGS. A valid
+ * format never approves a payment; a reviewer still finds it in the records.
+ * The same rule is in src/lib/registration/data.ts.
+ */
+const REFERENCE_FORMATS = [
+  // UPI and IMPS: 12 digits (UTR / RRN), but not one digit repeated.
+  /^(?!(\d)\1{11}$)\d{12}$/,
+  // NEFT and RTGS: usually 16 or 22 characters, but banks differ, so only the
+  // shared part is checked: a bank letter first and at least 10 digits.
+  /^(?!UTR|UPI|RRN|REF)(?=(?:[A-Z]*\d){10})[A-Z][A-Z0-9]{15,21}$/,
+];
+
+/**
+ * One payment has one stored reference, however it was typed: spaces, dashes
+ * and other punctuation, letter case, full-width digits and a "UTR" label in
+ * front are only formatting.
+ */
+export function normalizeTransactionId(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/[\s\p{P}\p{S}\p{Cf}]/gu, "")
+    .toUpperCase()
+    .replace(
+      /^(?:UTR|UPI|RRN|REF)(?:UTR|UPI|RRN|REF|NO)*(?=(?:\d{12}|[A-Z][A-Z0-9]{15,21})$)/,
+      "",
+    );
+}
 
 /**
  * Detect the real image type from the file signature. The browser-supplied MIME
@@ -119,7 +146,9 @@ export function isValidRegistrationNumber(value: unknown): boolean {
   return typeof value === "string" && REGNO_RE.test(value.trim());
 }
 export function isValidTransactionId(value: unknown): boolean {
-  return typeof value === "string" && TXN_RE.test(value.trim());
+  if (typeof value !== "string" || value.length > 80) return false;
+  const reference = normalizeTransactionId(value);
+  return REFERENCE_FORMATS.some((format) => format.test(reference));
 }
 
 export interface MemberPayload {
@@ -334,12 +363,14 @@ export function validateRegistration(input: unknown): ValidationResult {
   // Payment (screenshot bytes are handled separately in the Edge Function)
   // The fee is server-authoritative: team size × ₹50 per member. Any client
   // supplied amount is ignored so a tampered payload cannot underpay.
-  const transactionId = s(payment.transactionId);
+  const transactionId = normalizeTransactionId(s(payment.transactionId));
   const amount = (TEAM_SIZES as readonly number[]).includes(teamSize)
     ? computeTeamFee(teamSize)
     : null;
   if (!isValidTransactionId(transactionId)) {
-    errors.push("transactionId: enter a valid payment transaction ID.");
+    errors.push(
+      "transactionId: enter the UTR of your payment (12 digits for UPI).",
+    );
   }
 
   // Optional Team ID claim token (issued by generate-team-id).

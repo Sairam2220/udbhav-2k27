@@ -1,14 +1,17 @@
 // UDBHAV 2K27 — public-content Edge Function
 // Read-only endpoint for the public website:
 //   - homepage feature slot resolution (Sample PPT / Tasks / none)
-//   - public Sample PPT page (approved + published + in date range)
+//   - public Sample PPT page (published, in date range, and only while an
+//     admin shows it on the home page)
 //   - public Tasks page (approved/published + in date range)
 //   - which optional buttons the home page shows below Register Now
 //   - Hackathon Task Board, only while an admin shows it on the home page
 // Uses the service role internally so only approved, currently-active content
-// is ever returned. Signed download URLs are short-lived and never expose
-// storage internals.
+// is ever returned. Files are sent by this function itself, never as a storage
+// link: a link would keep working after the content is hidden, and would show
+// the storage path.
 
+import { corsHeaders } from "../_shared/cors.ts";
 import { todayInIndia } from "../_shared/db.ts";
 import {
   errorResponse,
@@ -24,6 +27,26 @@ const PPT_BUCKET = "sample-ppt";
 const TASK_BUCKET = "task-attachments";
 
 const s = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
+async function sendFile(
+  admin: ReturnType<typeof serviceClient>,
+  bucket: string,
+  path: string,
+): Promise<Response> {
+  const { data, error } = await admin.storage.from(bucket).download(path);
+  if (error || !data)
+    return errorResponse("Could not open the file. Please try again.", 500);
+  return new Response(data.stream(), {
+    headers: {
+      ...corsHeaders,
+      // Always a download: never shown as a page by the browser.
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": "attachment",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+    },
+  });
+}
 
 async function handle(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return handleOptions();
@@ -56,6 +79,10 @@ async function handle(req: Request): Promise<Response> {
     );
     return active ?? null;
   };
+
+  // The switch closes the page and the download too, not just the button.
+  const getPublicPpt = async () =>
+    (await homeButtons(admin)).samplePpt ? await getActivePpt() : null;
 
   const getActiveTasks = async () => {
     const { data } = await admin
@@ -106,7 +133,7 @@ async function handle(req: Request): Promise<Response> {
     }
 
     if (action === "ppt") {
-      const ppt = await getActivePpt();
+      const ppt = await getPublicPpt();
       if (!ppt) return jsonResponse({ ok: true, ppt: null });
       return jsonResponse({
         ok: true,
@@ -125,26 +152,17 @@ async function handle(req: Request): Promise<Response> {
 
     if (action === "ppt_download") {
       const id = s(body.id);
-      const ppt = await getActivePpt();
+      const ppt = await getPublicPpt();
       if (!ppt || (id && ppt.id !== id)) {
         return errorResponse("Sample PPT is not available.", 404);
       }
       const { data: row } = await admin
         .from("sample_ppt")
-        .select("file_path, file_name")
+        .select("file_path")
         .eq("id", ppt.id)
         .maybeSingle();
       if (!row) return errorResponse("Sample PPT is not available.", 404);
-      const { data: signed, error } = await admin.storage
-        .from(PPT_BUCKET)
-        .createSignedUrl(row.file_path, 300);
-      if (error || !signed)
-        return errorResponse("Could not create download link.", 500);
-      return jsonResponse({
-        ok: true,
-        url: signed.signedUrl,
-        fileName: row.file_name,
-      });
+      return await sendFile(admin, PPT_BUCKET, row.file_path);
     }
 
     if (action === "tasks") {
@@ -162,6 +180,7 @@ async function handle(req: Request): Promise<Response> {
           startDate: t.start_date,
           endDate: t.end_date,
           hasAttachment: Boolean(t.attachment_path),
+          attachmentName: t.attachment_name,
         })),
       });
     }
@@ -174,16 +193,7 @@ async function handle(req: Request): Promise<Response> {
       if (!task || !task.attachment_path) {
         return errorResponse("Attachment is not available.", 404);
       }
-      const { data: signed, error } = await admin.storage
-        .from(TASK_BUCKET)
-        .createSignedUrl(task.attachment_path, 300);
-      if (error || !signed)
-        return errorResponse("Could not create download link.", 500);
-      return jsonResponse({
-        ok: true,
-        url: signed.signedUrl,
-        fileName: task.attachment_name,
-      });
+      return await sendFile(admin, TASK_BUCKET, task.attachment_path);
     }
 
     return errorResponse(`Unknown action: ${action}`, 400);
