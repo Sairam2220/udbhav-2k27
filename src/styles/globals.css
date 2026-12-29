@@ -1508,11 +1508,11 @@ body:has(.admin-scope) {
 }
 
 /* ============================================================
-   UDBHAV 2K27 — Emerald atmosphere
-   One fixed forest-green texture with light smoke sits behind every public
-   page. Sections stay
-   translucent over it and vary only in tint, light or material, so they
-   read as one place. The hero uses its own artwork.
+   UDBHAV 2K27 — Doom's world
+   One fixed scene sits behind every public page: an emerald storm, floating
+   rocks and a gothic citadel on the horizon. Sections stay translucent over
+   it. The hero opens on the storm itself. The middle of each scene is the
+   calmest part, because that is where the content sits.
    ============================================================ */
 
 .site-atmosphere {
@@ -1520,40 +1520,40 @@ body:has(.admin-scope) {
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background:
-    linear-gradient(rgba(4, 22, 16, 0.84), rgba(4, 22, 16, 0.84)),
-    #061d15 url("/images/atmosphere-section.webp") center / cover;
+  background: #0b2a21 url("/images/doom-citadel.webp") center bottom / cover;
 }
 
-/* Faint, muted smoke that keeps to the edges: the middle, where headings,
-   text and cards sit, stays clear. */
-.site-atmosphere::before,
-.site-atmosphere::after,
-.hero-atmosphere::before {
+/* The registration artwork has its own setting, so it gets the open storm */
+.site-atmosphere:has(.registration-backdrop) {
+  background-image: url("/images/doom-storm.webp");
+}
+
+/* Near rocks floating at the screen edges, clear of the content */
+.site-atmosphere::before {
   content: "";
   position: absolute;
-  inset: 0;
-  background: url("/images/smoke-site.webp") center / cover;
-  filter: saturate(0.55) brightness(0.75);
-  opacity: 0.16;
-  -webkit-mask-image: radial-gradient(
-    ellipse 62% 70% at 50% 50%,
-    transparent 55%,
-    #000 100%
-  );
-  mask-image: radial-gradient(
-    ellipse 62% 70% at 50% 50%,
-    transparent 55%,
-    #000 100%
-  );
+  inset: -2%;
+  background: url("/images/doom-rocks.webp") center / 100% 100% no-repeat;
+  animation: rocks-float 26s ease-in-out infinite alternate;
 }
 
-/* A barely visible veil drifting slowly along the edges */
+/* A faint veil of smoke drifting through the scene */
 .site-atmosphere::after {
+  content: "";
+  position: absolute;
   inset: -12%;
   background: url("/images/smoke-drift.webp") center / cover no-repeat;
-  opacity: 0.07;
+  opacity: 0.1;
   animation: smoke-drift 48s ease-in-out infinite alternate;
+}
+
+@keyframes rocks-float {
+  from {
+    transform: translate3d(0, 0.9%, 0);
+  }
+  to {
+    transform: translate3d(0, -0.9%, 0);
+  }
 }
 
 @keyframes smoke-drift {
@@ -1565,7 +1565,24 @@ body:has(.admin-scope) {
   }
 }
 
+@media (max-width: 1023px) {
+  /* Narrow screens have no room beside the content for the near rocks */
+  .site-atmosphere::before {
+    display: none;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .site-atmosphere {
+    background-image: url("/images/doom-citadel-mobile.webp");
+  }
+  .site-atmosphere:has(.registration-backdrop) {
+    background-image: url("/images/doom-storm-mobile.webp");
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .site-atmosphere::before,
   .site-atmosphere::after {
     animation: none;
   }
@@ -1603,16 +1620,15 @@ body:has(.admin-scope) {
 .hero-atmosphere {
   position: absolute;
   inset: 0;
-  isolation: isolate;
-  background:
-    linear-gradient(rgba(4, 22, 16, 0.8), rgba(4, 22, 16, 0.8)),
-    url("/images/atmosphere-hero.webp") center top / cover;
+  background: url("/images/doom-storm.webp") center top / cover;
   -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
 }
 
-.hero-atmosphere::before {
-  background: url("/images/smoke-hero.webp") center top / cover;
+@media (max-aspect-ratio: 1/1) {
+  .hero-atmosphere {
+    background-image: url("/images/doom-storm-mobile.webp");
+  }
 }
 
 /* Registration page: its original artwork, on the right and never cropped,
@@ -1675,7 +1691,7 @@ body:has(.admin-scope) {
 }
 
 .surface-mist {
-  background: rgba(3, 20, 13, 0.28);
+  background: rgba(3, 20, 13, 0.32);
 }
 
 .surface-journey {
@@ -1685,7 +1701,7 @@ body:has(.admin-scope) {
       rgba(52, 211, 153, 0.04),
       transparent 75%
     ),
-    rgba(3, 20, 13, 0.4);
+    rgba(3, 20, 13, 0.26);
 }
 
 .surface-glow {
@@ -1699,7 +1715,7 @@ body:has(.admin-scope) {
 }
 
 .surface-rock {
-  background: rgba(3, 20, 13, 0.5);
+  background: rgba(3, 20, 13, 0.32);
 }
 
 .surface-footer {
@@ -1813,6 +1829,13 @@ body:has(.admin-scope) {
     width: 46rem;
     translate: 0 -38%;
   }
+}
+
+.ps-panel {
+  border-color: rgb(var(--d-rgb) / 0.2);
+  background: rgba(3, 18, 13, 0.78);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
 }
 
 /* Problem statement rows: PS ID | name | link, stacked on phones */

@@ -47,7 +47,7 @@ export function ActionLink({
   return (
     <Link
       to={to}
-      className={`group inline-flex items-center gap-2 text-sm font-medium text-emerald-300 transition-colors duration-200 hover:text-emerald-200 ${className}`}
+      className={`group inline-flex items-center gap-2 text-sm font-medium text-emerald-200 transition-colors duration-200 hover:text-white ${className}`}
     >
       <span className="relative after:absolute after:bottom-0 after:left-0 after:h-px after:w-full after:origin-left after:scale-x-0 after:bg-emerald-300 after:transition-transform after:duration-300 group-hover:after:scale-x-100">
         {label}
