@@ -21,13 +21,11 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
   await q(
     "update homepage_feature set ppt_submission_visible=false,ppt_submission_open=false,ppt_submission_deadline=null,ppt_resubmission_allowed=false,ppt_drive_folder_id=null",
   );
+  const leader = {};
   const team = async (name, approve) => {
-    const id = (
-      await fn(
-        "submit-registration",
-        reg({ d: "iot", ps: "UDB27-IOT-001", name }),
-      )
-    ).j.teamId;
+    const b = reg({ d: "iot", ps: "UDB27-IOT-001", name });
+    const id = (await fn("submit-registration", b)).j.teamId;
+    leader[id] = b.members[0].email;
     if (approve) {
       const [p] = await q(
         "select p.id from payments p join teams t on t.id=p.team_id where t.team_id=$1",
@@ -198,6 +196,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     );
     await d.goto(U + "/ppt-submission");
     await d.fill("#ppt-team-id", paid);
+    await d.fill("#ppt-email", leader[paid]);
     await d.getByRole("button", { name: "Continue" }).click();
     await d.getByText("You are eligible to submit your PPT.").waitFor();
     ok(
@@ -221,6 +220,21 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     await m.goto(U + "/ppt-submission");
     await m.fill("#ppt-team-id", waiting);
     await m.getByRole("button", { name: "Continue" }).click();
+    const asked = await m
+      .getByText("Enter the team leader's email.")
+      .isVisible();
+    await m.fill("#ppt-email", leader[paid]);
+    await m.getByRole("button", { name: "Continue" }).click();
+    await m
+      .getByText("This Team ID and team leader email do not match.")
+      .waitFor();
+    ok(
+      "email is required and must be this team's leader's",
+      asked && !(await m.locator("#ppt-team-name").count()),
+    );
+    await shot(m, "email-phone");
+    await m.fill("#ppt-email", leader[waiting]);
+    await m.getByRole("button", { name: "Continue" }).click();
     await m
       .getByText(
         "PPT submission is unavailable until your payment is approved.",
@@ -233,6 +247,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     await shot(m, "pending-phone");
     await m.getByRole("button", { name: "Change team" }).click();
     await m.fill("#ppt-team-id", paid);
+    await m.fill("#ppt-email", leader[paid]);
     await m.getByRole("button", { name: "Continue" }).click();
     await m.locator("#ppt-upload").waitFor({ state: "attached" });
     ok(
@@ -301,6 +316,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     await shot(m, "done-phone");
     await d.reload();
     await d.fill("#ppt-team-id", paid);
+    await d.fill("#ppt-email", leader[paid]);
     await d.getByRole("button", { name: "Continue" }).click();
     await d.getByText("Your PPT has been received.").waitFor();
     ok(
@@ -396,6 +412,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     await a.getByText("Teams can replace their PPT.").waitFor();
     await d.reload();
     await d.fill("#ppt-team-id", paid);
+    await d.fill("#ppt-email", leader[paid]);
     await d.getByRole("button", { name: "Continue" }).click();
     await d.setInputFiles("#ppt-upload", FILE("deck.ppt"));
     await d.getByRole("button", { name: "Replace PPT" }).click();

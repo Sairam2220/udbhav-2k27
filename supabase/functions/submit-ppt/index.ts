@@ -1,7 +1,11 @@
 // UDBHAV 2K27 — submit-ppt Edge Function (public)
 //   JSON { action: "window" }        — is submission open, and until when
-//   JSON { action: "check", teamId } — may this team submit
-//   multipart form: teamId, file     — submit the PPT
+//   JSON { action: "check", teamId, email } — may this team submit
+//   multipart form: teamId, email, file     — submit the PPT
+//
+// The email must be the team leader's: Team IDs are easy to guess, so an ID
+// alone must not let anyone submit for another team. A wrong ID and a wrong
+// email get the same answer, and wrong attempts are limited.
 //
 // Closed completely while an admin hides PPT Submission. Only a team whose
 // Round 1 payment is approved can submit: that is checked before the upload
@@ -14,6 +18,7 @@ import {
   jsonResponse,
   serviceClient,
 } from "../_shared/auth.ts";
+import { findTeamByLeader } from "../_shared/db.ts";
 import {
   deleteFromDrive,
   DriveError,
@@ -37,6 +42,8 @@ import {
 import { overLimit } from "../_shared/rateLimit.ts";
 
 const HIDDEN = "PPT submission is not available right now.";
+const NO_MATCH =
+  "This Team ID and team leader email do not match. Please check both and try again.";
 const ALREADY = "Your team has already submitted its PPT.";
 const IN_EVALUATION =
   "Your PPT is already being evaluated, so it can no longer be replaced.";
@@ -74,6 +81,25 @@ async function handle(req: Request): Promise<Response> {
     return data;
   };
 
+  /** The team, only for its leader's email. Otherwise the answer to give. */
+  const identify = async (teamId: unknown, email: unknown) => {
+    const refused = await overLimit(admin, req, "failed_lookup", {
+      count: false,
+      required: true,
+    });
+    if (refused) return refused;
+    const code = readTeamId(teamId);
+    const team =
+      code && (await findTeamByLeader(admin, code, email))
+        ? await publicTeam(admin, code)
+        : null;
+    if (team) return team;
+    return (
+      (await overLimit(admin, req, "failed_lookup", { required: true })) ??
+      errorResponse(NO_MATCH, 404)
+    );
+  };
+
   const type = req.headers.get("content-type") ?? "";
   if (!type.startsWith("multipart/form-data")) {
     const body = await req.json().catch(() => null);
@@ -85,13 +111,8 @@ async function handle(req: Request): Promise<Response> {
     };
     if (body?.action === "window") return jsonResponse({ ok: true, ...window });
     if (body?.action !== "check") return errorResponse("Unknown action.", 400);
-    const limited = await overLimit(admin, req, "team_status", {
-      required: true,
-    });
-    if (limited) return limited;
-    const code = readTeamId(body.teamId);
-    const team = code && (await publicTeam(admin, code));
-    if (!team) return errorResponse(TEAM_NOT_FOUND, 404);
+    const team = await identify(body.teamId, body.email);
+    if (team instanceof Response) return team;
     const sent = await lookup(team.id);
     const locked =
       sent &&
@@ -125,9 +146,8 @@ async function handle(req: Request): Promise<Response> {
     return errorResponse("Choose your PPT file.", 422);
   if (file.size > MAX_PPT_BYTES) return errorResponse(TOO_LARGE, 413);
 
-  const code = readTeamId(form.get("teamId"));
-  const team = code && (await publicTeam(admin, code));
-  if (!team) return errorResponse(TEAM_NOT_FOUND, 404);
+  const team = await identify(form.get("teamId"), form.get("email"));
+  if (team instanceof Response) return team;
   if (team.payment !== "approved")
     return errorResponse(ELIGIBILITY_TEXT[team.payment], 403);
   const sent = await lookup(team.id);

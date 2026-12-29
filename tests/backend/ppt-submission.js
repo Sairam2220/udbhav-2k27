@@ -23,14 +23,17 @@ const drive = async (x = "") =>
   (await fetch("http://127.0.0.1:54398/" + x)).json();
 const files = async () => (await drive()).filter((f) => f.size);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Team leader emails by Team ID. */
+const LEADER = {};
 const send = async (
   teamId,
   bytes,
   name = "Deck.pptx",
-  { ip, url, type } = {},
+  { ip, url, type, email = LEADER[teamId] ?? "nobody@example.com" } = {},
 ) => {
   const f = new FormData();
   if (teamId !== undefined) f.append("teamId", teamId);
+  if (email !== null) f.append("email", email);
   if (bytes)
     f.append(
       "file",
@@ -63,7 +66,10 @@ const ask = async (name, body, ip) => {
 };
 const status = (teamId) =>
   fn("get-registration", { action: "payment_status", teamId });
-const check = (teamId) => fn("submit-ppt", { action: "check", teamId });
+const check = (teamId, email = LEADER[teamId] ?? "nobody@example.com") =>
+  fn("submit-ppt", { action: "check", teamId, email });
+const NO_MATCH =
+  "This Team ID and team leader email do not match. Please check both and try again.";
 (async () => {
   const A = await login("admin@test.local"),
     L = await login("lead@test.local");
@@ -91,6 +97,7 @@ const check = (teamId) => fn("submit-ppt", { action: "check", teamId });
     const b = reg({ d, ps, name: "PPT " + state });
     const s = await fn("submit-registration", b);
     const id = s.j.teamId;
+    LEADER[id] = b.members[0].email;
     const [t] = await q(
       "select t.id, p.id pay from teams t join payments p on p.team_id=t.id and p.round=1 where t.team_id=$1",
       [id],
@@ -429,16 +436,85 @@ const check = (teamId) => fn("submit-ppt", { action: "check", teamId });
     r = await send(T[s].id, deck);
     ok(s + ": direct upload blocked", r.s === 403 && r.j.error === ETEXT[s], r);
   }
+  // the team leader's email
+  const mate = T.approved.b.members[1].email;
+  for (const [n, e] of [
+    ["another team's leader", LEADER[T.pending.id]],
+    ["a team mate", mate],
+    ["no", null],
+    ["an empty", ""],
+    ["a wildcard", "%"],
+  ]) {
+    r = [
+      await check(T.approved.id, e),
+      await send(T.approved.id, deck, "a.pptx", { email: e }),
+    ];
+    ok(
+      n + " email: check and upload refused, nothing revealed",
+      r.every(
+        (x) =>
+          x.s === 404 &&
+          x.j.error === NO_MATCH &&
+          !/PPT approved/.test(JSON.stringify(x.j)),
+      ) && !(await files()).length,
+      r,
+    );
+  }
+  r = await check(T.approved.id, { neq: "" });
+  ok("an object as email is refused", r.s === 404, r);
+  r = await check(T.approved.id, ` ${LEADER[T.approved.id].toUpperCase()} `);
+  ok(
+    "capital letters and spaces in the email are fine",
+    r.s === 200 && r.j.canSubmit,
+    r,
+  );
+  await q("delete from request_limits");
+  const guess = (email, action = "check") =>
+    ask("submit-ppt", { action, teamId: T.approved.id, email }, "203.0.113.70");
+  r = await Promise.all(
+    [...Array(50)].map((_, i) => guess(`g${i}@example.com`)),
+  );
+  r = [
+    r.every((x) => x.s === 404),
+    await guess("g@example.com"),
+    await guess(LEADER[T.approved.id]),
+    await send(T.approved.id, deck, "a.pptx", { ip: "203.0.113.70" }),
+  ];
+  ok(
+    "50 wrong emails, then check and upload answer 429",
+    r[0] && r.slice(1).every((x) => x.s === 429),
+    r,
+  );
+  r = await Promise.all(
+    [...Array(60)].map(() =>
+      ask(
+        "submit-ppt",
+        {
+          action: "check",
+          teamId: T.approved.id,
+          email: LEADER[T.approved.id],
+        },
+        "203.0.113.71",
+      ),
+    ),
+  );
+  ok(
+    "correct checks are not limited: many teams share a campus network",
+    r.every((x) => x.s === 200),
+    r.map((x) => x.s),
+  );
+  await q("delete from request_limits");
   r = [await check(UNKNOWN), await send(UNKNOWN, deck)];
   ok(
     "unknown team blocked",
-    r.every((x) => x.s === 404 && x.j.error === NF),
+    r.every((x) => x.s === 404 && x.j.error === NO_MATCH),
     r,
   );
   {
     const f = new FormData();
     for (const [k, v] of [
       ["teamId", T.pending.id],
+      ["email", LEADER[T.pending.id]],
       ["paymentStatus", "approved"],
       ["eligible", "true"],
       ["teamName", "X"],

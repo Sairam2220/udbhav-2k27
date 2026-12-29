@@ -42,15 +42,17 @@ export const checkPaymentStatus = (teamId: string) =>
   });
 export const getPptWindow = () =>
   invoke<PptWindow>("submit-ppt", { action: "window" });
-export const checkPptEligibility = (teamId: string) =>
+export const checkPptEligibility = (teamId: string, email: string) =>
   invoke<PptEligibility>("submit-ppt", {
     action: "check",
     teamId: teamId.trim(),
+    email: email.trim(),
   });
 
 /** Upload with progress, which fetch() cannot report. */
 export function submitPpt(
   teamId: string,
+  email: string,
   file: File,
   onProgress: (percent: number) => void,
 ): Promise<ApiResult<{ submittedAt: string | null }>> {
@@ -63,6 +65,7 @@ export function submitPpt(
   return new Promise((resolve) => {
     const form = new FormData();
     form.append("teamId", teamId);
+    form.append("email", email.trim());
     form.append("file", file);
     const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
     const xhr = new XMLHttpRequest();

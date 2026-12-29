@@ -42,13 +42,13 @@ dependencies do not change. A run takes about five minutes.
 | `backend/tshirts`         |     53 | T-shirt sizes                                                |
 | `backend/security-fixes`  |    113 | C3, H1, H3, H4, H5, H6                                       |
 | `backend/migration-0013`  |     38 | Data kept, access rules, Round 2 rule, limits, undo          |
-| `backend/ppt-submission`  |    107 | Know Your Status, PPT submission, Drive storage, management  |
+| `backend/ppt-submission`  |    116 | Know Your Status, PPT submission, Drive storage, management  |
 | `backend/migration-0014`  |     12 | Data kept, everything off, submission rules, undo            |
 | `browser/*` (first seven) |    336 | Public pages, registration, dashboards, desktop and phone    |
 | `browser/security-fixes`  |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off               |
 | `browser/gallery`         |     19 | The seven "Our Moments" photographs and the lightbox         |
 | `browser/captcha`         |      9 | CAPTCHA on, with a stand-in for Cloudflare                   |
-| `browser/ppt-submission`  |     44 | Status search, PPT page, admin section                       |
+| `browser/ppt-submission`  |     45 | Status search, PPT page, admin section                       |
 | `browser/downloads`       |      3 | Sample PPT and task files                                    |
 
 The first seven browser suites are task-board 32, home-buttons 61, public-site

@@ -30,6 +30,8 @@ const buttonClass =
 export function PptSubmissionPage() {
   const { data, error, loading } = useLoad(getPptWindow);
   const [teamId, setTeamId] = useState("");
+  const [email, setEmail] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [team, setTeam] = useState<PptEligibility | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -43,10 +45,15 @@ export function PptSubmissionPage() {
   const check = async (event: FormEvent) => {
     event.preventDefault();
     setFailure(null);
-    if (!isTeamId(teamId)) return setFieldError(TEAM_ID_ERROR);
-    setFieldError(null);
+    const wrongId = isTeamId(teamId) ? null : TEAM_ID_ERROR;
+    const wrongEmail = /^\S+@\S+\.\S+$/.test(email.trim())
+      ? null
+      : "Enter the team leader's email.";
+    setFieldError(wrongId);
+    setEmailError(wrongEmail);
+    if (wrongId || wrongEmail) return;
     setBusy(true);
-    const res = await checkPptEligibility(teamId);
+    const res = await checkPptEligibility(teamId, email);
     setBusy(false);
     if (res.ok) setTeam(res.data);
     else setFailure(res.errors[0] ?? "Could not check your team. Try again.");
@@ -74,7 +81,7 @@ export function PptSubmissionPage() {
     sending.current = true;
     setFailure(null);
     setProgress(0);
-    const res = await submitPpt(team.teamId, file, setProgress);
+    const res = await submitPpt(team.teamId, email, file, setProgress);
     sending.current = false;
     setProgress(null);
     if (res.ok) {
@@ -86,6 +93,7 @@ export function PptSubmissionPage() {
 
   const reset = () => {
     setTeam(null);
+    setEmail("");
     setFile(null);
     setFieldError(null);
     setFailure(null);
@@ -168,6 +176,17 @@ export function PptSubmissionPage() {
                   placeholder="UDB27-T-1001"
                   autoComplete="off"
                   maxLength={24}
+                  required
+                />
+                <TextField
+                  id="ppt-email"
+                  label="Team leader's email"
+                  type="email"
+                  value={email}
+                  onChange={setEmail}
+                  error={emailError ?? undefined}
+                  hint="The email Avenger 1 used to register"
+                  autoComplete="email"
                   required
                 />
                 <button type="submit" disabled={busy} className={buttonClass}>
