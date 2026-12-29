@@ -95,6 +95,8 @@ export function auditNote(entry: AuditEntry): string | null {
     ]
       .filter(Boolean)
       .join(". ");
+  if (typeof d.task === "string")
+    return d.remarks_changed ? `${d.task}. Internal remarks changed.` : d.task;
   const text = d.note ?? d.reason ?? d.error;
   return typeof text === "string" ? text : null;
 }
@@ -116,6 +118,8 @@ const ENTITIES: Record<string, string> = {
   payment_verifiers: `${VERIFIER_ROLE} account`,
   email_logs: "Email",
   ppt_submissions: "PPT",
+  team_tasks: "Team task",
+  homepage_feature: "Home page setting",
   team_id_reservations: "Team ID",
 };
 /** Readable name of the table an audit entry belongs to. */

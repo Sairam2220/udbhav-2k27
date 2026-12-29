@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   FileDown,
+  Kanban,
   LayoutDashboard,
   Presentation,
   RefreshCw,
@@ -51,6 +52,8 @@ import {
   type SettingsTab,
 } from "@/components/admin/SettingsSection";
 import { TeamDetails } from "@/components/admin/TeamDetails";
+import { HomeButtonVisibility } from "@/components/admin/HomeButtonVisibility";
+import { TeamTaskBoard } from "@/components/admin/TeamTaskBoard";
 import { TeamsSection } from "@/components/admin/TeamsSection";
 
 const NAV = [
@@ -60,6 +63,7 @@ const NAV = [
   { id: "verifiers", label: `${VERIFIER_ROLE}s`, icon: UserCheck },
   { id: "teams", label: "Team Management", icon: Users },
   { id: "leads", label: LEAD_ROLE, icon: UserCog },
+  { id: "taskboard", label: "Hackathon Task Board", icon: Kanban },
   { id: "evaluation", label: "PPT & Evaluation", icon: Presentation },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "operations", label: "Technical Operations", icon: Activity },
@@ -258,6 +262,19 @@ export function AdminDashboardPage() {
         ) : null}
         {section === "leads" ? (
           <CoordinatorManagementSection onChanged={refresh} />
+        ) : null}
+        {section === "taskboard" ? (
+          <TeamTaskBoard
+            api={adminApi}
+            canAdd={false}
+            header={(visible, reload) => (
+              <HomeButtonVisibility
+                button="taskBoard"
+                visible={visible}
+                onChanged={reload}
+              />
+            )}
+          />
         ) : null}
         {section === "evaluation" ? (
           <EvaluationSection

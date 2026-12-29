@@ -11,6 +11,9 @@
 //   team_details          — one team with its history
 //   team_shortlist        — add / remove a team on the Round 2 shortlist
 //   submission_save, submission_url, evaluation_save — PPT & evaluation
+//   team_tasks_list, team_task_save (edit only), team_task_delete,
+//   team_task_history     — Hackathon Task Board of every domain
+//   home_button_visibility — show or hide Sample PPT / Hackathon Task Board
 //   operations            — technical status and recent errors
 //   report                — build a CSV report (audited)
 //   export_logged         — record a CSV made from a filtered table
@@ -68,6 +71,8 @@ import {
   type ReportType,
 } from "../_shared/reports.ts";
 import { teamDetails } from "../_shared/teams.ts";
+import { homeButtons, setHomeButton } from "../_shared/homeButtons.ts";
+import { handleTeamTaskAction } from "../_shared/teamTasks.ts";
 import { handleVerifierAction } from "../_shared/verifiers.ts";
 
 const PPT_BUCKET = "sample-ppt";
@@ -166,13 +171,15 @@ async function resolveFeature(admin: ReturnType<typeof serviceClient>) {
   );
 
   const available = { sample_ppt: pptAvailable, tasks: taskAvailable };
+  // The Sample PPT switch hides its button everywhere, this slot included.
+  const pptShown = pptAvailable && (await homeButtons(admin)).samplePpt;
   let resolved: "sample_ppt" | "tasks" | "none" = "none";
   if (selected === "sample_ppt") {
-    if (pptAvailable) resolved = "sample_ppt";
+    if (pptShown) resolved = "sample_ppt";
     else if (fallback && taskAvailable) resolved = "tasks";
   } else if (selected === "tasks") {
     if (taskAvailable) resolved = "tasks";
-    else if (fallback && pptAvailable) resolved = "sample_ppt";
+    else if (fallback && pptShown) resolved = "sample_ppt";
   }
   return {
     selected_feature: selected,
@@ -235,6 +242,15 @@ async function handle(req: Request): Promise<Response> {
       case "submission_url":
       case "evaluation_save":
         return await handleEvaluationAction(admin, actor, null, body);
+
+      case "team_tasks_list":
+      case "team_task_save":
+      case "team_task_delete":
+      case "team_task_history":
+        return await handleTeamTaskAction(admin, actor, null, body);
+
+      case "home_button_visibility":
+        return await setHomeButton(admin, actor, body.button, body.visible);
 
       case "report": {
         const type = s(body.type) as ReportType;

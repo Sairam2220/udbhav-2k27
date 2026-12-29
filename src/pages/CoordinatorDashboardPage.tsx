@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   ClipboardList,
+  Kanban,
   LayoutDashboard,
   Presentation,
   RefreshCw,
@@ -27,6 +28,7 @@ import { EvaluationSection } from "@/components/admin/EvaluationSection";
 import { LeadTasks } from "@/components/admin/LeadTasks";
 import { OperationsSection } from "@/components/admin/OperationsSection";
 import { TeamDetails } from "@/components/admin/TeamDetails";
+import { TeamTaskBoard } from "@/components/admin/TeamTaskBoard";
 import {
   coordinatorApi,
   type CoordinatorProfile,
@@ -38,6 +40,7 @@ import { LEAD_ROLE, domainName } from "@/lib/adminLabels";
 const NAV = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "teams", label: "Teams", icon: Users },
+  { id: "taskboard", label: "Hackathon Task Board", icon: Kanban },
   { id: "evaluation", label: "PPT & Evaluation", icon: Presentation },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "operations", label: "Technical Operations", icon: Activity },
@@ -249,6 +252,9 @@ export function CoordinatorDashboardPage() {
             domains={domains}
             onOpenTeam={setOpenTeam}
           />
+        ) : null}
+        {section === "taskboard" ? (
+          <TeamTaskBoard api={coordinatorApi} canAdd />
         ) : null}
         {section === "evaluation" ? (
           <EvaluationSection

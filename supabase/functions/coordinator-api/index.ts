@@ -12,6 +12,8 @@
 //   teams_list      — teams in the assigned domains with their PPT status
 //   team_details    — one of those teams with its evaluation history
 //   submission_save, submission_url, evaluation_save — PPT & evaluation
+//   team_tasks_list, team_task_save, team_task_delete, team_task_history
+//                   — Hackathon Task Board of the assigned domains
 //   analytics       — registration and evaluation numbers of those domains
 //   operations      — technical status and recent errors (read-only)
 //   tasks_list      — only the caller's own tasks
@@ -43,6 +45,7 @@ import {
 } from "../_shared/metrics.ts";
 import { loadOperations } from "../_shared/operations.ts";
 import { teamDetails } from "../_shared/teams.ts";
+import { handleTeamTaskAction } from "../_shared/teamTasks.ts";
 
 const TASK_BUCKET = "task-attachments";
 const MAX_TASK_BYTES = 15 * 1024 * 1024;
@@ -240,6 +243,12 @@ async function handle(req: Request): Promise<Response> {
       case "submission_url":
       case "evaluation_save":
         return await handleEvaluationAction(admin, actor, coord.domains, body);
+
+      case "team_tasks_list":
+      case "team_task_save":
+      case "team_task_delete":
+      case "team_task_history":
+        return await handleTeamTaskAction(admin, actor, coord.domains, body);
 
       case "analytics": {
         // Without the payment figures: revenue is for admins only.

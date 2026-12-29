@@ -6,7 +6,7 @@ import { errorResponse, jsonResponse } from "./cors.ts";
 import { SUBMISSION_COLUMNS } from "./evaluation.ts";
 import { registrationStage } from "./metrics.ts";
 
-const LEAD_ENTITIES = ["teams", "ppt_submissions"];
+const LEAD_ENTITIES = ["teams", "ppt_submissions", "team_tasks"];
 
 export async function teamDetails(
   admin: SupabaseClient,

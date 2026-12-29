@@ -3,6 +3,8 @@
 //   - homepage feature slot resolution (Sample PPT / Tasks / none)
 //   - public Sample PPT page (approved + published + in date range)
 //   - public Tasks page (approved/published + in date range)
+//   - which optional buttons the home page shows below Register Now
+//   - Hackathon Task Board, only while an admin shows it on the home page
 // Uses the service role internally so only approved, currently-active content
 // is ever returned. Signed download URLs are short-lived and never expose
 // storage internals.
@@ -15,6 +17,8 @@ import {
   serviceClient,
 } from "../_shared/auth.ts";
 import { monitored } from "../_shared/events.ts";
+import { homeButtons } from "../_shared/homeButtons.ts";
+import { publicTaskBoard } from "../_shared/teamTasks.ts";
 
 const PPT_BUCKET = "sample-ppt";
 const TASK_BUCKET = "task-attachments";
@@ -69,6 +73,10 @@ async function handle(req: Request): Promise<Response> {
   };
 
   try {
+    if (action === "home_buttons")
+      return jsonResponse({ ok: true, ...(await homeButtons(admin)) });
+    if (action === "task_board") return await publicTaskBoard(admin);
+
     if (action === "feature") {
       const { data: cfg } = await admin
         .from("homepage_feature")
@@ -78,18 +86,21 @@ async function handle(req: Request): Promise<Response> {
       const selected = (cfg?.selected_feature ?? "none") as
         "sample_ppt" | "tasks" | "none";
       const fallback = Boolean(cfg?.fallback_to_other ?? true);
-      const [ppt, tasks] = await Promise.all([
+      const [ppt, tasks, buttons] = await Promise.all([
         getActivePpt(),
         getActiveTasks(),
+        homeButtons(admin),
       ]);
+      // The Sample PPT switch hides its button everywhere, this slot included.
+      const pptShown = Boolean(ppt) && buttons.samplePpt;
       const available = { sample_ppt: Boolean(ppt), tasks: tasks.length > 0 };
       let resolved: "sample_ppt" | "tasks" | "none" = "none";
       if (selected === "sample_ppt") {
-        if (available.sample_ppt) resolved = "sample_ppt";
+        if (pptShown) resolved = "sample_ppt";
         else if (fallback && available.tasks) resolved = "tasks";
       } else if (selected === "tasks") {
         if (available.tasks) resolved = "tasks";
-        else if (fallback && available.sample_ppt) resolved = "sample_ppt";
+        else if (fallback && pptShown) resolved = "sample_ppt";
       }
       return jsonResponse({ ok: true, selected, resolved, available });
     }

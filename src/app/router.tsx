@@ -58,6 +58,9 @@ const verifierDashboardPage = async () => ({
 const samplePptPage = async () => ({
   Component: (await import("@/pages/SamplePptPage")).SamplePptPage,
 });
+const taskBoardPage = async () => ({
+  Component: (await import("@/pages/TaskBoardPage")).TaskBoardPage,
+});
 const tasksPage = async () => ({
   Component: (await import("@/pages/TasksPage")).TasksPage,
 });
@@ -134,6 +137,7 @@ export const router = createBrowserRouter([
       { path: ROUTES.ROUND_2, lazy: round2Page },
       { path: ROUTES.SAMPLE_PPT, lazy: samplePptPage },
       { path: ROUTES.TASKS, lazy: tasksPage },
+      { path: ROUTES.TASK_BOARD, lazy: taskBoardPage },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

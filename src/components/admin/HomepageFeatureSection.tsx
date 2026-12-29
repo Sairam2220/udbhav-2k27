@@ -12,9 +12,16 @@ import {
   Alert,
   adminInputClass,
 } from "@/components/admin/AdminShell";
-import { adminApi, formatDateTime, type FeatureConfig } from "@/lib/adminApi";
+import {
+  adminApi,
+  formatDateTime,
+  publicContentApi,
+  type FeatureConfig,
+} from "@/lib/adminApi";
 import { ROUTES } from "@/constants/routes";
 import { Link } from "react-router-dom";
+import { HomeButtonVisibility } from "@/components/admin/HomeButtonVisibility";
+import { useLoad } from "@/hooks/useLoad";
 
 type FeatureChoice = "sample_ppt" | "tasks" | "none";
 
@@ -48,6 +55,7 @@ const OPTIONS: {
 ];
 
 export function HomepageFeatureSection() {
+  const buttons = useLoad(publicContentApi.homeButtons);
   const [config, setConfig] = useState<FeatureConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -101,12 +109,35 @@ export function HomepageFeatureSection() {
 
   return (
     <div className="space-y-5">
+      {buttons.error ? <Alert tone="error">{buttons.error}</Alert> : null}
+      {buttons.data ? (
+        <>
+          <HomeButtonVisibility
+            button="samplePpt"
+            visible={buttons.data.samplePpt}
+            note={
+              config && !config.available.sample_ppt
+                ? "No Sample PPT is published right now. Publish one in the Sample PPT tab, or visitors find an empty page."
+                : undefined
+            }
+            onChanged={() => {
+              void buttons.reload();
+              void load();
+            }}
+          />
+          <HomeButtonVisibility
+            button="taskBoard"
+            visible={buttons.data.taskBoard}
+            onChanged={() => void buttons.reload()}
+          />
+        </>
+      ) : null}
       {success ? <Alert tone="success">{success}</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       <AdminCard
-        title="Homepage Feature Control"
-        subtitle="Choose which single feature button appears immediately below the existing Register Now button on the homepage."
+        title="Left Edge Tab"
+        subtitle="The tab below Register Now on the left edge of large screens. Sample PPT also needs its switch above to be on."
         actions={
           <button
             type="button"

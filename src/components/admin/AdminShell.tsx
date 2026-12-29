@@ -127,7 +127,7 @@ export function AdminShell<T extends string>({
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
-            <h1 className="truncate font-display text-xl font-semibold tracking-tight text-white">
+            <h1 className="line-clamp-2 font-display text-lg leading-tight font-semibold tracking-tight sm:text-xl text-white">
               {nav.find((n) => n.id === section)?.label}
             </h1>
           </div>
@@ -335,6 +335,8 @@ export function StatusBadge({ status }: { status: string }) {
     warning: "border-amber-500/40 bg-amber-500/15 text-amber-200",
     payment_submitted: "border-sky-500/40 bg-sky-500/15 text-sky-200",
     under_verification: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    in_progress: "border-sky-500/40 bg-sky-500/15 text-sky-200",
+    blocked: "border-rose-500/40 bg-rose-500/15 text-rose-200",
     in_review: "border-sky-500/40 bg-sky-500/15 text-sky-200",
     payment_rejected: "border-rose-500/40 bg-rose-500/15 text-rose-200",
     verified: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200",

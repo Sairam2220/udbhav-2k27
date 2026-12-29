@@ -6,6 +6,7 @@ import countdownCharacter from "@/assets/udbhav-countdown-character.webp";
 import { EventCountdown } from "@/components/sections/EventCountdown";
 import { siteConfig } from "@/config/site";
 import { REGISTRATION_DEADLINE_LABEL } from "@/lib/registration/data";
+import { HeroButtons } from "@/components/sections/HeroButtons";
 import { ROUTES } from "@/constants/routes";
 import { EVENT_DOMAINS } from "@/data/heroDomains";
 import { domainStyleVars } from "@/lib/domainTheme";
@@ -297,6 +298,7 @@ export function HeroSection() {
                 aria-hidden="true"
               />
             </Link>
+            <HeroButtons />
             <a
               href="#home-journey"
               onClick={goToNextSection}

@@ -1,4 +1,5 @@
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
 
 export type ApiResult<T> =
   { ok: true; data: T } | { ok: false; errors: string[] };
@@ -598,6 +599,66 @@ const evaluationApi = (fn: "admin-api" | "coordinator-api"): EvaluationApi => ({
     invoke(fn, { action: "evaluation_save", ...payload }),
 });
 
+/** Which optional buttons the home page shows below Register Now. */
+export interface HomeButtons {
+  samplePpt: boolean;
+  taskBoard: boolean;
+}
+
+/* ---------------- Hackathon Task Board ---------------- */
+
+export interface TeamTaskTeam {
+  id: string;
+  team_id: string;
+  team_name: string;
+  domain_id: string;
+}
+export interface TeamTaskRow {
+  id: string;
+  team: TeamTaskTeam;
+  title: string;
+  description: string;
+  work_assigned: string;
+  work_completed: string;
+  status: TeamTaskStatus;
+  priority: TaskPriority;
+  /** Never sent to the public board. */
+  internal_remarks: string;
+  created_by_email: string | null;
+  updated_by_email: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export interface TeamTaskFields {
+  title?: string;
+  description?: string;
+  workAssigned?: string;
+  workCompleted?: string;
+  status?: TeamTaskStatus;
+  priority?: TaskPriority;
+  internalRemarks?: string;
+}
+export interface TeamTaskApi {
+  teamTasksList: () => Promise<
+    ApiResult<{ tasks: TeamTaskRow[]; teams: TeamTaskTeam[]; visible: boolean }>
+  >;
+  /** With `id` it changes only the given fields; otherwise it adds a task. */
+  teamTaskSave: (
+    payload: TeamTaskFields & { id?: string; teamId?: string },
+  ) => Promise<ApiResult<{ task: TeamTaskRow }>>;
+  teamTaskDelete: (id: string) => Promise<ApiResult<Record<string, unknown>>>;
+  teamTaskHistory: (
+    id: string,
+  ) => Promise<ApiResult<{ entries: AuditEntry[] }>>;
+}
+const teamTaskApi = (fn: "admin-api" | "coordinator-api"): TeamTaskApi => ({
+  teamTasksList: () => invoke(fn, { action: "team_tasks_list" }),
+  teamTaskSave: (payload) =>
+    invoke(fn, { action: "team_task_save", ...payload }),
+  teamTaskDelete: (id) => invoke(fn, { action: "team_task_delete", id }),
+  teamTaskHistory: (id) => invoke(fn, { action: "team_task_history", id }),
+});
+
 /** Payment verification, for Admins and Payment Verifiers. */
 export const paymentApi = {
   me: () =>
@@ -684,6 +745,13 @@ export const paymentApi = {
 
 export const adminApi = {
   ...evaluationApi("admin-api"),
+  ...teamTaskApi("admin-api"),
+  homeButtonVisibility: (button: keyof HomeButtons, visible: boolean) =>
+    invoke<HomeButtons>("admin-api", {
+      action: "home_button_visibility",
+      button,
+      visible,
+    }),
   overview: () =>
     invoke<{ metrics: AdminMetrics }>("admin-api", { action: "overview" }),
   analytics: (filters: AnalyticsFilters) =>
@@ -1029,6 +1097,7 @@ export interface CoordinatorTeamRow {
 
 export const coordinatorApi = {
   ...evaluationApi("coordinator-api"),
+  ...teamTaskApi("coordinator-api"),
   analytics: (filters: AnalyticsFilters) =>
     invoke<{ analytics: LeadAnalyticsData }>("coordinator-api", {
       action: "analytics",
@@ -1102,7 +1171,27 @@ export interface PublicTask {
   hasAttachment: boolean;
 }
 
+export interface PublicTeamTask {
+  id: string;
+  teamName: string;
+  teamId: string;
+  domainId: string;
+  title: string;
+  description: string;
+  workAssigned: string;
+  workCompleted: string;
+  status: TeamTaskStatus;
+  priority: TaskPriority;
+  updatedAt: string;
+}
+
 export const publicContentApi = {
+  homeButtons: () =>
+    invoke<HomeButtons>("public-content", { action: "home_buttons" }),
+  taskBoard: () =>
+    invoke<{ tasks: PublicTeamTask[] }>("public-content", {
+      action: "task_board",
+    }),
   feature: () =>
     invoke<{
       selected: "sample_ppt" | "tasks" | "none";

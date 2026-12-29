@@ -80,6 +80,13 @@ const PERMISSIONS: [
   ["Revenue totals", "Yes", "No", "No"],
   ["Record and evaluate PPTs", "All domains", "Assigned domains", "No"],
   ["Recommend teams for Round 2", "Yes", "Assigned domains", "No"],
+  [
+    "Hackathon Task Board tasks",
+    "View, edit and delete",
+    "Assigned domains",
+    "No",
+  ],
+  ["Show or hide the home page buttons", "Yes", "No", "No"],
   ["Shortlist teams", "Yes", "No", "No"],
   ["Analytics", "Everything", "Assigned domains, no revenue", "No"],
   ["Technical operations", "View", "View", "No"],
