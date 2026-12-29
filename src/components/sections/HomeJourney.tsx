@@ -1,5 +1,4 @@
 import { FileText, Rocket } from "lucide-react";
-import { Link } from "react-router-dom";
 import { siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
 import { ActionLink } from "@/components/ui/ActionLink";
@@ -56,14 +55,6 @@ export function HomeJourney() {
                   <p className="mt-4 font-display text-lg font-semibold text-emerald-200">
                     Fee: {round.fee}
                   </p>
-                  {index === 1 ? (
-                    <Link
-                      to={ROUTES.ROUND_2}
-                      className="mt-1 inline-block py-1 text-sm text-sage-bright underline underline-offset-4 hover:text-white"
-                    >
-                      Round 2 payment for shortlisted teams
-                    </Link>
-                  ) : null}
                 </div>
               </li>
             );

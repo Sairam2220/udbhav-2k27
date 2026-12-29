@@ -28,7 +28,7 @@ export function HomeGallery() {
       >
         <SectionHeading
           title="Our Moments"
-          description="A curated look at the hackathons, workshops and energy behind the club."
+          description="A look at the hackathons organised by the club."
           align="center"
         />
 
