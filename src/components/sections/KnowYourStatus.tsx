@@ -9,10 +9,11 @@ import {
 } from "@/lib/pptSubmission";
 
 /**
- * Compact Round 1 payment status search, directly below Register Now. Always
- * shown: it depends on no admin setting, unlike the buttons after it.
+ * Round 1 payment status search. Opened from the left tab below Register Now
+ * on large screens and from the menu on smaller ones. It depends on no admin
+ * setting. `id` keeps the two apart on one page.
  */
-export function KnowYourStatus() {
+export function KnowYourStatus({ id }: { id: string }) {
   const [teamId, setTeamId] = useState("");
   const [team, setTeam] = useState<TeamStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -32,36 +33,35 @@ export function KnowYourStatus() {
   };
 
   return (
-    <div className="w-full max-w-md">
+    <div className="w-full">
       <form
         onSubmit={(e) => void check(e)}
         noValidate
         role="search"
         aria-label="Know Your Payment Status"
-        className="flex flex-col gap-1.5 sm:h-11 sm:flex-row sm:items-center sm:rounded-full sm:border sm:border-emerald-400/25 sm:bg-emerald-950/40 sm:pl-4 sm:focus-within:border-emerald-300/60"
       >
         <label
-          htmlFor="status-team-id"
-          className="shrink-0 text-center text-[13px] font-medium text-emerald-200"
+          htmlFor={`${id}-team-id`}
+          className="mb-1.5 block text-[13px] font-medium text-emerald-200"
         >
-          Know Your Payment Status
+          Team ID
         </label>
-        {/* On a phone only the field and button share the rounded box. */}
-        <div className="flex h-11 min-w-0 items-center rounded-full border border-emerald-400/25 bg-emerald-950/40 pl-1.5 focus-within:border-emerald-300/60 sm:h-full sm:flex-1 sm:border-0 sm:bg-transparent sm:pl-0">
+        <div className="flex h-11 min-w-0 items-center rounded-full border border-emerald-400/25 bg-emerald-950/40 pl-1.5 focus-within:border-emerald-300/60">
           <input
-            id="status-team-id"
+            id={`${id}-team-id`}
             value={teamId}
             onChange={(e) => {
               setTeamId(e.target.value);
               setTeam(null);
             }}
-            placeholder="Team ID"
+            placeholder="UDB27-T-1001"
+            autoFocus
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
             maxLength={24}
             aria-invalid={Boolean(error)}
-            aria-describedby="status-result"
+            aria-describedby={`${id}-result`}
             className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-sage-dim focus:outline-none"
           />
           <button
@@ -74,10 +74,8 @@ export function KnowYourStatus() {
           </button>
         </div>
       </form>
-      <div id="status-result" aria-live="polite">
-        {error ? (
-          <p className="mt-2.5 text-center text-sm text-rose-200">{error}</p>
-        ) : null}
+      <div id={`${id}-result`} aria-live="polite">
+        {error ? <p className="mt-2.5 text-sm text-rose-200">{error}</p> : null}
         {team ? (
           <div
             data-testid="status-card"

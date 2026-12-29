@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { KnowYourStatus } from "@/components/sections/KnowYourStatus";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, FileText, ListChecks } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
@@ -11,7 +12,8 @@ type FeatureKey = "sample_ppt" | "tasks" | "none";
  *
  * 1) Register Now — a horizontal emerald edge tab. Page containers keep a
  *    matching gutter (see .public-shell) so the tabs never cover content.
- * 2) Dynamic feature button — appears IMMEDIATELY BELOW Register Now, in the
+ * 2) Know Your Payment Status — always there; opens a small panel beside it.
+ * 3) Dynamic feature button — appears below those two, in the
  *    same column, with the same width/alignment/style. It shows "Sample PPT"
  *    or "Tasks" depending on the admin's Homepage Feature Control selection,
  *    and only when that feature is publicly available. Only ONE feature button
@@ -61,7 +63,9 @@ export function LeftRegisterButton() {
         </span>
       </Link>
 
-      {/* Dynamic feature slot — one button directly below Register Now. */}
+      <StatusTab />
+
+      {/* Dynamic feature slot — one button below the two fixed ones. */}
       {feature === "sample_ppt" ? (
         <Link
           to={ROUTES.SAMPLE_PPT}
@@ -98,6 +102,57 @@ export function LeftRegisterButton() {
             </span>
           </span>
         </Link>
+      ) : null}
+    </div>
+  );
+}
+
+function StatusTab() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative">
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls="status-panel"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex min-h-12 items-center rounded-r-full border border-l-0 border-emerald-300/40 bg-[#03120c]/90 py-1.5 pr-2.5 pl-2.5 text-left text-[10px] leading-[1.35] font-bold tracking-[0.03em] whitespace-nowrap text-emerald-200 uppercase shadow-[0_0_22px_-8px_rgba(52,211,153,0.8)] backdrop-blur-md transition-all duration-300 hover:border-emerald-200/70 hover:text-white min-[96rem]:pr-4 min-[96rem]:pl-4 min-[96rem]:text-xs"
+      >
+        <span>
+          Know Your
+          <br />
+          Payment Status
+        </span>
+      </button>
+      {open ? (
+        <div
+          id="status-panel"
+          className="absolute top-0 left-full ml-3 w-[22rem] rounded-2xl border border-emerald-400/30 bg-[#04160f] p-4 shadow-[0_18px_50px_-12px_rgba(0,0,0,0.8)]"
+        >
+          <KnowYourStatus id="tab-status" />
+        </div>
       ) : null}
     </div>
   );

@@ -73,8 +73,14 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
       );
   const home = async (p) => {
     await p.goto(U + "/");
-    await p.locator("#status-team-id").waitFor();
     await p.waitForTimeout(1500);
+  };
+  /** Opens the status search: the left tab, or the menu on a phone. */
+  const openStatus = async (p) => {
+    const menu = p.getByRole("button", { name: "Open navigation menu" });
+    if (p.viewportSize().width < 1024) await menu.click();
+    await p.getByRole("button", { name: "Know Your Payment Status" }).click();
+    await p.getByRole("search").waitFor();
   };
   const d = await open(1360, 800),
     m = await open(390, 844),
@@ -88,26 +94,55 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     ]) {
       await home(p);
       const h = p.locator("main section").first();
-      const R = await h
-          .getByRole("link", { name: "Register Now", exact: true })
-          .boundingBox(),
-        F = await h.getByRole("search").boundingBox();
       ok(
-        n + ": status search directly below Register Now, smaller",
-        F.y >= R.y + R.height &&
-          F.y - R.y - R.height < 40 &&
-          F.height < R.height + 26,
-        [R, F],
+        n + ": status search is not in the middle of the page",
+        (await p
+          .locator("main")
+          .getByText("Know Your Payment Status")
+          .count()) === 0,
       );
+      const tab = p.getByRole("button", { name: "Know Your Payment Status" });
+      if (n === "desktop") {
+        const R = await p
+            .getByRole("link", { name: "Register Now for UDBHAV 2K27" })
+            .last()
+            .boundingBox(),
+          F = await tab.boundingBox();
+        ok(
+          "desktop: fixed on the left edge, directly below Register Now",
+          R.x === 0 &&
+            F.x === 0 &&
+            F.y >= R.y + R.height &&
+            F.y - R.y - R.height < 20 &&
+            F.width <= 120,
+          [R, F],
+        );
+        await p.mouse.wheel(0, 1500);
+        await p.waitForTimeout(500);
+        ok(
+          "desktop: stays there while scrolling",
+          Math.abs((await tab.boundingBox()).y - F.y) < 1,
+        );
+        await tab.click();
+        await p.keyboard.press("Escape");
+        ok(
+          "desktop: Escape closes the panel",
+          (await p.getByRole("search").count()) === 0,
+        );
+      } else
+        ok(
+          "phone: only inside the menu",
+          !(await tab.isVisible()) ||
+            (await p.locator("#mobile-navigation").boundingBox()).height < 2,
+        );
+      await openStatus(p);
       ok(
         n + ": no PPT button while hidden",
         (await h.getByRole("link", { name: "PPT Submission" }).count()) === 0,
       );
-      const input = p
-          .getByLabel("Know Your Payment Status", { exact: true })
-          .last(),
+      const input = p.getByLabel("Team ID", { exact: true }),
         go = p.getByRole("button", { name: "Check Status" }),
-        out = p.locator("#status-result");
+        out = p.locator("[id$=status-result]");
       await input.fill("abc");
       await go.click();
       ok(
@@ -135,9 +170,6 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
           r.includes("Approved"),
         r,
       );
-      await h
-        .getByRole("link", { name: "Register Now", exact: true })
-        .evaluate((e) => e.scrollIntoView({ block: "center" }));
       await shot(p, "status-" + n);
       await input.fill(waiting);
       await go.click();
@@ -445,7 +477,8 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
         ).length === 2,
     );
     const statusWorks = async (p) => {
-      await p.fill("#status-team-id", paid);
+      await openStatus(p);
+      await p.getByLabel("Team ID", { exact: true }).fill(paid);
       await p.getByRole("button", { name: "Check Status" }).click();
       return p
         .getByTestId("status-card")

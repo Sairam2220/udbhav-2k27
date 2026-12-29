@@ -88,8 +88,6 @@ const U = "http://localhost:5174";
         const reg = await hero
           .getByRole("link", { name: "Register Now", exact: true })
           .boundingBox();
-        // Know Your Payment Status sits between Register Now and the switched buttons.
-        const form = await hero.getByRole("search").boundingBox();
         const bx = async (x) => {
           const l = hero.getByRole("link", { name: x, exact: true });
           return (await l.count()) ? l.boundingBox() : null;
@@ -111,12 +109,8 @@ const U = "http://localhost:5174";
         for (const r of [P, B].filter(Boolean))
           ok(
             t + " below Register",
-            r.y >= form.y + form.height &&
-              // The second one is stacked below the first on a phone.
-              r.y - form.y - form.height < (n === "mobile" ? 100 : 40) &&
-              form.y >= reg.y + reg.height &&
-              form.y - reg.y - reg.height < 40,
-            [reg, form, r],
+            r.y >= reg.y + reg.height && r.y - reg.y - reg.height < 80,
+            [reg, r],
           );
         const cx = await p.evaluate(() => {
           const c = document

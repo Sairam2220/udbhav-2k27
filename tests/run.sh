@@ -105,7 +105,7 @@ suite browser/registration-admin 59 & A+=($!)
 (suite browser/tshirts 36; suite browser/public-site 52) & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
-(suite browser/verifier 36; suite browser/mobile 60 & suite browser/ppt-submission 45; wait) & A+=($!)
+(suite browser/verifier 36; suite browser/mobile 60 & suite browser/ppt-submission 49; wait) & A+=($!)
 (suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 19) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log

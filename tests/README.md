@@ -48,7 +48,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/security-fixes`  |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off               |
 | `browser/gallery`         |     19 | The seven "Our Moments" photographs and the lightbox         |
 | `browser/captcha`         |      9 | CAPTCHA on, with a stand-in for Cloudflare                   |
-| `browser/ppt-submission`  |     45 | Status search, PPT page, admin section                       |
+| `browser/ppt-submission`  |     49 | Status search, PPT page, admin section                       |
 | `browser/downloads`       |      3 | Sample PPT and task files                                    |
 
 The first seven browser suites are task-board 32, home-buttons 61, public-site

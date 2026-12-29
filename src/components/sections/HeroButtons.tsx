@@ -18,7 +18,7 @@ export function HeroButtons() {
   )
     return null;
   return (
-    <div className="flex w-full flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap sm:gap-4">
+    <div className="flex w-full flex-col items-center justify-center gap-3 sm:order-last sm:flex-row sm:flex-wrap sm:gap-4">
       {data.pptSubmission ? (
         <ActionLink
           to={ROUTES.PPT_SUBMISSION}

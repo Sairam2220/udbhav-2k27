@@ -6,7 +6,6 @@ import countdownCharacter from "@/assets/udbhav-countdown-character.webp";
 import { EventCountdown } from "@/components/sections/EventCountdown";
 import { siteConfig } from "@/config/site";
 import { REGISTRATION_DEADLINE_LABEL } from "@/lib/registration/data";
-import { KnowYourStatus } from "@/components/sections/KnowYourStatus";
 import { HeroButtons } from "@/components/sections/HeroButtons";
 import { ROUTES } from "@/constants/routes";
 import { EVENT_DOMAINS } from "@/data/heroDomains";
@@ -299,11 +298,7 @@ export function HeroSection() {
                 aria-hidden="true"
               />
             </Link>
-            {/* Secondary actions: next on a phone, on their own rows elsewhere. */}
-            <div className="flex w-full flex-col items-center gap-4 sm:order-last">
-              <KnowYourStatus />
-              <HeroButtons />
-            </div>
+            <HeroButtons />
             <a
               href="#home-journey"
               onClick={goToNextSection}
