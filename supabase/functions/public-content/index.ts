@@ -11,7 +11,7 @@
 // link: a link would keep working after the content is hidden, and would show
 // the storage path.
 
-import { corsHeaders } from "../_shared/cors.ts";
+import { fileResponse } from "../_shared/cors.ts";
 import { todayInIndia } from "../_shared/db.ts";
 import {
   errorResponse,
@@ -36,16 +36,7 @@ async function sendFile(
   const { data, error } = await admin.storage.from(bucket).download(path);
   if (error || !data)
     return errorResponse("Could not open the file. Please try again.", 500);
-  return new Response(data.stream(), {
-    headers: {
-      ...corsHeaders,
-      // Always a download: never shown as a page by the browser.
-      "Content-Type": "application/octet-stream",
-      "Content-Disposition": "attachment",
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "no-store",
-    },
-  });
+  return fileResponse(data.stream());
 }
 
 async function handle(req: Request): Promise<Response> {

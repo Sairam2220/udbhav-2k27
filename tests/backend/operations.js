@@ -970,7 +970,7 @@ let k = (Date.now() + 5e7) % 1e8;
     "lead sees operations",
     r.s === 200 &&
       r.j.services.find((x) => x.id === "database").status === "healthy" &&
-      r.j.functions.length === 10 &&
+      r.j.functions.length === 11 &&
       r.j.functions.every((f) => f.status === "healthy") &&
       r.j.events.some((e) => e.message === "boom"),
     r,

@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import { smtpConfigured, SITE_URL } from "./email.ts";
 import { captchaConfigured } from "./captcha.ts";
+import { driveConfigured } from "./drive.ts";
 import { redact } from "./events.ts";
 import { visitorAddress } from "./rateLimit.ts";
 
@@ -20,6 +21,7 @@ const FUNCTIONS = [
   "generate-team-id",
   "submit-registration",
   "submit-round2-payment",
+  "submit-ppt",
   "get-registration",
   "public-content",
   "admin-api",
@@ -222,6 +224,14 @@ export async function loadOperations(admin: SupabaseClient, req: Request) {
         : visitorAddress(req)
           ? "Limited per visitor and in total"
           : "Total limit only: no visitor address received",
+    },
+    {
+      id: "google_drive",
+      label: "Google Drive (PPT submissions)",
+      status: driveConfigured() ? "healthy" : "warning",
+      detail: driveConfigured()
+        ? "Secrets are set. Check the connection under PPT Submissions."
+        : "Not configured: teams cannot submit PPTs",
     },
     {
       id: "captcha",

@@ -3,6 +3,11 @@
 // leader email for a team that lost its Team ID. Returns only the team's own
 // registration and payment status: no member details, phone numbers or emails.
 // Used by the registration success screen and the Round 2 payment page.
+//
+// { action: "payment_status", teamId } is "Know Your Status" on the home page.
+// Anyone may ask with only a Team ID, so it answers the team name and the
+// Round 1 status and nothing else, and every request counts to a limit. It is
+// always available: no admin setting is read here.
 
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
@@ -12,6 +17,12 @@ import {
   teamCodeByTransaction,
 } from "../_shared/db.ts";
 import { monitored } from "../_shared/events.ts";
+import {
+  publicTeam,
+  readTeamId,
+  STATUS_TEXT,
+  TEAM_NOT_FOUND,
+} from "../_shared/pptSubmission.ts";
 import { overLimit } from "../_shared/rateLimit.ts";
 
 async function handle(req: Request): Promise<Response> {
@@ -24,7 +35,8 @@ async function handle(req: Request): Promise<Response> {
   } catch {
     body = null;
   }
-  if (!(body?.teamId || body?.transactionId) || !body?.email) {
+  const statusOnly = body?.action === "payment_status";
+  if (!statusOnly && (!(body?.teamId || body?.transactionId) || !body?.email)) {
     return errorResponse(
       "teamId (or transactionId) and email are required.",
       400,
@@ -37,14 +49,31 @@ async function handle(req: Request): Promise<Response> {
     { auth: { persistSession: false } },
   );
 
+  if (statusOnly) {
+    const refused = await overLimit(supabase, req, "team_status", {
+      required: true,
+    });
+    if (refused) return refused;
+    const code = readTeamId(body!.teamId);
+    const found = code && (await publicTeam(supabase, code));
+    if (!found) return errorResponse(TEAM_NOT_FOUND, 404);
+    return jsonResponse({
+      ok: true,
+      teamName: found.team_name,
+      paymentStatus: found.payment,
+      message: STATUS_TEXT[found.payment],
+    });
+  }
+
   const limited = await overLimit(supabase, req, "failed_lookup", {
     count: false,
   });
   if (limited) return limited;
 
   const teamId =
-    body.teamId || (await teamCodeByTransaction(supabase, body.transactionId));
-  const team = await findTeamByLeader(supabase, teamId, body.email);
+    body!.teamId ||
+    (await teamCodeByTransaction(supabase, body!.transactionId));
+  const team = await findTeamByLeader(supabase, teamId, body!.email);
   if (!team) {
     await overLimit(supabase, req, "failed_lookup");
     return errorResponse("Registration not found.", 404);

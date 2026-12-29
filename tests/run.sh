@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # Runs every backend and browser check on this computer only: its own database,
-# the real migrations and Edge Functions, and a fake Gmail and Cloudflare.
+# the real migrations and Edge Functions, and a fake Gmail, Cloudflare and Google.
 # It never contacts the live Supabase project or sends a real email.
 # Usage: bash tests/run.sh          (see tests/README.md for what it needs)
+#        bash tests/run.sh backend/core backend/ppt-submission   (only these)
 set -u
 [ "$(id -u)" = 0 ] || { echo "Run as root, in a disposable Linux machine or container."; exit 2; }
 export TESTS=$(cd "$(dirname "$0")" && pwd) ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CACHE=$TESTS/.cache; export WORK=$TESTS/.work
 PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)}
 [ -x "$PGBIN/initdb" ] || { echo "PostgreSQL server not found. Install it, or set PGBIN."; exit 2; }
-for port in 55432 54399 3001 5174 5175 465 443; do
+for port in 55432 54398 54399 3001 5174 5175 465 443; do
   if (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; then echo "Port $port is in use. Stop that program first."; exit 2; fi
 done
 rm -rf "$WORK"; mkdir -p "$CACHE" "$WORK/shots"; cd "$WORK"
@@ -40,14 +41,17 @@ DENO_TLS_CA_STORE=system,mozilla "$DENO" cache --quiet --node-modules-dir=none "
 printf 'subjectAltName=DNS:smtp.gmail.com' > ext
 { openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.pem -days 2 -subj "/CN=udbhav test CA"
   openssl req -newkey rsa:2048 -nodes -keyout k.pem -out csr -subj /CN=smtp.gmail.com
-  openssl x509 -req -in csr -CA ca.pem -CAkey ca.key -CAcreateserial -out c.pem -days 2 -extfile ext; } 2>/dev/null
+  openssl x509 -req -in csr -CA ca.pem -CAkey ca.key -CAcreateserial -out c.pem -days 2 -extfile ext
+  printf 'subjectAltName=DNS:www.googleapis.com,DNS:oauth2.googleapis.com' > ext
+  openssl req -newkey rsa:2048 -nodes -keyout google.key -out csr -subj /CN=www.googleapis.com
+  openssl x509 -req -in csr -CA ca.pem -CAkey ca.key -CAcreateserial -out google.pem -days 2 -extfile ext; } 2>/dev/null
 SECRET=local-test-secret-local-test-secret-123
 token() { NODE_PATH=$TESTS/node_modules node -e "console.log(require('jsonwebtoken').sign({role:'$1'},'$SECRET'))"; }
 token anon > anon; token service_role > svc
 export ANON=$(cat anon) SERVICE=$(cat svc)
-echo 'GMAIL_USERNAME=u@gmail.com GMAIL_APP_PASSWORD=goodpassword1234 WORKER_URL=http://127.0.0.1:8099 WORKER_SECRET=ws' > fnenv
+echo 'GMAIL_USERNAME=u@gmail.com GMAIL_APP_PASSWORD=goodpassword1234 WORKER_URL=http://127.0.0.1:8099 WORKER_SECRET=ws GOOGLE_DRIVE_CLIENT_ID=test-client GOOGLE_DRIVE_CLIENT_SECRET=test-secret GOOGLE_DRIVE_REFRESH_TOKEN=test-refresh' > fnenv
 cp "$TESTS/support/sample.png" contact.png; cp "$TESTS/support/sample.png" px.png
-printf '127.0.0.1 smtp.gmail.com %s\n127.0.0.1 challenges.cloudflare.com %s\n' "$HOSTS_MARK" "$HOSTS_MARK" >> /etc/hosts
+printf "%s $HOSTS_MARK\n" '127.0.0.1 smtp.gmail.com' '127.0.0.1 challenges.cloudflare.com' '127.0.0.2 www.googleapis.com oauth2.googleapis.com' >> /etc/hosts
 
 # ---- database with the real migrations
 su postgres -c "$PGBIN/initdb -D $PGDATA_DIR -A trust" >/dev/null &&
@@ -69,6 +73,7 @@ for file in "${FUNCTIONS[@]}"; do
 done
 FN="{${MAP%,}}" node "$TESTS/support/gateway.js" > gateway.log 2>&1 & PIDS+=($!)
 node "$TESTS/support/smtp.js" > smtp.log 2>&1 & PIDS+=($!)
+node "$TESTS/support/google.js" > google.log 2>&1 & PIDS+=($!)
 env $(grep -o 'GMAIL[A-Z_]*=[^ ]*' fnenv) PORT=8099 HOST=127.0.0.1 WORKER_SECRET=ws PYTHONDONTWRITEBYTECODE=1 \
   CERTIFICATE_TEMPLATE_PATH="$TESTS/support/sample.png" "$CACHE/venv/bin/python" "$TESTS/support/worker.py" > worker.log 2>&1 & PIDS+=($!)
 build() { (cd "$ROOT" && VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY="$ANON" VITE_TURNSTILE_SITE_KEY=$2 VITE_PAYMENT_QR_IMAGE= \
@@ -82,22 +87,25 @@ for _ in $(seq 60); do
 done; sleep 1
 
 # ---- suites: file, expected number of checks. Fewer means one stopped early.
+ONLY=" $* "
 suite() { local log=${1//\//-}.log
+  [ "$ONLY" = "  " ] || [[ "$ONLY" = *" $1 "* ]] || return 0
   timeout 240 node "$TESTS/$1.js" > "$log" 2>&1; local code=$? p f
   p=$(grep -c '^PASS' "$log"); f=$(grep -cE '^(FAIL|STOP|CRASH)' "$log")
   if [ "$f" = 0 ] && [ "$p" = "$2" ] && [ $code = 0 ]; then echo "ok      $1  $p/$2"; else echo "FAILED  $1  $p/$2 (exit $code)"; grep -E '^(FAIL|STOP|CRASH)' "$log" | cut -c1-400; fi | tee -a results; }
 export EXPECT=sent CERT=1 VE=verifier$(date +%s)@test.local
-suite backend/migration-0013 38 & MIG=$!
-suite backend/core 104; suite backend/operations 152; suite backend/roles 129; suite backend/task-board 92; suite backend/tshirts 53; suite backend/security-fixes 113
+(suite backend/migration-0013 38; suite backend/migration-0014 12) & MIG=$!
+suite backend/core 104; suite backend/operations 152; suite backend/roles 129; suite backend/task-board 92; suite backend/tshirts 53; suite backend/security-fixes 113; suite backend/ppt-submission 107
 wait $MIG
 suite browser/downloads 3
 $SQL -d udb -c "update homepage_feature set task_board_visible=false,sample_ppt_visible=false" \
   -c "with u as (insert into auth.users(email,password) values('wizc@test.local','password1') returning id) insert into lab_tech_leads(user_id,email,full_name) select id,'wizc@test.local','Wizard Coord' from u"
 A=(); (suite browser/task-board 32; suite browser/home-buttons 61) & A+=($!)
-suite browser/registration-admin 58 & A+=($!)
+suite browser/registration-admin 59 & A+=($!)
 (suite browser/tshirts 36; suite browser/public-site 52) & A+=($!)
 wait "${A[@]}"; A=()
-(suite browser/verifier 36; suite browser/mobile 58) & A+=($!)
+# mobile signs in with the account made by verifier, which also decides payments.
+(suite browser/verifier 36; suite browser/mobile 60 & suite browser/ppt-submission 44; wait) & A+=($!)
 (suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 19) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log

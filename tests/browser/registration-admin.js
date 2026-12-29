@@ -154,6 +154,7 @@ const ok = (n, c, x) => {
       "Lab Lead / Tech Lead",
       "Hackathon Task Board",
       "PPT & Evaluation",
+      "PPT Submissions",
       "Analytics",
       "Technical Operations",
       "Audit Logs",

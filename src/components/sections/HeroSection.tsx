@@ -6,6 +6,7 @@ import countdownCharacter from "@/assets/udbhav-countdown-character.webp";
 import { EventCountdown } from "@/components/sections/EventCountdown";
 import { siteConfig } from "@/config/site";
 import { REGISTRATION_DEADLINE_LABEL } from "@/lib/registration/data";
+import { KnowYourStatus } from "@/components/sections/KnowYourStatus";
 import { HeroButtons } from "@/components/sections/HeroButtons";
 import { ROUTES } from "@/constants/routes";
 import { EVENT_DOMAINS } from "@/data/heroDomains";
@@ -75,7 +76,7 @@ export function HeroSection() {
     <section
       id="hero"
       aria-label="UDBHAV 2K27 Introduction"
-      className="relative -mt-[4.5rem] flex min-h-[100svh] w-full flex-col items-center overflow-hidden pt-[4.5rem] sm:-mt-20 sm:pt-20"
+      className="relative -mt-[4.5rem] flex min-h-[100svh] w-full flex-col items-center overflow-clip pt-[4.5rem] sm:-mt-20 sm:pt-20"
     >
       {/* Hero atmosphere, fading into the shared page background below */}
       <div className="hero-atmosphere" aria-hidden="true" />
@@ -298,7 +299,11 @@ export function HeroSection() {
                 aria-hidden="true"
               />
             </Link>
-            <HeroButtons />
+            {/* Secondary actions: next on a phone, on their own rows elsewhere. */}
+            <div className="flex w-full flex-col items-center gap-4 sm:order-last">
+              <KnowYourStatus />
+              <HeroButtons />
+            </div>
             <a
               href="#home-journey"
               onClick={goToNextSection}

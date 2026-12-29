@@ -47,6 +47,7 @@ const S = process.env.WORK;
       "emails",
       "certificates",
       "ppt",
+      "submissions",
       "tasks",
       "homepage",
     ])

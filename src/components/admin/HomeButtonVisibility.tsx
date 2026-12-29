@@ -15,6 +15,13 @@ const TEXT = {
     hidden:
       "Visitors cannot see or open the board. Leads keep working on their tasks.",
   },
+  pptSubmission: {
+    name: "PPT Submission",
+    shown:
+      "The PPT Submission button is shown below Register Now. The settings below decide whether teams can submit.",
+    hidden:
+      "Visitors cannot see or open PPT Submission. Submitted PPTs are kept.",
+  },
 };
 
 /** Admin only: shows or hides one of the buttons below Register Now. */

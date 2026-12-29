@@ -11,6 +11,7 @@ import {
   fileToBase64,
   formatBytes,
   formatDateTime,
+  saveBlob,
   type EvaluationApi,
   type EvaluationStatus,
   type SubmissionRow,
@@ -57,7 +58,12 @@ export function EvaluationForm({
     // Opened first, so the browser does not block it as a pop-up.
     const tab = window.open("", "_blank");
     const res = await api.submissionUrl(teamId);
-    if (res.ok && tab) {
+    if (res.ok && !res.data.url) {
+      tab?.close();
+      const file = await api.submissionFile(teamId);
+      if (file.ok) saveBlob(file.data, submission?.file_name ?? "presentation");
+      else setError(file.errors[0] ?? "Could not open the PPT.");
+    } else if (res.ok && res.data.url && tab) {
       tab.opener = null;
       tab.location.href = res.data.url;
     } else {
@@ -90,7 +96,7 @@ export function EvaluationForm({
           </div>
           <p className="mt-1.5 text-xs text-slate-400">
             Recorded {formatDateTime(submission.submitted_at)} by{" "}
-            {submission.recorded_by_email ?? "unknown"}
+            {submission.recorded_by_email ?? "the team"}
             {submission.evaluation_status !== "completed" && !locked ? (
               <>
                 {" · "}

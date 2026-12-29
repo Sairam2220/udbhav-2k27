@@ -9,8 +9,11 @@ import { errorResponse, jsonResponse } from "./cors.ts";
 const COLUMNS = {
   samplePpt: "sample_ppt_visible",
   taskBoard: "task_board_visible",
+  pptSubmission: "ppt_submission_visible",
 } as const;
 type HomeButton = keyof typeof COLUMNS;
+const isHomeButton = (value: unknown): value is HomeButton =>
+  typeof value === "string" && Object.hasOwn(COLUMNS, value);
 
 /** A button is shown only when its setting was read and is exactly true. */
 export async function homeButtons(
@@ -18,13 +21,20 @@ export async function homeButtons(
 ): Promise<Record<HomeButton, boolean>> {
   const { data, error } = await admin
     .from("homepage_feature")
-    .select("sample_ppt_visible, task_board_visible")
+    // Every column, so a setting that is not in the database yet reads as off.
+    .select("*")
     .eq("id", 1)
     .maybeSingle();
   if (error) console.error("home button settings", error.message);
+  // One unreadable setting means none of them can be trusted.
+  const read =
+    !error &&
+    typeof data?.sample_ppt_visible === "boolean" &&
+    typeof data.task_board_visible === "boolean";
   return {
-    samplePpt: !error && data?.sample_ppt_visible === true,
-    taskBoard: !error && data?.task_board_visible === true,
+    samplePpt: read && data.sample_ppt_visible === true,
+    taskBoard: read && data.task_board_visible === true,
+    pptSubmission: read && data.ppt_submission_visible === true,
   };
 }
 
@@ -35,8 +45,11 @@ export async function setHomeButton(
   button: unknown,
   visible: unknown,
 ): Promise<Response> {
-  if (button !== "samplePpt" && button !== "taskBoard")
-    return errorResponse("button must be samplePpt or taskBoard.", 422);
+  if (!isHomeButton(button))
+    return errorResponse(
+      "button must be samplePpt, taskBoard or pptSubmission.",
+      422,
+    );
   if (typeof visible !== "boolean")
     return errorResponse("visible must be true or false.", 422);
   const previous = await homeButtons(admin);
@@ -51,9 +64,7 @@ export async function setHomeButton(
     await writeAudit(
       admin,
       actor,
-      button === "samplePpt"
-        ? "sample_ppt_visibility_changed"
-        : "task_board_visibility_changed",
+      `${COLUMNS[button].replace(/_visible$/, "")}_visibility_changed`,
       "homepage_feature",
       "1",
       {

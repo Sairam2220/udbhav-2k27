@@ -11,7 +11,8 @@
 //   me              — profile + summary counts
 //   teams_list      — teams in the assigned domains with their PPT status
 //   team_details    — one of those teams with its evaluation history
-//   submission_save, submission_url, evaluation_save — PPT & evaluation
+//   submission_save, submission_url, submission_file, evaluation_save
+//                                      — PPT & evaluation
 //   team_tasks_list, team_task_save, team_task_delete, team_task_history
 //                   — Hackathon Task Board of the assigned domains
 //   analytics       — registration and evaluation numbers of those domains
@@ -241,6 +242,7 @@ async function handle(req: Request): Promise<Response> {
 
       case "submission_save":
       case "submission_url":
+      case "submission_file":
       case "evaluation_save":
         return await handleEvaluationAction(admin, actor, coord.domains, body);
 

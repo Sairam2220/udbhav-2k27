@@ -1,7 +1,8 @@
 // UDBHAV 2K27 — Round 1 PPT submissions and their evaluation, shared by
 // admin-api (every domain) and coordinator-api (the lead's assigned domains).
 
-import { errorResponse, jsonResponse } from "./cors.ts";
+import { errorResponse, fileResponse, jsonResponse } from "./cors.ts";
+import { openPpt } from "./pptAdmin.ts";
 import { writeAudit, type Actor } from "./audit.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 
@@ -28,7 +29,8 @@ function hasSignature(bytes: Uint8Array, ext: string): boolean {
 }
 
 /**
- * Handle submission_save, submission_url and evaluation_save. `domains` limits
+ * Handle submission_save, submission_url, submission_file and evaluation_save.
+ * `domains` limits
  * which teams the caller may touch; null means all of them.
  */
 export async function handleEvaluationAction(
@@ -47,13 +49,15 @@ export async function handleEvaluationAction(
     return errorResponse("Team not found.", 404);
   const { data: current, error: readError } = await admin
     .from("ppt_submissions")
-    .select(`${SUBMISSION_COLUMNS}, file_path`)
+    .select("*")
     .eq("team_id", team.id)
     .maybeSingle();
   if (readError) return errorResponse("Could not load the submission.", 500);
 
   if (body.action === "submission_url") {
     if (!current) return errorResponse("No PPT on file.", 404);
+    // A PPT in Google Drive has no link to hand out: submission_file sends it.
+    if (current.drive_file_id) return jsonResponse({ ok: true, url: null });
     if (!current.file_path)
       return jsonResponse({ ok: true, url: current.external_url });
     const { data: signed, error } = await admin.storage
@@ -61,6 +65,22 @@ export async function handleEvaluationAction(
       .createSignedUrl(current.file_path, 600);
     if (error || !signed) return errorResponse("Could not open the PPT.", 500);
     return jsonResponse({ ok: true, url: signed.signedUrl });
+  }
+
+  if (body.action === "submission_file") {
+    if (!current || !(current.drive_file_id || current.file_path))
+      return errorResponse("No PPT file on record.", 404);
+    const file = await openPpt(admin, current);
+    if (file instanceof Response) return file;
+    await writeAudit(
+      admin,
+      actor,
+      "ppt_downloaded",
+      "ppt_submissions",
+      team.id,
+      { teamRef: team.id, details: { team_id: team.team_id } },
+    );
+    return fileResponse(file);
   }
 
   if (body.action === "submission_save") {
@@ -80,6 +100,8 @@ export async function handleEvaluationAction(
       file_name: null,
       file_size: null,
       external_url: null,
+      // The team's own file stays in Drive and in ppt_submission_versions.
+      ...(current?.drive_file_id ? { drive_file_id: null } : {}),
     };
     if (base64) {
       const name = text(body.fileName).slice(0, 200);

@@ -64,6 +64,9 @@ const samplePptPage = async () => ({
 const taskBoardPage = async () => ({
   Component: (await import("@/pages/TaskBoardPage")).TaskBoardPage,
 });
+const pptSubmissionPage = async () => ({
+  Component: (await import("@/pages/PptSubmissionPage")).PptSubmissionPage,
+});
 const tasksPage = async () => ({
   Component: (await import("@/pages/TasksPage")).TasksPage,
 });
@@ -142,6 +145,7 @@ export const router = createBrowserRouter([
       { path: ROUTES.SAMPLE_PPT, lazy: samplePptPage },
       { path: ROUTES.TASKS, lazy: tasksPage },
       { path: ROUTES.TASK_BOARD, lazy: taskBoardPage },
+      { path: ROUTES.PPT_SUBMISSION, lazy: pptSubmissionPage },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

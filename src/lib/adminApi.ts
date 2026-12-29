@@ -4,7 +4,7 @@ import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
 export type ApiResult<T> =
   { ok: true; data: T } | { ok: false; errors: string[] };
 
-async function invoke<T>(
+export async function invoke<T>(
   fn: string,
   body: Record<string, unknown>,
 ): Promise<ApiResult<T>> {
@@ -584,7 +584,9 @@ export interface EvaluationApi {
     fileBase64?: string;
     externalUrl?: string;
   }) => Promise<ApiResult<{ submission: SubmissionRow }>>;
-  submissionUrl: (teamId: string) => Promise<ApiResult<{ url: string }>>;
+  /** `url` is null for a PPT in Google Drive: use submissionFile. */
+  submissionUrl: (teamId: string) => Promise<ApiResult<{ url: string | null }>>;
+  submissionFile: (teamId: string) => Promise<ApiResult<Blob>>;
   evaluationSave: (payload: {
     teamId: string;
     status: EvaluationStatus;
@@ -598,6 +600,7 @@ const evaluationApi = (fn: "admin-api" | "coordinator-api"): EvaluationApi => ({
   submissionSave: (payload) =>
     invoke(fn, { action: "submission_save", ...payload }),
   submissionUrl: (teamId) => invoke(fn, { action: "submission_url", teamId }),
+  submissionFile: (teamId) => invoke(fn, { action: "submission_file", teamId }),
   evaluationSave: (payload) =>
     invoke(fn, { action: "evaluation_save", ...payload }),
 });
@@ -606,6 +609,64 @@ const evaluationApi = (fn: "admin-api" | "coordinator-api"): EvaluationApi => ({
 export interface HomeButtons {
   samplePpt: boolean;
   taskBoard: boolean;
+  pptSubmission: boolean;
+}
+
+/* ---------------- PPT Submission Management ---------------- */
+
+export type PptSubmissionStatus =
+  "submitted" | "resubmitted" | "not_submitted" | "payment_not_approved";
+export interface PptSubmissionRow {
+  id: string;
+  teamId: string;
+  teamName: string;
+  domainId: string;
+  paymentStatus: "approved" | "pending" | "rejected" | "correction_required";
+  status: PptSubmissionStatus;
+  submission: {
+    fileName: string | null;
+    fileSize: number | null;
+    submittedAt: string;
+    source: "team" | "organiser";
+    /** A link an organiser recorded instead of a file. */
+    isLink: boolean;
+    /** Opens only for Google accounts with access to the organisers' folder. */
+    driveUrl: string | null;
+    evaluationStatus: EvaluationStatus;
+    earlierVersions: number;
+  } | null;
+}
+export interface PptSubmissionSettings {
+  visible: boolean;
+  open: boolean;
+  deadline: string | null;
+  resubmission: boolean;
+  /** Teams can submit at this moment. */
+  accepting: boolean;
+  closedReason: string | null;
+  drive: { configured: boolean; connected: boolean; folderUrl: string | null };
+}
+export interface PptSubmissionList {
+  settings: PptSubmissionSettings;
+  rows: PptSubmissionRow[];
+  summary: {
+    eligible: number;
+    submitted: number;
+    eligibleSubmitted: number;
+    pending: number;
+    notSubmitted: number;
+    blocked: number;
+    completion: number | null;
+    domains: { domainId: string; eligible: number; submitted: number }[];
+  };
+}
+export interface PptVersion {
+  id: string;
+  version: number;
+  file_name: string | null;
+  external_url: string | null;
+  submitted_at: string;
+  replaced_at: string | null;
 }
 
 /* ---------------- Hackathon Task Board ---------------- */
@@ -755,6 +816,28 @@ export const adminApi = {
       button,
       visible,
     }),
+  pptSubmissions: () =>
+    invoke<PptSubmissionList>("admin-api", { action: "ppt_submissions_list" }),
+  pptSubmissionSettings: (changes: {
+    open?: boolean;
+    resubmission?: boolean;
+    deadline?: string | null;
+  }) =>
+    invoke<{ settings: PptSubmissionSettings }>("admin-api", {
+      action: "ppt_submission_settings",
+      ...changes,
+    }),
+  pptDriveConnect: () =>
+    invoke<{ settings: PptSubmissionSettings }>("admin-api", {
+      action: "ppt_drive_connect",
+    }),
+  pptSubmissionVersions: (teamId: string) =>
+    invoke<{ versions: PptVersion[] }>("admin-api", {
+      action: "ppt_submission_versions",
+      teamId,
+    }),
+  pptVersionFile: (versionId: string) =>
+    invoke<Blob>("admin-api", { action: "ppt_version_file", versionId }),
   overview: () =>
     invoke<{ metrics: AdminMetrics }>("admin-api", { action: "overview" }),
   analytics: (filters: AnalyticsFilters) =>

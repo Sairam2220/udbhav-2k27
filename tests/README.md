@@ -7,9 +7,9 @@ removes it again:
 sudo bash tests/run.sh
 ```
 
-It uses the real migrations (0001 to 0013), the real Edge Functions, the real
+It uses the real migrations (0001 to 0014), the real Edge Functions, the real
 certificate worker and a production build of the website. PostgreSQL, PostgREST,
-Gmail and Cloudflare Turnstile run or are imitated on this computer.
+Gmail, Cloudflare Turnstile and Google Drive run or are imitated on this computer.
 
 **It never touches the live project.** Every address in it is 127.0.0.1, no
 real email is sent, and all keys and passwords are made up for the test. Do not
@@ -17,9 +17,10 @@ put real credentials in this folder. None are needed.
 
 ## What it needs
 
-- A disposable Linux x64 machine or container, as root. While running, it adds two
-  lines to `/etc/hosts` (removed at the end) so that Gmail and Cloudflare point
-  to this computer, and uses ports 443, 465, 3001, 5174, 5175, 54399 and 55432.
+- A disposable Linux x64 machine or container, as root. While running, it adds three
+  lines to `/etc/hosts` (removed at the end) so that Gmail, Cloudflare and Google
+  point to this computer, and uses ports 443, 465, 3001, 5174, 5175, 54398, 54399
+  and 55432.
 - Node 22+, Python 3 with `venv`, `openssl`, `curl`, PostgreSQL 15+ server
   (Ubuntu: `apt install postgresql python3-venv`).
 - `npm ci` in the project folder.
@@ -41,14 +42,17 @@ dependencies do not change. A run takes about five minutes.
 | `backend/tshirts`         |     53 | T-shirt sizes                                                |
 | `backend/security-fixes`  |    113 | C3, H1, H3, H4, H5, H6                                       |
 | `backend/migration-0013`  |     38 | Data kept, access rules, Round 2 rule, limits, undo          |
-| `browser/*` (first seven) |    333 | Public pages, registration, dashboards, desktop and phone    |
+| `backend/ppt-submission`  |    107 | Know Your Status, PPT submission, Drive storage, management  |
+| `backend/migration-0014`  |     12 | Data kept, everything off, submission rules, undo            |
+| `browser/*` (first seven) |    336 | Public pages, registration, dashboards, desktop and phone    |
 | `browser/security-fixes`  |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off               |
 | `browser/gallery`         |     19 | The seven "Our Moments" photographs and the lightbox         |
 | `browser/captcha`         |      9 | CAPTCHA on, with a stand-in for Cloudflare                   |
+| `browser/ppt-submission`  |     44 | Status search, PPT page, admin section                       |
 | `browser/downloads`       |      3 | Sample PPT and task files                                    |
 
 The first seven browser suites are task-board 32, home-buttons 61, public-site
-52, tshirts 36, registration-admin 58, verifier 36 and mobile 58.
+52, tshirts 36, registration-admin 59, verifier 36 and mobile 60.
 
 A suite counts as failed when one check fails or when fewer checks ran than
 expected. Update the number in `run.sh` when you add a check. Logs and

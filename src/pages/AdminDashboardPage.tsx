@@ -4,6 +4,7 @@ import {
   Activity,
   BarChart3,
   FileDown,
+  FileUp,
   Kanban,
   LayoutDashboard,
   Presentation,
@@ -44,6 +45,7 @@ import { OperationsSection } from "@/components/admin/OperationsSection";
 import { OverviewSection } from "@/components/admin/OverviewSection";
 import { PaymentsSection } from "@/components/admin/PaymentsSection";
 import { PaymentVerifiersSection } from "@/components/admin/PaymentVerifiersSection";
+import { PptSubmissionsSection } from "@/components/admin/PptSubmissionsSection";
 import { RegistrationsSection } from "@/components/admin/RegistrationsSection";
 import { ReportsSection } from "@/components/admin/ReportsSection";
 import {
@@ -65,6 +67,7 @@ const NAV = [
   { id: "leads", label: LEAD_ROLE, icon: UserCog },
   { id: "taskboard", label: "Hackathon Task Board", icon: Kanban },
   { id: "evaluation", label: "PPT & Evaluation", icon: Presentation },
+  { id: "submissions", label: "PPT Submissions", icon: FileUp },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "operations", label: "Technical Operations", icon: Activity },
   { id: "audit", label: "Audit Logs", icon: ScrollText },
@@ -141,7 +144,12 @@ export function AdminDashboardPage() {
     if (exportRes.ok) setData(exportRes.data);
     if (leadsRes.ok) setLeads(leadsRes.data.coordinators);
   }, []);
-  const refresh = () => void loadAll();
+  /** Counts saved changes, for sections that load their own data. */
+  const [changes, setChanges] = useState(0);
+  const refresh = () => {
+    setChanges((n) => n + 1);
+    void loadAll();
+  };
 
   useEffect(() => {
     if (!loading && user && isAdmin) void loadAll();
@@ -283,6 +291,9 @@ export function AdminDashboardPage() {
             leadsByDomain={leadsByDomain}
             onOpenTeam={setOpenTeam}
           />
+        ) : null}
+        {section === "submissions" ? (
+          <PptSubmissionsSection changes={changes} onOpenTeam={setOpenTeam} />
         ) : null}
         {section === "analytics" ? <AnalyticsSection /> : null}
         {section === "operations" ? (

@@ -46,6 +46,8 @@ function metaFor(pathname: string): { title: string; description: string } {
       return page("Sample PPT");
     case ROUTES.TASK_BOARD:
       return page("Hackathon Task Board");
+    case ROUTES.PPT_SUBMISSION:
+      return page("PPT Submission");
     case ROUTES.TASKS:
       return page("Tasks");
   }

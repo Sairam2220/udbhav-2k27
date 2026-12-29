@@ -10,10 +10,14 @@
 //   export                — teams, members, payments and PPT submissions
 //   team_details          — one team with its history
 //   team_shortlist        — add / remove a team on the Round 2 shortlist
-//   submission_save, submission_url, evaluation_save — PPT & evaluation
+//   submission_save, submission_url, submission_file, evaluation_save
+//                         — PPT & evaluation
+//   ppt_submissions_list, ppt_submission_settings, ppt_drive_connect,
+//   ppt_submission_versions, ppt_version_file — PPT Submission Management
 //   team_tasks_list, team_task_save (edit only), team_task_delete,
 //   team_task_history     — Hackathon Task Board of every domain
-//   home_button_visibility — show or hide Sample PPT / Hackathon Task Board
+//   home_button_visibility — show or hide Sample PPT / Hackathon Task Board /
+//                         PPT Submission
 //   operations            — technical status and recent errors
 //   report                — build a CSV report (audited)
 //   export_logged         — record a CSV made from a filtered table
@@ -70,6 +74,7 @@ import {
   REPORT_TYPES,
   type ReportType,
 } from "../_shared/reports.ts";
+import { handlePptAdminAction } from "../_shared/pptAdmin.ts";
 import { teamDetails } from "../_shared/teams.ts";
 import { homeButtons, setHomeButton } from "../_shared/homeButtons.ts";
 import { handleTeamTaskAction } from "../_shared/teamTasks.ts";
@@ -243,6 +248,7 @@ async function handle(req: Request): Promise<Response> {
 
       case "submission_save":
       case "submission_url":
+      case "submission_file":
       case "evaluation_save":
         return await handleEvaluationAction(admin, actor, null, body);
 
@@ -251,6 +257,13 @@ async function handle(req: Request): Promise<Response> {
       case "team_task_delete":
       case "team_task_history":
         return await handleTeamTaskAction(admin, actor, null, body);
+
+      case "ppt_submissions_list":
+      case "ppt_submission_settings":
+      case "ppt_drive_connect":
+      case "ppt_submission_versions":
+      case "ppt_version_file":
+        return await handlePptAdminAction(admin, actor, body);
 
       case "home_button_visibility":
         return await setHomeButton(admin, actor, body.button, body.visible);

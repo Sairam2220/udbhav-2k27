@@ -62,19 +62,36 @@ Deno.test(
 Deno.test("Sample PPT stays hidden unless its switch reads as on", async () => {
   const shown = async (result: unknown) =>
     (await homeButtons(database({ homepage_feature: result }))).samplePpt;
-  equal(await shown({ data: { sample_ppt_visible: true }, error: null }), true);
   equal(
-    await shown({ data: { sample_ppt_visible: false }, error: null }),
+    await shown({
+      data: { sample_ppt_visible: true, task_board_visible: false },
+      error: null,
+    }),
+    true,
+  );
+  equal(
+    await shown({
+      data: { sample_ppt_visible: false, task_board_visible: false },
+      error: null,
+    }),
     false,
   );
   equal(
-    await shown({ data: { sample_ppt_visible: "true" }, error: null }),
+    await shown({
+      data: { sample_ppt_visible: "true", task_board_visible: false },
+      error: null,
+    }),
+    false,
+  );
+  // One setting that cannot be read hides every button.
+  equal(
+    await shown({ data: { sample_ppt_visible: true }, error: null }),
     false,
   );
   equal(await shown({ data: null, error: null }), false);
   equal(
     await shown({
-      data: { sample_ppt_visible: true },
+      data: { sample_ppt_visible: true, task_board_visible: false },
       error: { message: "x" },
     }),
     false,

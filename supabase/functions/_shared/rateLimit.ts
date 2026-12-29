@@ -24,6 +24,10 @@ export const LIMITS = {
   submit: { visitor: 60, everyone: 600 },
   /** Lookups that found no team. Successful ones are never counted. */
   failed_lookup: { visitor: 50, everyone: 1000 },
+  /** Team ID status checks, found or not: Team IDs are easy to guess. */
+  team_status: { visitor: 30, everyone: 3000 },
+  /** PPT files sent. */
+  ppt_upload: { visitor: 20, everyone: 400 },
 } as const;
 type Limit = keyof typeof LIMITS;
 
@@ -70,6 +74,7 @@ async function take(
   key: string,
   limit: number,
   count: boolean,
+  required = false,
 ): Promise<Response | null> {
   const { data: allowed, error } = await supabase.rpc("take_request", {
     p_key: key,
@@ -79,7 +84,9 @@ async function take(
   });
   if (error) {
     console.error("rate limit unavailable", error.message);
-    return null;
+    return required
+      ? errorResponse("This service is not available right now.", 503)
+      : null;
   }
   if (allowed !== false) return null;
   const res = errorResponse(
@@ -93,13 +100,15 @@ async function take(
 interface Options {
   /** False only asks, without using up an attempt. */
   count?: boolean;
+  /** Refuse when the counter fails, instead of allowing the request. */
+  required?: boolean;
 }
 
 export async function overVisitorLimit(
   supabase: SupabaseClient,
   req: Request,
   limit: Limit,
-  { count = true }: Options = {},
+  { count = true, required }: Options = {},
 ): Promise<Response | null> {
   const address = visitorAddress(req);
   if (!address) return null;
@@ -108,14 +117,16 @@ export async function overVisitorLimit(
     `${limit}:${await hashed(address)}`,
     LIMITS[limit].visitor,
     count,
+    required,
   );
 }
 
 export const overTotalLimit = (
   supabase: SupabaseClient,
   limit: Limit,
-  { count = true }: Options = {},
-) => take(supabase, `${limit}:everyone`, LIMITS[limit].everyone, count);
+  { count = true, required }: Options = {},
+) =>
+  take(supabase, `${limit}:everyone`, LIMITS[limit].everyone, count, required);
 
 /** Null when the request may continue, otherwise the 429 answer. */
 export const overLimit = async (

@@ -25,6 +25,19 @@ export function errorResponse(
   return jsonResponse({ error: message, details }, status);
 }
 
+/** A file, always as a download: never shown as a page by the browser. */
+export function fileResponse(body: ReadableStream<Uint8Array>): Response {
+  return new Response(body, {
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": "attachment",
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 export function handleOptions(): Response {
   return new Response("ok", { headers: corsHeaders });
 }

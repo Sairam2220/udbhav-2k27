@@ -23,6 +23,8 @@ export const ROUTES = {
   TASKS: "/tasks",
   /** Public Hackathon Task Board, open only while an admin shows it. */
   TASK_BOARD: "/task-board",
+  /** PPT upload for teams, open only while an admin shows it. */
+  PPT_SUBMISSION: "/ppt-submission",
 } as const;
 
 export const buildDomainRoute = (domainId: string) => `/domains/${domainId}`;
