@@ -88,7 +88,7 @@ const U = "http://localhost:5174";
         const reg = await hero
           .getByRole("link", { name: "Register Now", exact: true })
           .boundingBox();
-        // Know Your Status sits between Register Now and the switched buttons.
+        // Know Your Payment Status sits between Register Now and the switched buttons.
         const form = await hero.getByRole("search").boundingBox();
         const bx = async (x) => {
           const l = hero.getByRole("link", { name: x, exact: true });

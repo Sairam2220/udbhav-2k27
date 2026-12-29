@@ -1,4 +1,4 @@
-// Know Your Status and PPT Submission as a visitor and as an admin.
+// Know Your Payment Status and PPT Submission as a visitor and as an admin.
 const { chromium } = require("playwright"),
   path = require("path"),
   fs = require("fs"),
@@ -103,7 +103,9 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
         n + ": no PPT button while hidden",
         (await h.getByRole("link", { name: "PPT Submission" }).count()) === 0,
       );
-      const input = p.getByLabel("Know Your Status", { exact: true }).last(),
+      const input = p
+          .getByLabel("Know Your Payment Status", { exact: true })
+          .last(),
         go = p.getByRole("button", { name: "Check Status" }),
         out = p.locator("#status-result");
       await input.fill("abc");
@@ -454,13 +456,13 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
         );
     };
     ok(
-      "PPT hidden by the admin: Know Your Status still works",
+      "PPT hidden by the admin: Know Your Payment Status still works",
       await statusWorks(d),
     );
     await d.route(/functions\/v1\/public-content/, (r) => r.abort());
     await home(d);
     ok(
-      "switches unreachable: no PPT button, Know Your Status still works",
+      "switches unreachable: no PPT button, Know Your Payment Status still works",
       (await d.getByRole("link", { name: "PPT Submission" }).count()) === 0 &&
         (await statusWorks(d)),
     );

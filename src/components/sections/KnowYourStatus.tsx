@@ -37,14 +37,14 @@ export function KnowYourStatus() {
         onSubmit={(e) => void check(e)}
         noValidate
         role="search"
-        aria-label="Know Your Status"
+        aria-label="Know Your Payment Status"
         className="flex flex-col gap-1.5 sm:h-11 sm:flex-row sm:items-center sm:rounded-full sm:border sm:border-emerald-400/25 sm:bg-emerald-950/40 sm:pl-4 sm:focus-within:border-emerald-300/60"
       >
         <label
           htmlFor="status-team-id"
           className="shrink-0 text-center text-[13px] font-medium text-emerald-200"
         >
-          Know Your Status
+          Know Your Payment Status
         </label>
         {/* On a phone only the field and button share the rounded box. */}
         <div className="flex h-11 min-w-0 items-center rounded-full border border-emerald-400/25 bg-emerald-950/40 pl-1.5 focus-within:border-emerald-300/60 sm:h-full sm:flex-1 sm:border-0 sm:bg-transparent sm:pl-0">
