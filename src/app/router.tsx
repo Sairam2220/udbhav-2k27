@@ -24,9 +24,6 @@ const firstYearProblemStatementDetailPage = async () => ({
   Component: (await import("@/pages/FirstYearProblemStatementDetailPage"))
     .FirstYearProblemStatementDetailPage,
 });
-const teamPage = async () => ({
-  Component: (await import("@/pages/TeamPage")).TeamPage,
-});
 const registerPage = async () => ({
   Component: (await import("@/pages/RegisterPage")).RegisterPage,
 });
@@ -118,7 +115,6 @@ export const router = createBrowserRouter([
         path: ROUTES.FIRST_YEAR_PS_DETAIL,
         lazy: firstYearProblemStatementDetailPage,
       },
-      { path: ROUTES.TEAM, lazy: teamPage },
       { path: ROUTES.REGISTER, lazy: registerPage },
       { path: ROUTES.ROUND_2, lazy: round2Page },
       { path: ROUTES.SAMPLE_PPT, lazy: samplePptPage },

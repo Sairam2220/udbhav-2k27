@@ -10,7 +10,7 @@ export function RootLayout() {
   const { pathname } = useLocation();
 
   return (
-    <div className="isolate flex min-h-screen w-full flex-col text-sage-bright">
+    <div className="public-shell isolate flex min-h-screen w-full flex-col text-sage-bright">
       {/* Shared emerald atmosphere behind every public page. */}
       <div className="site-atmosphere" aria-hidden="true">
         {pathname === ROUTES.REGISTER && (

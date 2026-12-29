@@ -70,11 +70,11 @@ export function FirstYearPage() {
       {/* Header Banner — dark emerald atmosphere, consistent with the site */}
       <section className="relative overflow-hidden pt-8 pb-12 sm:pt-10 sm:pb-14">
         <div
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_66%_56%_at_78%_14%,rgba(36,110,76,0.4),rgba(8,44,28,0.2)_52%,transparent_80%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_66%_56%_at_78%_14%,rgba(36,110,76,0.16),rgba(8,44,28,0.1)_52%,transparent_80%)]"
           aria-hidden="true"
         />
         <div
-          className="animate-aurora pointer-events-none absolute -top-24 -left-16 h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(52,211,153,0.18),transparent_70%)] blur-[80px]"
+          className="animate-aurora pointer-events-none absolute -top-24 -left-16 h-[26rem] w-[26rem] rounded-full bg-[radial-gradient(circle,rgba(52,211,153,0.06),transparent_70%)] blur-[80px]"
           aria-hidden="true"
         />
         <div

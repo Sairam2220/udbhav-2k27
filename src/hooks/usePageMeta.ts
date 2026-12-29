@@ -27,8 +27,6 @@ function metaFor(pathname: string): { title: string; description: string } {
       const track = findDomain("first-year")!;
       return page(track.name, track.description);
     }
-    case ROUTES.TEAM:
-      return page("Our Team");
     case ROUTES.REGISTER:
       return page(
         "Register",

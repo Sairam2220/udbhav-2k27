@@ -5,7 +5,6 @@ export const ROUTES = {
   PROBLEM_STATEMENT_DETAIL: "/problem-statements/:psId",
   FIRST_YEAR: "/first-year",
   FIRST_YEAR_PS_DETAIL: "/first-year/:psId",
-  TEAM: "/team",
   REGISTER: "/register",
   /** Section of the homepage. */
   IMPORTANT_DATES: "/#important-dates",

@@ -92,5 +92,4 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { label: "Home", to: ROUTES.HOME },
   { label: "Problem Statements", to: ROUTES.DOMAINS },
   { label: "Important Dates", to: ROUTES.IMPORTANT_DATES },
-  { label: "Our Team", to: ROUTES.TEAM },
 ] as const;

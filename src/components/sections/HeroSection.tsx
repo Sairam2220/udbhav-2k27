@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import udbhavCharacter from "@/assets/udbhav-character.webp";
 import countdownCharacter from "@/assets/udbhav-countdown-character.webp";
 import { EventCountdown } from "@/components/sections/EventCountdown";
@@ -257,14 +257,14 @@ export function HeroSection() {
             })}
           </nav>
 
-          {/* Left-side instruction pointing at the orbiting domains */}
-          <div className="hero-instruction pointer-events-none absolute top-[8%] left-0 z-30 hidden w-[11rem] lg:block lg:w-[13.5rem]">
+          {/* Instruction below the countdown character, pointing at the domains */}
+          <div className="hero-instruction pointer-events-none absolute top-[13rem] -right-4 z-30 hidden w-[8.75rem] lg:block xl:right-0 xl:w-[13.5rem]">
             <div className="animate-instruction-in flex items-start gap-2.5 rounded-2xl border border-emerald-400/30 bg-[#03120c]/78 p-3.5 shadow-[0_0_34px_-12px_rgba(52,211,153,0.85)] backdrop-blur-md lg:p-4">
               <span
                 aria-hidden="true"
                 className="animate-arrow-point-left mt-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-300/45 bg-emerald-500/10 text-emerald-200"
               >
-                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+                <ArrowLeft className="h-4 w-4" strokeWidth={2} />
               </span>
               <p className="text-[12px] leading-snug font-medium text-emerald-100 lg:text-[13px]">
                 Click on a domain to view its problem statements.

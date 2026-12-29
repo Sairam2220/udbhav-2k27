@@ -1521,28 +1521,38 @@ body:has(.admin-scope) {
   z-index: -1;
   overflow: hidden;
   background:
-    linear-gradient(rgba(4, 24, 17, 0.6), rgba(4, 24, 17, 0.6)),
-    #0b2c21 url("/images/atmosphere-section.webp") center / cover;
+    linear-gradient(rgba(4, 22, 16, 0.84), rgba(4, 22, 16, 0.84)),
+    #061d15 url("/images/atmosphere-section.webp") center / cover;
 }
 
-/* Light smoke over the forest-green texture: ambient, never an overlay */
+/* Faint, muted smoke that keeps to the edges: the middle, where headings,
+   text and cards sit, stays clear. */
 .site-atmosphere::before,
+.site-atmosphere::after,
 .hero-atmosphere::before {
   content: "";
   position: absolute;
   inset: 0;
   background: url("/images/smoke-site.webp") center / cover;
-  mix-blend-mode: screen;
-  opacity: 0.2;
+  filter: saturate(0.55) brightness(0.75);
+  opacity: 0.16;
+  -webkit-mask-image: radial-gradient(
+    ellipse 62% 70% at 50% 50%,
+    transparent 55%,
+    #000 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 62% 70% at 50% 50%,
+    transparent 55%,
+    #000 100%
+  );
 }
 
-/* A thin veil of smoke drifting slowly across every page */
+/* A barely visible veil drifting slowly along the edges */
 .site-atmosphere::after {
-  content: "";
-  position: absolute;
   inset: -12%;
   background: url("/images/smoke-drift.webp") center / cover no-repeat;
-  opacity: 0.1;
+  opacity: 0.07;
   animation: smoke-drift 48s ease-in-out infinite alternate;
 }
 
@@ -1561,12 +1571,41 @@ body:has(.admin-scope) {
   }
 }
 
+/* Keep page content clear of the horizontal tabs fixed to the left edge */
+@media (min-width: 1024px) {
+  .public-shell {
+    --tab-gutter: 7.5rem;
+    --container: 80rem;
+  }
+  .public-shell .mx-auto:is(.max-w-7xl, .max-w-6xl, .max-w-5xl, .max-w-4xl) {
+    padding-inline: max(
+      2.5rem,
+      var(--tab-gutter) - max(0px, (100vw - var(--container)) / 2)
+    );
+  }
+  .public-shell .mx-auto.max-w-6xl {
+    --container: 72rem;
+  }
+  .public-shell .mx-auto.max-w-5xl {
+    --container: 64rem;
+  }
+  .public-shell .mx-auto.max-w-4xl {
+    --container: 56rem;
+  }
+}
+
+@media (min-width: 96rem) {
+  .public-shell {
+    --tab-gutter: 10.5rem;
+  }
+}
+
 .hero-atmosphere {
   position: absolute;
   inset: 0;
   isolation: isolate;
   background:
-    linear-gradient(rgba(4, 24, 17, 0.6), rgba(4, 24, 17, 0.6)),
+    linear-gradient(rgba(4, 22, 16, 0.8), rgba(4, 22, 16, 0.8)),
     url("/images/atmosphere-hero.webp") center top / cover;
   -webkit-mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
   mask-image: linear-gradient(180deg, #000 78%, transparent 100%);
@@ -1643,7 +1682,7 @@ body:has(.admin-scope) {
   background:
     radial-gradient(
       ellipse 60% 55% at 50% 42%,
-      rgba(52, 211, 153, 0.07),
+      rgba(52, 211, 153, 0.04),
       transparent 75%
     ),
     rgba(3, 20, 13, 0.4);
@@ -1653,7 +1692,7 @@ body:has(.admin-scope) {
   background:
     radial-gradient(
       ellipse 46% 52% at 50% 44%,
-      rgba(74, 222, 128, 0.12),
+      rgba(74, 222, 128, 0.05),
       transparent 74%
     ),
     rgba(3, 20, 13, 0.2);

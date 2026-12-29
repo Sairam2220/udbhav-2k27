@@ -3,15 +3,17 @@ import { Search, SearchX } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { EVENT_DOMAINS } from "@/data/heroDomains";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { DomainCards } from "@/components/ui/DomainCards";
 import { ProblemStatementList } from "@/components/ui/ProblemStatementList";
 import { domainStyleVars } from "@/lib/domainTheme";
 
 const ALL = "all";
 
 /**
- * Problem Statements — one full section per domain, in order. Each section
- * opens with the domain image and lists all of its statements as plain rows
- * before the next domain starts. Search and the domain filter narrow the rows.
+ * Problem Statements — the five domains first, as cards, then one full section
+ * per domain listing its statements one after the other. A card jumps to its
+ * domain's section. Search and the domain filter narrow the rows, and hide the
+ * cards so the matches come straight after the search field.
  */
 export function DomainsPage() {
   const [query, setQuery] = useState("");
@@ -50,8 +52,8 @@ export function DomainsPage() {
             Problem Statements
           </h1>
           <p className="mt-3 max-w-2xl text-base leading-relaxed text-sage-bright/90 sm:text-lg">
-            Five domains, listed one after the other. Open any problem statement
-            to read its full description.
+            Choose a domain to jump to its problem statements, or scroll through
+            all five one after the other.
           </p>
 
           <div className="relative mt-7 max-w-md">
@@ -100,6 +102,16 @@ export function DomainsPage() {
           </p>
         </div>
       </section>
+
+      {!isFiltered && (
+        <section aria-label="Domains" className="relative pb-20 sm:pb-24">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+            <DomainCards
+              linkTo={(domain) => `${ROUTES.DOMAINS}#domain-${domain.id}`}
+            />
+          </div>
+        </section>
+      )}
 
       {sections.length === 0 ? (
         <div className="mx-auto flex max-w-xl flex-1 flex-col items-center px-5 pt-6 pb-24 text-center">
