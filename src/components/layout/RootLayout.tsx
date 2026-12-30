@@ -1,20 +1,66 @@
+import { useEffect, useState } from "react";
 import { usePageMeta } from "@/hooks/usePageMeta";
 import { Outlet, useLocation } from "react-router-dom";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { LeftRegisterButton } from "@/components/ui/FloatingRegisterButton";
+import { EnhancedBackground } from "@/components/ui/EnhancedBackground";
+import { DoomBackground } from "@/components/background/DoomBackground";
 import { ROUTES } from "@/constants/routes";
 
 export function RootLayout() {
   usePageMeta();
   const { pathname } = useLocation();
+  const [portalReveal, setPortalReveal] = useState(false);
+
+  useEffect(() => {
+    let fromPortal = false;
+    try {
+      fromPortal = sessionStorage.getItem("udbhav-portal-entry") === "1";
+      if (fromPortal) sessionStorage.removeItem("udbhav-portal-entry");
+    } catch {
+      return;
+    }
+    if (!fromPortal) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setPortalReveal(true);
+    const timer = window.setTimeout(() => setPortalReveal(false), 620);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const isRegistrationForm =
+    pathname === ROUTES.REGISTER || pathname === ROUTES.ROUND_2;
+  const isDomainOrPsPage =
+    pathname === ROUTES.DOMAINS ||
+    pathname.startsWith(`${ROUTES.DOMAINS}/`) ||
+    pathname.startsWith("/problem-statements/") ||
+    pathname === ROUTES.FIRST_YEAR ||
+    pathname.startsWith(`${ROUTES.FIRST_YEAR}/`);
 
   return (
     <div className="public-shell isolate flex min-h-screen w-full flex-col text-sage-bright">
-      {/* Shared emerald atmosphere behind every public page. */}
+      {/* Shared enhanced background on Home/other pages; sanctum behind registration forms; aether behind domains & problem statements. */}
       <div className="site-atmosphere" aria-hidden="true">
-        {pathname === ROUTES.REGISTER && (
-          <div className="registration-backdrop" />
+        {isRegistrationForm ? (
+          <>
+            <DoomBackground
+              variant="sanctum"
+              intensity={0.68}
+              lightX={0.5}
+              className="fixed inset-0"
+            />
+            <div className="pointer-events-none fixed inset-0 bg-[#020a06]/28" />
+          </>
+        ) : isDomainOrPsPage ? (
+          <>
+            <DoomBackground
+              variant="aether"
+              intensity={0.78}
+              className="fixed inset-0"
+            />
+            <div className="pointer-events-none fixed inset-0 bg-[#020a06]/22" />
+          </>
+        ) : (
+          <EnhancedBackground />
         )}
       </div>
       <a
@@ -33,6 +79,7 @@ export function RootLayout() {
         </div>
       </main>
       <Footer />
+      {portalReveal && <div className="portal-arrival" aria-hidden="true" />}
     </div>
   );
 }

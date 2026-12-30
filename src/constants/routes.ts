@@ -1,5 +1,5 @@
 export const ROUTES = {
-  HOME: "/",
+  HOME: "/home",
   DOMAINS: "/domains",
   DOMAIN_DETAIL: "/domains/:domainId",
   PROBLEM_STATEMENT_DETAIL: "/problem-statements/:psId",

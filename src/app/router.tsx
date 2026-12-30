@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation, createBrowserRouter, Outlet } from "react-router-dom";
 import { RootLayout } from "@/components/layout/RootLayout";
 import { ROUTES } from "@/constants/routes";
+import { DoomSealLoader } from "@/components/ui/DoomSealLoader";
 import { HomePage } from "@/pages/HomePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
@@ -94,14 +95,34 @@ function ScrollToTop() {
   return null;
 }
 
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-4 text-sm text-sage-muted">
+      <DoomSealLoader size={120} label="Loading page" />
+      <span>Loading…</span>
+    </div>
+  );
+}
+
+/** Performs a full-page redirect from "/" to the static intro landing page. */
+function IntroRedirect() {
+  useEffect(() => {
+    window.location.replace("/intro/index.html");
+  }, []);
+  return null;
+}
+
 /**
  * Route groups:
+ *  - Root ("/") redirects to the static intro landing page (/intro/index.html)
  *  - Public site (RootLayout: navbar, footer, register pill)
  *  - Admin console (/admin, /admin/login) — full-screen, independent chrome
  *  - Lab Lead / Tech Lead (/task_adder, /task_adder/login) — independent chrome
  *  - Payment Verifier (/verifier, /verifier/login) — independent chrome
  */
 export const router = createBrowserRouter([
+  { path: "/", element: <IntroRedirect /> },
+
   /* ---------- Admin console (independent of the public site) ---------- */
   {
     element: (
@@ -123,6 +144,7 @@ export const router = createBrowserRouter([
 
   /* ---------- Public website ---------- */
   {
+    HydrateFallback: RouteLoadingFallback,
     element: (
       <>
         <ScrollToTop />

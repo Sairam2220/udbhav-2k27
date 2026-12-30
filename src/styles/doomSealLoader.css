@@ -1,0 +1,379 @@
+/* ============================================================
+   Assembling Stained Glass Seal Loader
+   Adapted from src/assets/doom-seal-loader (1).html
+   From Uiverse.io by elijahgummer — MIT License
+   Scoped under .doom-seal-loader and dsl-* keyframes so it never
+   collides with the orbiting .doom-seal domain frames.
+   ============================================================ */
+.doom-seal-loader-frame {
+  position: relative;
+  display: inline-block;
+  width: var(--dsl-size, 112px);
+  height: var(--dsl-size, 112px);
+  flex-shrink: 0;
+}
+
+.doom-seal-loader-scaler {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 202px;
+  height: 202px;
+  transform: translate(-50%, -50%) scale(calc(var(--dsl-size, 112px) / 202px));
+}
+
+.doom-seal-loader {
+  --dsl-glow: #7dff99;
+  --dsl-iron: #46554d;
+  --dsl-speed: 0.9;
+  --dsl-cycle: calc(2.4s * var(--dsl-speed));
+  position: relative;
+  width: 202px;
+  height: 202px;
+  perspective: 1000px;
+}
+
+.doom-seal-loader *,
+.doom-seal-loader *::before,
+.doom-seal-loader *::after {
+  box-sizing: border-box;
+}
+
+.doom-seal-loader *::before,
+.doom-seal-loader *::after {
+  content: "";
+  position: absolute;
+}
+
+.doom-seal-loader__wrap {
+  position: relative;
+  width: 202px;
+  height: 202px;
+}
+
+/* iron outer rim: spins the whole seal */
+.doom-seal-loader__c1 {
+  position: relative;
+  width: 202px;
+  height: 202px;
+  border: 7px solid transparent;
+  border-radius: 50%;
+  animation: dsl-spin calc(3s * var(--dsl-speed)) linear infinite;
+}
+
+/* every flying piece: apart, locked, apart */
+.doom-seal-loader i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: dsl-assemble var(--dsl-cycle) cubic-bezier(0.2, 0.8, 0.2, 1)
+    infinite backwards;
+  animation-delay: calc(var(--layer) + var(--k) * 0.03s * var(--dsl-speed));
+}
+
+/* rim: four iron arcs */
+.doom-seal-loader__c1 > i {
+  --layer: 0s;
+  --turn: calc(var(--k) * 90deg);
+  --far: -55px;
+  inset: -7px;
+  border: 7px solid transparent;
+  border-top-color: var(--dsl-iron);
+  border-radius: 50%;
+  filter: drop-shadow(0 0 4px var(--dsl-glow));
+}
+
+.doom-seal-loader__c1 > i::after {
+  inset: -7px;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-101 -101 202 202'><g stroke='%2303150b' stroke-width='1.6' stroke-linejoin='round'><circle cx='19.1' cy='-96.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='54.4' cy='-81.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='81.5' cy='-54.4' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='96.1' cy='-19.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='96.1' cy='19.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='81.5' cy='54.4' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='54.4' cy='81.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='19.1' cy='96.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-19.1' cy='96.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-54.4' cy='81.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-81.5' cy='54.4' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-96.1' cy='19.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-96.1' cy='-19.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-81.5' cy='-54.4' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-54.4' cy='-81.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-19.1' cy='-96.1' r='2.3' fill='%23b7c4bd' stroke-width='.8'/></g></svg>")
+    center / 100% 100%;
+  clip-path: polygon(
+    50% 50%,
+    -14.08% -13.19%,
+    50% -40%,
+    114.08% -13.19%
+  );
+}
+
+.doom-seal-loader__c2,
+.doom-seal-loader__c3,
+.doom-seal-loader__rect1,
+.doom-seal-loader__c4,
+.doom-seal-loader__c5,
+.doom-seal-loader__c6 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotateX(10deg) rotateY(10deg);
+}
+
+.doom-seal-loader__c2 {
+  width: 188px;
+  height: 188px;
+  border: 1px dashed var(--dsl-glow);
+}
+
+.doom-seal-loader__c3 {
+  width: 182px;
+  height: 182px;
+  border: 1px solid var(--dsl-glow);
+}
+
+/* stained-glass ring: six wedges */
+.doom-seal-loader__glass {
+  position: absolute;
+  inset: 0;
+  animation: dsl-spin calc(2s * var(--dsl-speed)) linear infinite reverse;
+}
+
+.doom-seal-loader__glass i {
+  --layer: calc(0.1s * var(--dsl-speed));
+  --turn: calc(var(--k) * 60deg);
+  --far: -70px;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-90 -90 180 180'><g stroke='%2303150b' stroke-width='1.6' stroke-linejoin='round'><defs><g id='w'><path d='M-16.0,-59.9L-23.0,-86.0A89 89 0 0 1 0.0,-89.0L0.0,-87.0Q-15.6,-80.5 -14.1,-72.6L-12.0,-61.8Z' fill='%236d3bb8' fill-opacity='0.55'/><path d='M16.0,-59.9L23.0,-86.0A89 89 0 0 0 0.0,-89.0L0.0,-87.0Q15.6,-80.5 14.1,-72.6L12.0,-61.8Z' fill='%230b5c38' fill-opacity='0.8'/><path d='M-12.0,-61.8L-14.1,-72.6Q-15.6,-80.5 0.0,-87.0Q15.6,-80.5 14.1,-72.6L12.0,-61.8Z' fill='%2313a35a' fill-opacity='0.6'/><path d='M0.0,-64.0L-8.9,-72.5L0.0,-84.0L8.9,-72.5Z' fill='%237dff99' fill-opacity='0.7'/><path d='M0.0,-63.0L0.0,-87.0M-13.9,-71.7L13.9,-71.7' fill='none'/></g></defs><use href='%23w' transform='rotate(0)'/><use href='%23w' transform='rotate(30)'/><use href='%23w' transform='rotate(60)'/><use href='%23w' transform='rotate(90)'/><use href='%23w' transform='rotate(120)'/><use href='%23w' transform='rotate(150)'/><use href='%23w' transform='rotate(180)'/><use href='%23w' transform='rotate(210)'/><use href='%23w' transform='rotate(240)'/><use href='%23w' transform='rotate(270)'/><use href='%23w' transform='rotate(300)'/><use href='%23w' transform='rotate(330)'/></g></svg>")
+    center / 100% 100%;
+  clip-path: polygon(50% 50%, 4.46% -27.63%, 50% -40%, 95.54% -27.63%);
+}
+
+.doom-seal-loader__rect1 {
+  width: 120px;
+  height: 120px;
+  border: 1px dotted var(--dsl-glow);
+  border-radius: 0;
+}
+
+.doom-seal-loader__c4 {
+  width: 122px;
+  height: 122px;
+  border: 2px solid var(--dsl-iron);
+  box-shadow: 0 0 8px var(--dsl-glow);
+}
+
+/* glass star */
+.doom-seal-loader__rect2,
+.doom-seal-loader__rect3 {
+  width: 80px;
+  height: 80px;
+  border: 1px solid var(--dsl-glow);
+}
+
+.doom-seal-loader__rect2 {
+  position: relative;
+  margin: 19px auto 0;
+  animation:
+    dsl-spin-back calc(1.6s * var(--dsl-speed)) linear infinite,
+    dsl-edge var(--dsl-cycle) infinite backwards;
+}
+
+.doom-seal-loader__rect3 {
+  position: absolute;
+  inset: -1px;
+  transform: rotate(135deg);
+}
+
+/* star: eight points */
+.doom-seal-loader__star {
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 114px;
+  height: 114px;
+  filter: drop-shadow(0 0 5px var(--dsl-glow));
+}
+
+.doom-seal-loader__star i {
+  --layer: calc(0.2s * var(--dsl-speed));
+  --turn: calc(var(--k) * 45deg);
+  --far: -60px;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-57 -57 114 114'><g stroke='%2303150b' stroke-width='1.6' stroke-linejoin='round'><defs><g id='r'><path d='M0,0L-16.6,-40.0L0.0,-56.0Z' fill='%237dff99' fill-opacity='0.95'/><path d='M0,0L0.0,-56.0L16.6,-40.0Z' fill='%230b5c38' fill-opacity='0.95'/></g><g id='g'><path d='M11.9,-28.6L16.6,-40.0L21.2,-30.3L13.9,-23.1Z' fill='%236d3bb8' fill-opacity='0.9'/></g></defs><use href='%23r' transform='rotate(0)'/><use href='%23r' transform='rotate(45)'/><use href='%23r' transform='rotate(90)'/><use href='%23r' transform='rotate(135)'/><use href='%23r' transform='rotate(180)'/><use href='%23r' transform='rotate(225)'/><use href='%23r' transform='rotate(270)'/><use href='%23r' transform='rotate(315)'/><use href='%23g' transform='rotate(0)'/><use href='%23g' transform='rotate(45)'/><use href='%23g' transform='rotate(90)'/><use href='%23g' transform='rotate(135)'/><use href='%23g' transform='rotate(180)'/><use href='%23g' transform='rotate(225)'/><use href='%23g' transform='rotate(270)'/><use href='%23g' transform='rotate(315)'/></g></svg>")
+    center / 100% 100%;
+  clip-path: polygon(50% 50%, 14.98% -32.91%, 50% -40%, 85.02% -32.91%);
+}
+
+/* central rose window drops in last */
+.doom-seal-loader__rect1 > .doom-seal-loader__c5,
+.doom-seal-loader__rect1 > .doom-seal-loader__c6 {
+  transform: rotateX(10deg) rotateY(10deg);
+}
+
+.doom-seal-loader__c5 {
+  margin: -32px 0 0 -32px;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--dsl-iron);
+  animation: dsl-drop var(--dsl-cycle) calc(0.25s * var(--dsl-speed)) infinite
+    backwards;
+}
+
+.doom-seal-loader__c6 {
+  margin: -26px 0 0 -26px;
+  width: 52px;
+  height: 52px;
+  border: 3px solid var(--dsl-iron);
+  animation: dsl-drop var(--dsl-cycle) calc(0.3s * var(--dsl-speed)) infinite
+    backwards;
+}
+
+.doom-seal-loader__c6::before {
+  inset: -1px;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-25 -25 50 50'><g stroke='%2303150b' stroke-width='1.6' stroke-linejoin='round'><circle r='24' fill='%230b5c38'/><defs><path id='a' d='M0,-5Q-10,-13 0,-23Q10,-13 0,-5Z'/></defs><use href='%23a' fill='%237dff99' transform='rotate(0)'/><use href='%23a' fill='%2313a35a' transform='rotate(45)'/><use href='%23a' fill='%237dff99' transform='rotate(90)'/><use href='%23a' fill='%2313a35a' transform='rotate(135)'/><use href='%23a' fill='%237dff99' transform='rotate(180)'/><use href='%23a' fill='%2313a35a' transform='rotate(225)'/><use href='%23a' fill='%237dff99' transform='rotate(270)'/><use href='%23a' fill='%2313a35a' transform='rotate(315)'/><circle r='6' fill='%236d3bb8'/><circle r='2' fill='%237dff99'/></g></svg>")
+    center / 100% 100%;
+  animation: dsl-spin calc(1.2s * var(--dsl-speed)) linear infinite;
+}
+
+/* outlines and shock wave */
+.doom-seal-loader__c2,
+.doom-seal-loader__c3,
+.doom-seal-loader__rect1,
+.doom-seal-loader__c4,
+.doom-seal-loader__rect2,
+.doom-seal-loader__rect3 {
+  --line: var(--dsl-glow);
+  animation: dsl-line var(--dsl-cycle) infinite backwards;
+}
+
+.doom-seal-loader__c4 {
+  --line: var(--dsl-iron);
+}
+
+.doom-seal-loader__rect1,
+.doom-seal-loader__rect3 {
+  animation-name: dsl-edge;
+}
+
+.doom-seal-loader__rect2 {
+  animation:
+    dsl-spin-back calc(1.6s * var(--dsl-speed)) linear infinite,
+    dsl-edge var(--dsl-cycle) infinite backwards;
+}
+
+.doom-seal-loader__flash {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 190px;
+  height: 190px;
+  border: 3px solid var(--dsl-glow);
+  border-radius: 50%;
+  box-shadow:
+    0 0 25px var(--dsl-glow),
+    inset 0 0 25px var(--dsl-glow);
+  opacity: 0;
+  pointer-events: none;
+  animation: dsl-flash var(--dsl-cycle) ease-out infinite;
+}
+
+@keyframes dsl-spin {
+  from {
+    transform: rotate(-360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes dsl-spin-back {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes dsl-assemble {
+  0%,
+  100% {
+    opacity: 0;
+    transform: rotate(var(--turn)) translateY(var(--far)) rotate(35deg)
+      scale(0.6);
+  }
+  30% {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateY(4px) rotate(0deg) scale(1);
+  }
+  36%,
+  80% {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateY(0px) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes dsl-drop {
+  0%,
+  12%,
+  100% {
+    opacity: 0;
+    scale: 3;
+    rotate: -180deg;
+  }
+  36%,
+  80% {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+@keyframes dsl-line {
+  0%,
+  12%,
+  100% {
+    border-color: transparent;
+    box-shadow: 0 0 0 transparent;
+  }
+  46% {
+    border-color: var(--dsl-glow);
+    box-shadow: 0 0 22px var(--dsl-glow);
+  }
+  60%,
+  80% {
+    border-color: var(--line);
+    box-shadow: 0 0 0 transparent;
+  }
+}
+
+@keyframes dsl-edge {
+  0%,
+  12%,
+  100% {
+    border-color: transparent;
+  }
+  36%,
+  80% {
+    border-color: var(--line);
+  }
+}
+
+@keyframes dsl-flash {
+  0%,
+  44% {
+    opacity: 0;
+    scale: 0.2;
+  }
+  48% {
+    opacity: 1;
+    scale: 0.6;
+  }
+  64%,
+  100% {
+    opacity: 0;
+    scale: 1.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doom-seal-loader *,
+  .doom-seal-loader *::before,
+  .doom-seal-loader *::after {
+    animation: none !important;
+  }
+  .doom-seal-loader i,
+  .doom-seal-loader__c5,
+  .doom-seal-loader__c6 {
+    opacity: 1;
+    transform: rotate(var(--turn, 0deg));
+  }
+}

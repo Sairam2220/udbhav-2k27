@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 @theme {
   --font-sans:
@@ -1370,14 +1370,14 @@ body:has(.admin-scope) {
   /* Icons sit on a circle that comfortably clears the character's body. */
   --orbit-radius: min(10rem, calc(50vw - 3.75rem));
   --orbit-diameter: calc(var(--orbit-radius) * 2);
-  /* Room for the icon circle + its label on both sides of the orbit. */
-  --orbit-pad: 3.25rem;
+  /* Room for the spinning seal + its label on both sides of the orbit. */
+  --orbit-pad: 3.5rem;
   --orbit-duration: 42s;
   /* Centred on the stage (same axis as the UDBHAV 2K27 title). */
   --orbit-cx: 50%;
   --orbit-cy: 50%;
-  /* Stage height always contains the full orbit circle (+ icon+label room), so
-     the icons can never overlap the title above or the CTA below. */
+  /* Stage height always contains the full orbit circle (+ seal+label room), so
+     the seals can never overlap the title above or the CTA below. */
   height: calc(var(--orbit-diameter) + var(--orbit-pad) * 2);
 }
 
@@ -1385,6 +1385,7 @@ body:has(.admin-scope) {
   .hero-orbit-stage {
     --char-w: 17.5rem;
     --orbit-radius: calc(var(--char-w) * 0.88);
+    --orbit-pad: 4.25rem;
   }
 }
 
@@ -1392,7 +1393,7 @@ body:has(.admin-scope) {
   .hero-orbit-stage {
     --char-w: 22rem;
     --orbit-radius: calc(var(--char-w) * 0.8);
-    --orbit-pad: 3.5rem;
+    --orbit-pad: 4.75rem;
     --orbit-duration: 46s;
   }
 }
@@ -1400,6 +1401,7 @@ body:has(.admin-scope) {
 @media (min-width: 1280px) {
   .hero-orbit-stage {
     --char-w: 23.5rem;
+    --orbit-pad: 5.25rem;
     --orbit-duration: 50s;
   }
 }
@@ -1564,72 +1566,7 @@ body:has(.admin-scope) {
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: #0b2a21 url("/images/doom-citadel.webp") center bottom / cover;
-}
-
-/* The registration artwork has its own setting, so it gets the open storm */
-.site-atmosphere:has(.registration-backdrop) {
-  background-image: url("/images/doom-storm.webp");
-}
-
-/* Near rocks floating at the screen edges, clear of the content */
-.site-atmosphere::before {
-  content: "";
-  position: absolute;
-  inset: -2%;
-  background: url("/images/doom-rocks.webp") center / 100% 100% no-repeat;
-  animation: rocks-float 26s ease-in-out infinite alternate;
-}
-
-/* A faint veil of smoke drifting through the scene */
-.site-atmosphere::after {
-  content: "";
-  position: absolute;
-  inset: -12%;
-  background: url("/images/smoke-drift.webp") center / cover no-repeat;
-  opacity: 0.1;
-  animation: smoke-drift 48s ease-in-out infinite alternate;
-}
-
-@keyframes rocks-float {
-  from {
-    transform: translate3d(0, 0.9%, 0);
-  }
-  to {
-    transform: translate3d(0, -0.9%, 0);
-  }
-}
-
-@keyframes smoke-drift {
-  from {
-    transform: translate3d(-4%, 3%, 0) scale(1);
-  }
-  to {
-    transform: translate3d(4%, -4%, 0) scale(1.1);
-  }
-}
-
-@media (max-width: 1023px) {
-  /* Narrow screens have no room beside the content for the near rocks */
-  .site-atmosphere::before {
-    display: none;
-  }
-}
-
-@media (max-aspect-ratio: 1/1) {
-  .site-atmosphere {
-    background-image: url("/images/doom-citadel-mobile.webp");
-  }
-  .site-atmosphere:has(.registration-backdrop) {
-    background-image: url("/images/doom-storm-mobile.webp");
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .site-atmosphere::before,
-  .site-atmosphere::after {
-    animation: none;
-  }
+  background: #020604;
 }
 
 /* Keep page content clear of the horizontal tabs fixed to the left edge */
@@ -1738,6 +1675,33 @@ body:has(.admin-scope) {
   background: rgba(3, 20, 13, 0.32);
 }
 
+/* Smooth arrival veil when entering /home from the landing page portal button */
+.portal-arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      rgba(45, 245, 138, 0.16) 0%,
+      rgba(2, 6, 4, 0.94) 55%,
+      #020604 100%
+    ),
+    #020604;
+  animation: portal-arrival-fade 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity;
+}
+
+@keyframes portal-arrival-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 .surface-journey {
   background:
     radial-gradient(
@@ -1818,21 +1782,29 @@ body:has(.admin-scope) {
   height: auto;
   pointer-events: none;
   user-select: none;
-  /* Dissolve into the atmosphere before the screen edge, so the figure is
-     never cut off in a hard line. --screen-edge is where the right side of the
-     screen falls inside the image. */
+  /* Dissolve into the atmosphere at both the right screen edge and bottom edge,
+     and color-grade to match the dark olive-emerald Gothic background. */
   --screen-edge: calc(100% - 1.5rem);
   --edge-fade: 5rem;
-  -webkit-mask-image: linear-gradient(
-    90deg,
-    #000 calc(var(--screen-edge) - var(--edge-fade)),
-    transparent var(--screen-edge)
-  );
-  mask-image: linear-gradient(
-    90deg,
-    #000 calc(var(--screen-edge) - var(--edge-fade)),
-    transparent var(--screen-edge)
-  );
+  opacity: 0.9;
+  filter: brightness(0.76) contrast(1.06) saturate(0.68) hue-rotate(-14deg)
+    drop-shadow(0 18px 36px rgba(0, 4, 2, 0.85));
+  -webkit-mask-image:
+    linear-gradient(
+      90deg,
+      #000 calc(var(--screen-edge) - var(--edge-fade)),
+      transparent var(--screen-edge)
+    ),
+    linear-gradient(180deg, #000 68%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(
+      90deg,
+      #000 calc(var(--screen-edge) - var(--edge-fade)),
+      transparent var(--screen-edge)
+    ),
+    linear-gradient(180deg, #000 68%, transparent 100%);
+  mask-composite: intersect;
 }
 
 /* The title and the countdown fill the first screen below the navbar. The gap
@@ -1846,7 +1818,7 @@ body:has(.admin-scope) {
   margin-top: auto;
 }
 .hero-countdown {
-  margin-block: clamp(3rem, 12svh, 8rem) 1.5rem;
+  margin-block: clamp(1.75rem, 6svh, 4.5rem) 0.75rem;
 }
 
 /* Phones have no room beside the countdown, so the figure stands below it. */

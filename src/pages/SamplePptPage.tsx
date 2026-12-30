@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
+import { DoomSealLoader } from "@/components/ui/DoomSealLoader";
 import { EnergySparks } from "@/components/ui/EnergyField";
 import {
   publicContentApi,
@@ -106,12 +107,9 @@ export function SamplePptPage() {
           />
 
           {loading ? (
-            <div className="mt-16 flex items-center justify-center gap-2 text-sm text-sage-muted">
-              <LoaderCircle
-                className="h-5 w-5 animate-spin text-emerald-300"
-                aria-hidden="true"
-              />
-              Loading…
+            <div className="mt-16 flex flex-col items-center justify-center gap-4 text-sm text-sage-muted">
+              <DoomSealLoader size={112} label="Loading sample PPT" />
+              <span>Loading…</span>
             </div>
           ) : error ? (
             <div className="surface-card mt-10 rounded-3xl p-8 text-center">

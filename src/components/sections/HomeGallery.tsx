@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Maximize2 } from "lucide-react";
 import { GALLERY_PHOTOS, GROUP_PHOTO, type GalleryPhoto } from "@/data/gallery";
 import { GalleryLightbox } from "@/components/ui/GalleryLightbox";
+import { MomentsFan } from "@/components/ui/MomentsFan";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useReveal } from "@/hooks/useReveal";
 
@@ -32,21 +33,13 @@ export function HomeGallery() {
           align="center"
         />
 
-        <div className="mt-12 grid grid-cols-1 gap-5 sm:mt-14 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-          {GALLERY_PHOTOS.map((photo, index) => (
-            <PhotoCard
-              key={photo.id}
-              photo={photo}
-              className="aspect-[16/10]"
-              sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw"
-              onOpen={() => setLightboxIndex(index)}
-            />
-          ))}
+        <div className="mt-10 sm:mt-12">
+          <MomentsFan photos={GALLERY_PHOTOS} onOpen={setLightboxIndex} />
         </div>
 
         <PhotoCard
           photo={GROUP_PHOTO}
-          className="mt-5 aspect-[16/9] lg:mt-6 lg:aspect-[16/7]"
+          className="mt-8 aspect-[16/9] lg:mt-10 lg:aspect-[16/7]"
           sizes="(min-width: 1280px) 1200px, 100vw"
           onOpen={() => setLightboxIndex(GALLERY_PHOTOS.length)}
         />

@@ -1,7 +1,7 @@
 import { FileText, Rocket } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
-import { ActionLink } from "@/components/ui/ActionLink";
+import { MagicButton } from "@/components/ui/MagicButton";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useReveal } from "@/hooks/useReveal";
 
@@ -62,10 +62,10 @@ export function HomeJourney() {
         </ol>
 
         <div className="mt-14 flex justify-center">
-          <ActionLink
+          <MagicButton
             to={ROUTES.DOMAINS}
             label="View Problem Statements"
-            variant="primary"
+            variant="simple"
           />
         </div>
       </div>

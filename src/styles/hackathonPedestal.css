@@ -1,0 +1,89 @@
+/* ============================================================
+   Holographic 24-Hour Hackathon Pedestal
+   Adapted from Uiverse.io by Juanes200122 (great-starfish-26)
+   All classes and keyframes scoped to avoid collisions.
+   ============================================================ */
+@keyframes holo-pedestal-bounce {
+  0%,
+  100% {
+    translate: 0px 36px;
+  }
+  50% {
+    translate: 0px 46px;
+  }
+}
+
+@keyframes holo-pedestal-bounce2 {
+  0%,
+  100% {
+    translate: 0px 46px;
+  }
+  50% {
+    translate: 0px 56px;
+  }
+}
+
+@keyframes holo-pedestal-umbral {
+  0% {
+    stop-color: #10b9812e;
+  }
+  50% {
+    stop-color: rgba(125, 255, 153, 0.52);
+  }
+  100% {
+    stop-color: #10b9812e;
+  }
+}
+
+@keyframes holo-pedestal-particles {
+  0%,
+  100% {
+    translate: 0px 16px;
+  }
+  50% {
+    translate: 0px 6px;
+  }
+}
+
+@keyframes holo-pedestal-text-float {
+  0%,
+  100% {
+    translate: -50% 0px;
+  }
+  50% {
+    translate: -50% -5px;
+  }
+}
+
+.holo-pedestal__particles {
+  animation: holo-pedestal-particles 4s ease-in-out infinite;
+}
+
+.holo-pedestal__stop {
+  animation: holo-pedestal-umbral 4s infinite;
+}
+
+.holo-pedestal__bounce {
+  animation: holo-pedestal-bounce 4s ease-in-out infinite;
+  translate: 0px 36px;
+}
+
+.holo-pedestal__bounce2 {
+  animation: holo-pedestal-bounce2 4s ease-in-out infinite;
+  translate: 0px 46px;
+  animation-delay: 0.5s;
+}
+
+.holo-pedestal__label {
+  animation: holo-pedestal-text-float 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-pedestal__particles,
+  .holo-pedestal__stop,
+  .holo-pedestal__bounce,
+  .holo-pedestal__bounce2,
+  .holo-pedestal__label {
+    animation: none !important;
+  }
+}

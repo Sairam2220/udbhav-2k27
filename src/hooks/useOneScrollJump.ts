@@ -40,6 +40,7 @@ export function useOneScrollJump(
     let lastWheel = 0;
     let lastDelta = 0;
     let jumping = false;
+    let targetY: number | null = null;
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey || !event.deltaY) return; // zoom or sideways
       const now = performance.now();
@@ -48,26 +49,31 @@ export function useOneScrollJump(
       const before = lastDelta;
       lastDelta = event.deltaY;
       if (jumping) {
-        // A touchpad keeps sending ever smaller events after the fingers are
-        // lifted. They belong to the same gesture and must not scroll further.
-        // A pause, a turn, a stronger push or a wheel still spinning is new.
+        // Release immediately once the browser has reached the target or
+        // the user pauses / reverses / pushes harder, so scrolling never feels stuck.
         const running = now - startedAt;
         const size = Math.abs(event.deltaY);
+        const arrived = targetY !== null && Math.abs(window.scrollY - targetY) < 4;
+        const reversed = before * event.deltaY < 0;
         const fresh =
+          arrived ||
           paused ||
-          before * event.deltaY < 0 ||
+          reversed ||
           size > Math.abs(before) + 15 ||
-          (running > 1000 && size >= 100);
-        if (running < 700 || !fresh) {
+          running > 650;
+        if (!fresh) {
           event.preventDefault();
           return;
         }
         jumping = false;
+        targetY = null;
+        if (arrived && !reversed && !paused) return;
       }
       const to = destination(event.deltaY > 0);
       if (to === null) return;
       event.preventDefault();
       jumping = true;
+      targetY = to;
       startedAt = now;
       jump(to);
     };

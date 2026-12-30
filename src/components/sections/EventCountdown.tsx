@@ -11,6 +11,15 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-IN", {
   timeZone: "Asia/Kolkata",
 });
 
+const DATE_PARTS = DATE_FORMAT.formatToParts(START);
+const START_DAY = DATE_PARTS.find((p) => p.type === "day")?.value ?? "19";
+const START_MONTH_YEAR = [
+  DATE_PARTS.find((p) => p.type === "month")?.value,
+  DATE_PARTS.find((p) => p.type === "year")?.value,
+]
+  .filter(Boolean)
+  .join(" ");
+
 /** Large hero countdown to the event start date. */
 export function EventCountdown() {
   const now = useNow();
@@ -36,9 +45,17 @@ export function EventCountdown() {
 
   return (
     <div className="countdown-panel rounded-3xl px-4 py-4 sm:px-7 sm:py-5">
-      <p className="text-center font-mono text-[10px] font-medium tracking-[0.2em] text-emerald-200 uppercase sm:text-xs">
-        Begins {DATE_FORMAT.format(START)}
-      </p>
+      <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
+        <span className="font-mono text-[10px] font-medium tracking-[0.2em] text-emerald-200 uppercase sm:text-xs">
+          Begins
+        </span>
+        <span className="inline-flex items-baseline gap-1 rounded-full border border-amber-300/55 bg-amber-400/12 px-3 py-0.5 font-mono text-[11px] font-semibold tracking-[0.14em] text-amber-100 uppercase shadow-[0_0_18px_-4px_rgba(250,204,21,0.65)] sm:text-xs">
+          <span className="font-display text-sm font-bold tracking-[0.04em] text-amber-300 [text-shadow:0_0_12px_rgba(250,204,21,0.85)] sm:text-base">
+            {START_DAY}
+          </span>
+          <span>{START_MONTH_YEAR}</span>
+        </span>
+      </div>
       <div
         role="timer"
         aria-live="off"

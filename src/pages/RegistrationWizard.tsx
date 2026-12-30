@@ -39,6 +39,7 @@ import {
 import { ROUTES } from "@/constants/routes";
 import { useNow } from "@/hooks/useNow";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { DoomSealLoader } from "@/components/ui/DoomSealLoader";
 import { EnergySparks } from "@/components/ui/EnergyField";
 import {
   FieldShell,
@@ -1365,10 +1366,7 @@ function StepTeam({
             </div>
           </div>
           {teamId.loading ? (
-            <LoaderCircle
-              className="h-6 w-6 animate-spin text-emerald-300"
-              aria-hidden="true"
-            />
+            <DoomSealLoader size={42} label="Generating Team ID" />
           ) : teamId.teamId ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-200">
               <Check className="h-4 w-4" aria-hidden="true" />
