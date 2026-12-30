@@ -20,16 +20,16 @@ import { domainStyleVars } from "@/lib/domainTheme";
 const HAND_X = 79.4;
 const HOLOGRAM_Y = 31;
 
-/** Domain artwork filling a round icon, dimmed just enough for the icon. */
+/** Domain artwork filling a round icon. */
 function OrbImage({ src }: { src: string }) {
   return (
     <img
       src={src}
       alt=""
-      width={176}
-      height={176}
+      width={320}
+      height={320}
       decoding="async"
-      className="absolute inset-0 h-full w-full rounded-full object-cover brightness-[0.8]"
+      className="absolute inset-0 h-full w-full rounded-full object-cover"
     />
   );
 }
@@ -260,7 +260,7 @@ export function HeroSection() {
                               : ""
                           }`}
                         >
-                          <span className="relative flex h-11 w-11 items-center justify-center rounded-full border border-emerald-300/55 bg-[#03120c]/88 shadow-[0_0_28px_-6px_rgba(52,211,153,0.9)] backdrop-blur-md transition-all duration-300 group-hover:scale-110 group-hover:border-[color:var(--d-primary)] group-hover:shadow-[0_0_38px_-4px_var(--d-primary)] group-focus-visible:scale-110 sm:h-14 sm:w-14 lg:h-[4.25rem] lg:w-[4.25rem]">
+                          <span className="relative flex h-13 w-13 items-center justify-center rounded-full border border-emerald-300/70 bg-[#03120c]/88 shadow-[0_0_28px_-6px_rgba(52,211,153,0.9)] backdrop-blur-md transition-all duration-300 group-hover:scale-110 group-hover:border-[color:var(--d-primary)] group-hover:shadow-[0_0_38px_-4px_var(--d-primary)] group-focus-visible:scale-110 sm:h-17 sm:w-17 lg:h-[5.25rem] lg:w-[5.25rem]">
                             <OrbImage src={domain.orbImage} />
                             <span
                               className="animate-energy-ring-soft pointer-events-none absolute inset-[-6px] rounded-full border border-emerald-300/35"
@@ -268,12 +268,15 @@ export function HeroSection() {
                             />
                             <span
                               aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgb(var(--d-rgb)/0.28),transparent_70%)] opacity-70 transition-opacity duration-300 group-hover:opacity-100"
+                              className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgb(var(--d-rgb)/0.28),transparent_70%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100"
                             />
-                            <Icon
-                              className="relative h-6 w-6 text-white sm:h-7 sm:w-7 drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] lg:h-8 lg:w-8"
-                              strokeWidth={1.8}
-                            />
+                            {/* The other four show their subject themselves */}
+                            {domain.id === "first-year" ? (
+                              <Icon
+                                className="relative h-6 w-6 text-white drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)] sm:h-7 sm:w-7 lg:h-9 lg:w-9"
+                                strokeWidth={1.8}
+                              />
+                            ) : null}
                           </span>
                           <span className="w-max max-w-[6rem] rounded-2xl border border-emerald-400/15 bg-[#052018]/85 px-2.5 py-0.5 text-[11px] leading-tight font-medium text-white backdrop-blur-sm sm:max-w-[8rem] lg:text-xs">
                             {domain.shortName}
