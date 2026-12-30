@@ -1,3 +1,4 @@
+import { buildXlsx } from "@/lib/xlsx";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
 
@@ -1373,7 +1374,18 @@ export function downloadCsv(
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const csv = "\uFEFF" + rows.map((r) => r.map(escape).join(",")).join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  saveFile(filename, new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+}
+
+export function downloadXlsx(
+  filename: string,
+  sheetName: string,
+  rows: (string | number | null | undefined)[][],
+) {
+  saveFile(filename, buildXlsx(sheetName, rows));
+}
+
+function saveFile(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

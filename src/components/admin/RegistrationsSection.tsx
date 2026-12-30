@@ -12,12 +12,14 @@ import { Pager, usePager } from "@/components/admin/Pager";
 import {
   adminApi,
   downloadCsv,
+  downloadXlsx,
   formatDateTime,
+  paymentsByTeam,
   type AdminData,
   type Stage,
 } from "@/lib/adminApi";
 import { STAGE_LABELS, domainName, domainOptions } from "@/lib/adminLabels";
-import { memberHeading } from "@/lib/registration/data";
+import { PAYMENT_STATUS_LABELS, memberHeading } from "@/lib/registration/data";
 
 interface Row {
   key: string;
@@ -150,7 +152,9 @@ export function RegistrationsSection({
       visible.filter((r) => r.teamId).map((r) => [r.teamId, r]),
     );
     const members = data.members.filter((m) => byId.has(m.team_id));
-    downloadCsv(`udbhav-participants-${today}.csv`, [
+    const teams = new Map(data.teams.map((t) => [t.id, t]));
+    const round1 = paymentsByTeam(data.payments, 1);
+    downloadXlsx(`udbhav-participants-${today}.xlsx`, "Participants", [
       [
         "Team ID",
         "Team Name",
@@ -165,6 +169,9 @@ export function RegistrationsSection({
         "T-Shirt Size",
         "WhatsApp Mobile",
         "Alternate Mobile",
+        "Domain",
+        "PS ID",
+        "Round 1 Payment",
       ],
       ...members
         .sort(
@@ -176,6 +183,7 @@ export function RegistrationsSection({
         )
         .map((m) => {
           const row = byId.get(m.team_id)!;
+          const payment = round1.get(m.team_id)?.payment_status;
           return [
             row.code,
             row.name,
@@ -190,6 +198,13 @@ export function RegistrationsSection({
             m.tshirt_size,
             m.whatsapp_mobile_number,
             m.alternate_mobile_number,
+            row.domain ? domainName(row.domain) : "",
+            teams.get(m.team_id)?.problem_statement_id,
+            payment
+              ? (PAYMENT_STATUS_LABELS[
+                  payment as keyof typeof PAYMENT_STATUS_LABELS
+                ] ?? payment)
+              : "",
           ];
         }),
     ]);
@@ -280,19 +295,19 @@ export function RegistrationsSection({
       <div className="mb-4 flex flex-wrap gap-2">
         <button
           type="button"
+          onClick={exportMembers}
+          disabled={!visible.some((r) => r.teamId)}
+          className={secondaryButtonClass}
+        >
+          <Download className="h-4 w-4" aria-hidden="true" /> Participants Excel
+        </button>
+        <button
+          type="button"
           onClick={exportTeams}
           disabled={visible.length === 0}
           className={secondaryButtonClass}
         >
           <Download className="h-4 w-4" aria-hidden="true" /> Teams CSV
-        </button>
-        <button
-          type="button"
-          onClick={exportMembers}
-          disabled={!visible.some((r) => r.teamId)}
-          className={secondaryButtonClass}
-        >
-          <Download className="h-4 w-4" aria-hidden="true" /> Participants CSV
         </button>
       </div>
 

@@ -216,10 +216,14 @@ const ids = {};
       const c = fs.readFileSync(f, "utf8");
       const want = Array.from({ length: 6 }, (_, i) => SZ[(i + 7) % 9]);
       if (/participants/.test(d.suggestedFilename())) {
-        const L = c.trim().split("\n");
+        // Stored without compression, so the rows can be read as they are.
+        fs.copyFileSync(f, S + "/shots/participants.xlsx");
+        const L = c.match(/<row .*?<\/row>/g);
         ok(
-          "participants CSV: size on each row",
-          L.length === 7 &&
+          "participants Excel: one row and size per member",
+          d.suggestedFilename().endsWith(".xlsx") &&
+            c.startsWith("PK") &&
+            L.length === 7 &&
             /T-Shirt Size/.test(L[0]) &&
             want.every((s, i) => L[i + 1].includes(s)),
           c,
