@@ -95,14 +95,14 @@ suite() { local log=${1//\//-}.log
   if [ "$f" = 0 ] && [ "$p" = "$2" ] && [ $code = 0 ]; then echo "ok      $1  $p/$2"; else echo "FAILED  $1  $p/$2 (exit $code)"; grep -E '^(FAIL|STOP|CRASH)' "$log" | cut -c1-400; fi | tee -a results; }
 export EXPECT=sent CERT=1 VE=verifier$(date +%s)@test.local
 (suite backend/migration-0013 38; suite backend/migration-0014 12) & MIG=$!
-suite backend/core 104; suite backend/operations 153; suite backend/roles 144; suite backend/task-board 92; suite backend/tshirts 53; suite backend/security-fixes 113; suite backend/ppt-submission 116
+suite backend/core 104; suite backend/operations 153; suite backend/roles 144; suite backend/task-board 92; suite backend/tshirts 20; suite backend/security-fixes 113; suite backend/ppt-submission 116
 wait $MIG
 suite browser/downloads 3
 $SQL -d udb -c "update homepage_feature set task_board_visible=false,sample_ppt_visible=false" \
   -c "with u as (insert into auth.users(email,password) values('wizc@test.local','password1') returning id) insert into lab_tech_leads(user_id,email,full_name) select id,'wizc@test.local','Wizard Coord' from u"
 A=(); (suite browser/task-board 32; suite browser/home-buttons 61) & A+=($!)
 suite browser/registration-admin 59 & A+=($!)
-(suite browser/tshirts 36; suite browser/public-site 55) & A+=($!)
+(suite browser/tshirts 24; suite browser/public-site 55) & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
 (suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)

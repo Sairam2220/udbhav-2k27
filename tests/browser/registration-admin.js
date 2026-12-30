@@ -72,7 +72,6 @@ const ok = (n, c, x) => {
       const p = "#" + root.replace("-fullName", "");
       await fill(p + "-fullName", "Test Person " + i);
       await fill(p + "-year", "2nd Year");
-      await fill(p + "-tshirt", "M");
       await fill(p + "-branch", "IT").catch(() =>
         pg.locator(p + "-branch").selectOption({ index: 1 }),
       );

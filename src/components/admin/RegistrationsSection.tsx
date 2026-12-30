@@ -109,14 +109,6 @@ export function RegistrationsSection({
   const today = new Date().toISOString().slice(0, 10);
 
   const exportTeams = () => {
-    const sizes = new Map<string, string[]>();
-    for (const m of [...data.members].sort(
-      (a, b) => a.member_number - b.member_number,
-    ))
-      sizes.set(m.team_id, [
-        ...(sizes.get(m.team_id) ?? []),
-        `AVENGER-${m.member_number}: ${m.tshirt_size ?? "Not given"}`,
-      ]);
     downloadCsv(`udbhav-registrations-${today}.csv`, [
       [
         "Team ID",
@@ -129,7 +121,6 @@ export function RegistrationsSection({
         "Status",
         "Counts As Confirmed",
         "Started",
-        "T-Shirt Sizes",
       ],
       ...visible.map((r) => [
         r.code,
@@ -142,7 +133,6 @@ export function RegistrationsSection({
         STAGE_LABELS[r.stage],
         r.stage === "CONFIRMED" ? "Yes" : "No",
         r.createdAt,
-        r.teamId ? (sizes.get(r.teamId)?.join("; ") ?? "") : "",
       ]),
     ]);
     void adminApi.exportLogged("registrations", visible.length);
@@ -166,7 +156,6 @@ export function RegistrationsSection({
         "Registration Number",
         "Email",
         "College",
-        "T-Shirt Size",
         "WhatsApp Mobile",
         "Alternate Mobile",
         "Domain",
@@ -195,7 +184,6 @@ export function RegistrationsSection({
             m.registration_number,
             m.email,
             m.college_type === "Other" ? m.college_name : "SRKR",
-            m.tshirt_size,
             m.whatsapp_mobile_number,
             m.alternate_mobile_number,
             row.domain ? domainName(row.domain) : "",

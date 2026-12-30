@@ -39,7 +39,7 @@ dependencies do not change. A run takes about five minutes.
 | `backend/operations`      |    153 | Payment centre, evaluation, dashboards, reports              |
 | `backend/roles`           |    144 | Admin, Lab Lead / Tech Lead, Payment Verifier rights         |
 | `backend/task-board`      |     92 | Hackathon Task Board                                         |
-| `backend/tshirts`         |     53 | T-shirt sizes                                                |
+| `backend/tshirts`         |     20 | Teams of 4 to 6 without T-shirt sizes, reports               |
 | `backend/security-fixes`  |    113 | C3, H1, H3, H4, H5, H6                                       |
 | `backend/migration-0013`  |     38 | Data kept, access rules, Round 2 rule, limits, undo          |
 | `backend/ppt-submission`  |    116 | Know Your Status, PPT submission, Drive storage, management  |
@@ -52,7 +52,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/downloads`       |      3 | Sample PPT and task files                                    |
 
 The first seven browser suites are task-board 32, home-buttons 61, public-site
-55, tshirts 36, registration-admin 59, verifier 39 and mobile 60.
+55, tshirts 24, registration-admin 59, verifier 39 and mobile 60.
 
 A suite counts as failed when one check fails or when fewer checks ran than
 expected. Update the number in `run.sh` when you add a check. Logs and

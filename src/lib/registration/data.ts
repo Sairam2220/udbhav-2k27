@@ -71,19 +71,6 @@ export const BRANCH_OPTIONS = [
 ] as const;
 export type Branch = (typeof BRANCH_OPTIONS)[number];
 
-/** T-shirt sizes. Keep in step with supabase/functions/_shared/validation.ts and migration 0012. */
-export const TSHIRT_SIZES = [
-  "XS",
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XXL (2XL)",
-  "3XL",
-  "4XL",
-  "5XL",
-] as const;
-
 export const COLLEGE_TYPES = ["SRKR", "Other"] as const;
 export type CollegeType = (typeof COLLEGE_TYPES)[number];
 
@@ -268,7 +255,6 @@ export interface MemberInput {
   email: string;
   collegeType: string;
   collegeName: string;
-  tshirtSize: string;
   /** Leader only (memberNumber === 1). Ignored for others. */
   whatsappMobileNumber?: string;
   alternateMobileNumber?: string;
@@ -332,10 +318,6 @@ export function validateMember(
   } else if (m.collegeType === "Other" && !m.collegeName?.trim()) {
     errors[`${prefix}.collegeName`] =
       "College name is required when Other is selected.";
-  }
-
-  if (!(TSHIRT_SIZES as readonly string[]).includes(m.tshirtSize)) {
-    errors[`${prefix}.tshirtSize`] = "Select a T-shirt size.";
   }
 
   // CRITICAL: mobile numbers belong to AVENGER-1 ONLY.

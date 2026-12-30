@@ -1,4 +1,4 @@
-// T-shirt size fields for teams of 4, 5 and 6.
+// Registration of teams of 4, 5 and 6 without T-shirt sizes, and the exports.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const S = process.env.WORK;
@@ -12,7 +12,6 @@ const ok = (n, c, x) => {
   );
 };
 const U = "http://localhost:5174";
-const SZ = ["XS", "S", "M", "L", "XL", "XXL (2XL)", "3XL", "4XL", "5XL"];
 const ids = {};
 (async () => {
   const b = await chromium.launch();
@@ -28,11 +27,13 @@ const ids = {};
     const T = size + " members: ";
     try {
       const next = () => pg.getByRole("button", { name: "Continue" }).click();
-      const shirts = () => pg.locator('select[id$="-tshirt"]');
+      const noShirt = async () =>
+        !/shirt size/i.test(await pg.locator("main").innerText());
+      const names = () => pg.locator('input[id$="-fullName"]');
       const pick = async (s) => pg.getByRole("radiogroup").count(),
         setSize = (n) =>
           pg.getByRole("button", { name: n + " Avengers" }).click();
-      const member = async (n, shirt = true) => {
+      const member = async (n) => {
         const p = `#m${n}`;
         await pg.fill(p + "-fullName", "Shirt Person " + n);
         await pg.selectOption(p + "-year", "2nd Year");
@@ -43,7 +44,6 @@ const ids = {};
           .locator(`[data-member="${n}"]`)
           .getByRole("button", { name: "SRKR" })
           .click();
-        if (shirt) await pg.selectOption(p + "-tshirt", SZ[(n + size) % 9]);
       };
       await pg.goto(U + "/register");
       await pg.fill("#teamName", `Shirt ${size} ${k}`);
@@ -51,63 +51,22 @@ const ids = {};
       await pg.getByText("Reserved", { exact: true }).waitFor();
       await next();
       await pg.locator("#m1-whatsapp").waitFor();
-      ok(T + "leader has one size field", (await shirts().count()) === 1);
-      const o = await pg.locator("#m1-tshirt option").allTextContents();
-      ok(
-        T + "placeholder and 9 sizes in order",
-        o.join("|") === ["Select T-Shirt Size", ...SZ].join("|"),
-        o,
-      );
-      await member(1, false);
+      ok(T + "leader is not asked for a size", await noShirt());
+      await member(1);
       await pg.fill("#m1-whatsapp", "9876543210");
       await pg.fill("#m1-alternate", "9876543211");
-      await next();
-      ok(
-        T + "leader size is mandatory",
-        (await pg.locator("#m1-tshirt").isVisible()) &&
-          /Select a T-shirt size/.test(
-            await pg.locator('[data-member="1"]').innerText(),
-          ),
-      );
       if (size === 6)
         await pg.screenshot({
           path: S + "/shots/t-leader.png",
           fullPage: true,
         });
-      await pg.selectOption("#m1-tshirt", SZ[(1 + size) % 9]);
       await next();
       await pg.getByText("Avenger Details").waitFor();
       ok(
-        T + "every other member has a size field",
-        (await shirts().count()) === size - 1 &&
-          (await shirts().evaluateAll((e) => e.map((x) => x.id))).join() ===
-            Array.from(
-              { length: size - 1 },
-              (_, i) => `m${i + 2}-tshirt`,
-            ).join(),
+        T + "one form for every other member, no size",
+        (await names().count()) === size - 1 && (await noShirt()),
       );
-      for (let n = 2; n <= size; n++) await member(n, n < size);
-      await next();
-      const er = await pg.getByText("Select a T-shirt size.").count();
-      ok(
-        T + "last member size is mandatory",
-        er === 1 &&
-          /Select a T-shirt size/.test(
-            await pg.locator(`[data-member="${size}"]`).innerText(),
-          ),
-        er,
-      );
-      await pg.selectOption(`#m${size}-tshirt`, SZ[(2 * size) % 9]);
-      const vals = await shirts().evaluateAll((e) => e.map((x) => x.value));
-      ok(
-        T + "each choice is independent",
-        vals.join() ===
-          Array.from(
-            { length: size - 1 },
-            (_, i) => SZ[(i + 2 + size) % 9],
-          ).join(),
-        vals,
-      );
+      for (let n = 2; n <= size; n++) await member(n);
       ok(
         T + "no overflow at " + w,
         await pg.evaluate(
@@ -126,14 +85,14 @@ const ids = {};
             .click();
         const go = async (n) => {
           await back();
-          await pg.locator("#m1-tshirt").waitFor();
+          await pg.locator("#m1-fullName").waitFor();
           await back();
           await setSize(n);
           await next();
-          await pg.locator("#m1-tshirt").waitFor();
+          await pg.locator("#m1-fullName").waitFor();
           ok(
-            "leader size kept after changing to " + n,
-            (await pg.inputValue("#m1-tshirt")) === SZ[7],
+            "leader kept after changing to " + n,
+            (await pg.inputValue("#m1-fullName")) === "Shirt Person 1",
           );
           await next();
           await pg.getByText("Avenger Details").waitFor();
@@ -141,20 +100,17 @@ const ids = {};
         await go(4);
         ok(
           "6→4: two members and their fields removed",
-          (await shirts().count()) === 3 &&
-            (await shirts().evaluateAll((e) => e.map((x) => x.value))).every(
-              Boolean,
-            ),
+          (await names().count()) === 3,
         );
         await go(5);
         ok(
-          "4→5: new member gets an empty field, others kept",
-          (await shirts().count()) === 4 &&
-            (await pg.inputValue("#m5-tshirt")) === "" &&
-            (await pg.inputValue("#m4-tshirt")) === SZ[(4 + 6) % 9],
+          "4→5: new member is empty, others kept",
+          (await names().count()) === 4 &&
+            (await pg.inputValue("#m5-fullName")) === "" &&
+            (await pg.inputValue("#m4-fullName")) === "Shirt Person 4",
         );
         await go(6);
-        ok("5→6: sixth field appears", (await shirts().count()) === 5);
+        ok("5→6: sixth form appears", (await names().count()) === 5);
         await member(5);
         await member(6);
       }
@@ -172,9 +128,8 @@ const ids = {};
       await sub.waitFor();
       const rv = await pg.locator("main").innerText();
       ok(
-        T + "review shows every size and the unchanged fee",
-        (rv.match(/T-Shirt Size/gi) || []).length === size &&
-          rv.includes("₹" + size * 50),
+        T + "review has no size and the unchanged fee",
+        !/shirt size/i.test(rv) && rv.includes("₹" + size * 50),
         rv.slice(0, 300),
       );
       ids[size] = rv.match(/UDB27-T-\d+/)[0];
@@ -214,24 +169,23 @@ const ids = {};
       const f = S + "/shots/x.csv";
       await d.saveAs(f);
       const c = fs.readFileSync(f, "utf8");
-      const want = Array.from({ length: 6 }, (_, i) => SZ[(i + 7) % 9]);
       if (/participants/.test(d.suggestedFilename())) {
         // Stored without compression, so the rows can be read as they are.
         fs.copyFileSync(f, S + "/shots/participants.xlsx");
         const L = c.match(/<row .*?<\/row>/g);
         ok(
-          "participants Excel: one row and size per member",
+          "participants Excel: one row per member, no sizes",
           d.suggestedFilename().endsWith(".xlsx") &&
             c.startsWith("PK") &&
             L.length === 7 &&
-            /T-Shirt Size/.test(L[0]) &&
-            want.every((s, i) => L[i + 1].includes(s)),
+            !/shirt size/i.test(L[0]) &&
+            L.slice(1).every((x, i) => x.includes("Shirt Person " + (i + 1))),
           c,
         );
       } else
         ok(
-          nm + " CSV: sizes of all members",
-          want.every((s, i) => c.includes(`AVENGER-${i + 1}: ${s}`)),
+          nm + ": no sizes",
+          c.includes(ids[6]) && !/shirt size/i.test(c),
           c.slice(0, 600),
         );
     }
@@ -242,16 +196,10 @@ const ids = {};
       .first()
       .click();
     const dl = a.getByRole("dialog");
-    await dl.getByText("T-shirt size:").first().waitFor();
-    const lines = (await dl.innerText()).match(/T-shirt size: .+/g);
+    await dl.getByText("Shirt Person 6").first().waitFor();
     ok(
-      "Admin Team Details: all six sizes",
-      lines.join() ===
-        Array.from(
-          { length: 6 },
-          (_, i) => "T-shirt size: " + SZ[(i + 7) % 9],
-        ).join(),
-      lines,
+      "Admin Team Details: no sizes",
+      !/shirt size/i.test(await dl.innerText()),
     );
     await a.waitForTimeout(500);
     await a.screenshot({ path: S + "/shots/t-admin.png" });

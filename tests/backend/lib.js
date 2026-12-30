@@ -65,7 +65,6 @@ const reg = (o = {}) => {
       email: `o${i}.${k}@example.com`,
       collegeType: "SRKR",
       collegeName: "",
-      tshirtSize: o.shirt || "M",
       ...(i
         ? {}
         : {

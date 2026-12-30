@@ -63,7 +63,6 @@ const ok = (n, c, x) => {
       .locator(`[data-member="${n}"]`)
       .getByRole("button", { name: "SRKR" })
       .click();
-    await p.selectOption(q + "-tshirt", "M");
   };
   await m(1);
   await p.fill("#m1-whatsapp", "9876543210");
