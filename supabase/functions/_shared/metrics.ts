@@ -250,9 +250,11 @@ export function buildMetrics(data: Dataset, now = Date.now()) {
 
   return {
     registration: {
-      started: teams.length + drafts.length,
+      // Only a final submission counts. Teams that only entered their details
+      // are drafts (stages.DRAFT) and never part of these numbers.
+      started: teams.length,
       complete,
-      incomplete: active + (teams.length - complete),
+      incomplete: teams.length - complete,
       confirmed: confirmed.length,
       confirmedParticipants: new Set(confirmedMembers.map(studentKey)).size,
       expired,
@@ -539,7 +541,7 @@ export function buildAnalytics(
 
   return {
     totals: {
-      started: teams.length + drafts.length,
+      started: teams.length,
       submitted: teams.length,
       confirmed: confirmed.length,
       unconfirmed: teams.length - confirmed.length,
@@ -583,7 +585,6 @@ export function buildAnalytics(
       teams: teams.filter((t) => t.team_size === size).length,
     })),
     funnel: [
-      { label: "Started", count: teams.length + drafts.length },
       { label: "Submitted", count: teams.length },
       { label: "Confirmed", count: confirmed.length },
       {

@@ -829,6 +829,17 @@ let k = (Date.now() + 5e7) % 1e8;
       r.successRatio === null,
     r,
   );
+  // a final submission counts once
+  m = await M();
+  await fn("submit-registration", reg());
+  const after = await M();
+  ok(
+    "a submitted registration raises the count by one",
+    after.registration.started === m.registration.started + 1 &&
+      after.registration.complete === m.registration.complete + 1 &&
+      after.registration.incomplete === m.registration.incomplete,
+    [m.registration, after.registration],
+  );
   // drafts and expiry
   m = await M();
   const dn = "Draft " + k;
@@ -836,9 +847,10 @@ let k = (Date.now() + 5e7) % 1e8;
   await fn("generate-team-id", { teamName: dn, teamSize: 4 });
   let mm = await M();
   ok(
-    "draft counted once",
-    mm.registration.incomplete === m.registration.incomplete + 1 &&
-      mm.registration.started === m.registration.started + 1,
+    "entering details does not raise the counts, the draft is listed once",
+    ["started", "complete", "incomplete", "confirmed"].every(
+      (x) => mm.registration[x] === m.registration[x],
+    ) && mm.registration.stages.DRAFT === m.registration.stages.DRAFT + 1,
     [m.registration, mm.registration],
   );
   await q(

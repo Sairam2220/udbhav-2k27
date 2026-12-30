@@ -290,7 +290,7 @@ function AdminCharts({ a }: { a: AdminAnalyticsData }) {
       <Group title="Registrations">
         <RegistrationTrend a={a} />
         <ChartCard
-          title="From start to Round 2"
+          title="From submission to Round 2"
           subtitle="Teams that reached each step"
           columns={["Step", "Teams"]}
           rows={a.funnel.map((f) => [f.label, f.count])}
@@ -300,7 +300,7 @@ function AdminCharts({ a }: { a: AdminAnalyticsData }) {
               label: f.label,
               value: f.count,
               note: a.funnel[0]!.count
-                ? `${Math.round((f.count / a.funnel[0]!.count) * 100)}% of started`
+                ? `${Math.round((f.count / a.funnel[0]!.count) * 100)}% of submitted`
                 : undefined,
             }))}
           />
@@ -349,6 +349,7 @@ function AdminCharts({ a }: { a: AdminAnalyticsData }) {
         <TeamSizes a={a} />
         <ChartCard
           title="Incomplete registrations"
+          subtitle="Not part of the registration counts"
           columns={["Where it stopped", "Teams"]}
           rows={a.incomplete.map((i) => [i.label, i.count])}
         >

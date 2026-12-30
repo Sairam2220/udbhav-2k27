@@ -36,7 +36,7 @@ dependencies do not change. A run takes about five minutes.
 | Suite                     | Checks | Covers                                                       |
 | ------------------------- | -----: | ------------------------------------------------------------ |
 | `backend/core`            |    104 | Registration, Team IDs, payments, tasks, certificates, email |
-| `backend/operations`      |    152 | Payment centre, evaluation, dashboards, reports              |
+| `backend/operations`      |    153 | Payment centre, evaluation, dashboards, reports              |
 | `backend/roles`           |    129 | Admin, Lab Lead / Tech Lead, Payment Verifier rights         |
 | `backend/task-board`      |     92 | Hackathon Task Board                                         |
 | `backend/tshirts`         |     53 | T-shirt sizes                                                |

@@ -99,7 +99,10 @@ export function RegistrationsSection({
         (!to || indianDay(r.createdAt) <= to),
     );
   }, [rows, search, domain, from, to]);
-  const visible = scoped.filter((r) => stage === "all" || r.stage === stage);
+  /** "All submitted" leaves out teams that only entered their details. */
+  const inStage = (r: Row, id: Stage | "all") =>
+    id === "all" ? r.teamId !== null : r.stage === id;
+  const visible = scoped.filter((r) => inStage(r, stage));
   const { pageRows, pager } = usePager(visible);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -210,11 +213,9 @@ export function RegistrationsSection({
               onClick={() => setStage(id)}
               className={`rounded-lg px-3 py-1.5 text-sm font-medium ${stage === id ? "bg-emerald-500/15 text-emerald-200" : "bg-slate-800/50 text-slate-300 hover:text-white"}`}
             >
-              {id === "all" ? "All" : STAGE_LABELS[id]}{" "}
+              {id === "all" ? "All submitted" : STAGE_LABELS[id]}{" "}
               <span className="tabular-nums opacity-80">
-                {id === "all"
-                  ? scoped.length
-                  : scoped.filter((r) => r.stage === id).length}
+                {scoped.filter((r) => inStage(r, id)).length}
               </span>
             </button>
           ),

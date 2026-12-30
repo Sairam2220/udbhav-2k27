@@ -75,22 +75,11 @@ export function OverviewSection({
         title="Registrations"
         note={`Registration ${isRegistrationClosed() ? "closed" : "closes"} on ${REGISTRATION_DEADLINE_LABEL}.`}
       >
-        <StatCard label="Started" value={n(r.started)} />
-        <StatCard label="Submitted complete" value={n(r.complete)} />
-        <StatCard
-          label="Incomplete"
-          value={n(r.incomplete)}
-          hint="Started, not submitted yet"
-        />
+        <StatCard label="Submitted registrations" value={n(r.complete)} />
         <StatCard label="Confirmed registrations" value={n(r.confirmed)} />
         <StatCard
           label="Confirmed participants"
           value={n(r.confirmedParticipants)}
-        />
-        <StatCard
-          label="Expired"
-          value={n(r.expired)}
-          hint="Not submitted within 7 days"
         />
         <StatCard
           label="Participants per confirmed team"
