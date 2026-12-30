@@ -22,11 +22,11 @@
 //   report                — build a CSV report (audited)
 //   export_logged         — record a CSV made from a filtered table
 //   coordinators_list     — list Lab Lead / Tech Lead accounts
-//   coordinator_create    — create auth user + lab_tech_leads row
+//   coordinator_create    — lab_tech_leads row; auth user only for a new email
 //   coordinator_update    — rename / activate / deactivate
 //   coordinator_reset     — new password for a Lab Lead / Tech Lead
-//   verifiers_list, verifier_invite, verifier_update, verifier_revoke,
-//   verifier_send_link, verifier_activity — Payment Verifier accounts
+//   verifiers_list, verifier_add, verifier_update, verifier_remove,
+//   verifier_reset, verifier_activity — Payment Verifier accounts
 //   ppt_list              — list sample PPT records
 //   ppt_upload            — create a new draft record + upload file (base64)
 //   ppt_update            — edit title / description / dates / status actions
@@ -51,6 +51,7 @@ import {
   requireAdmin,
   serviceClient,
 } from "../_shared/auth.ts";
+import { accountFor, resetPassword } from "../_shared/accounts.ts";
 import { recordSignIn, writeAudit, type Actor } from "../_shared/audit.ts";
 import { fetchAll, todayInIndia } from "../_shared/db.ts";
 import {
@@ -490,27 +491,22 @@ async function handle(req: Request): Promise<Response> {
           return errorResponse("Invalid email.", 422);
         if (fullName.length < 2)
           return errorResponse("Full name is required.", 422);
-        if (password.length < 8)
-          return errorResponse("Password must be at least 8 characters.", 422);
-
-        const { data: created, error: createErr } =
-          await admin.auth.admin.createUser({
-            email,
-            password,
-            email_confirm: true,
-            user_metadata: { role: "lab_tech_lead", full_name: fullName },
-          });
-        if (createErr || !created.user) {
-          return errorResponse(
-            createErr?.message ??
-              "Could not create the Lab Lead / Tech Lead account.",
-            400,
-          );
-        }
+        // The email may already be an Admin or a Payment Verifier.
+        const already = "This person is already a Lab Lead / Tech Lead.";
+        const { data: lead, error: leadErr } = await admin
+          .from("lab_tech_leads")
+          .select("id")
+          .eq("email", email)
+          .maybeSingle();
+        if (leadErr)
+          return errorResponse("Could not check this email address.", 500);
+        if (lead) return errorResponse(already, 409);
+        const account = await accountFor(admin, { email, fullName, password });
+        if ("response" in account) return account.response;
         const { data: row, error: rowErr } = await admin
           .from("lab_tech_leads")
           .insert({
-            user_id: created.user.id,
+            user_id: account.userId,
             email,
             full_name: fullName,
             phone: phone || null,
@@ -521,14 +517,21 @@ async function handle(req: Request): Promise<Response> {
           )
           .single();
         if (rowErr) {
-          // roll back the auth user so no orphan account remains
-          await admin.auth.admin.deleteUser(created.user.id);
+          // Only an account made a moment ago, for this row, is taken back.
+          if (account.created)
+            await admin.auth.admin.deleteUser(account.userId);
+          if (rowErr.code === "23505") return errorResponse(already, 409);
           return errorResponse("Could not save the Lab Lead / Tech Lead.", 500);
         }
         await audit(admin, actor, "lead_created", "lab_tech_leads", row.id, {
           email,
+          new_account: account.created,
         });
-        return jsonResponse({ ok: true, coordinator: row });
+        return jsonResponse({
+          ok: true,
+          coordinator: row,
+          newAccount: account.created,
+        });
       }
 
       case "coordinator_update": {
@@ -593,8 +596,6 @@ async function handle(req: Request): Promise<Response> {
         const id = s(body.id);
         const password = s(body.password);
         if (!id) return errorResponse("id is required.", 400);
-        if (password.length < 8)
-          return errorResponse("Password must be at least 8 characters.", 422);
         const { data: row } = await admin
           .from("lab_tech_leads")
           .select("user_id")
@@ -602,20 +603,23 @@ async function handle(req: Request): Promise<Response> {
           .maybeSingle();
         if (!row?.user_id)
           return errorResponse("Lab Lead / Tech Lead account not found.", 404);
-        const { error } = await admin.auth.admin.updateUserById(row.user_id, {
+        const refused = await resetPassword(
+          admin,
+          actor.id,
+          row.user_id,
           password,
-        });
-        if (error) return errorResponse("Could not reset password.", 500);
+        );
+        if (refused) return refused;
         await audit(admin, actor, "lead_password_reset", "lab_tech_leads", id);
         return jsonResponse({ ok: true });
       }
 
       /* ---------------- Payment Verifiers ---------------- */
       case "verifiers_list":
-      case "verifier_invite":
+      case "verifier_add":
       case "verifier_update":
-      case "verifier_revoke":
-      case "verifier_send_link":
+      case "verifier_remove":
+      case "verifier_reset":
       case "verifier_activity":
         return await handleVerifierAction(admin, actor, body);
 

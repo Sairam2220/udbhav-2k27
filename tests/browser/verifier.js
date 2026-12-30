@@ -1,4 +1,4 @@
-// Payment Verifier: invitation, sign-in, review, emails.
+// Payment Verifier: added by an admin, several roles, sign-in, review, emails.
 const { chromium } = require("playwright");
 const fs = require("fs");
 const S = process.env.WORK;
@@ -67,49 +67,70 @@ const U = "http://localhost:5174";
     await a.click("button[type=submit]");
     await a.waitForURL(/\/admin$/);
     await nav(a, "Payment Verifiers");
-    await a.getByRole("button", { name: "Send invitation" }).click();
-    ok("invite form validates", /Enter the full name/.test(await main(a)));
+    const addButton = a.getByRole("button", { name: "Add Payment Verifier" });
+    const before = mails().length;
+    await addButton.click();
+    ok("form validates", /Enter the full name/.test(await main(a)));
     await a.fill("#verifier-name", "Keerthi Verma");
     await a.fill("#verifier-email", ve);
-    await a.getByRole("button", { name: "Send invitation" }).click();
-    await a.getByText("Invitation sent to " + ve).waitFor();
-    await a.locator("tr", { hasText: ve }).getByText("Invited").waitFor();
-    ok("admin invites", true);
-    await shot(a, "v-verifiers");
-    const link = mails()
-      .filter((m) => m.to.includes(ve))
-      .pop()
-      .text.match(/https?:\/\/[^\s]+/)[0];
-    ok(
-      "link goes to the set-password page",
-      /\/verifier\/set-password#token=/.test(link),
-      link,
-    );
-    const loc = U + link.slice(link.indexOf("/verifier"));
+    await addButton.click();
+    await a.getByText("This email has no sign-in account yet").waitFor();
+    ok("a new account needs a password", true);
+    await a.fill("#verifier-password", "password1");
+    await addButton.click();
+    await a.getByText(ve + " added. Share the password").waitFor();
+    await a.locator("tr", { hasText: ve }).getByText("Not signed in").waitFor();
+    ok("admin adds a verifier", true);
+    // The admin adds themselves: same email, second role, no password.
+    await a.fill("#verifier-name", "Test Admin");
+    await a.fill("#verifier-email", "admin@test.local");
+    await addButton.click();
+    await a.getByText("with the password they already have").waitFor();
+    ok("an email with another role is accepted", true);
+    ok("no email was sent", mails().length === before);
+    await shot(a, "v-verifiers", { fullPage: true });
+    await a.reload();
+    const roles = a.locator("aside").getByLabel("Your other roles");
+    await roles.getByText("Payment Verifier").click();
+    await a.waitForURL(/\/verifier$/);
+    await a.getByText("Pending verification").first().waitFor();
+    ok("one sign-in opens both dashboards", true);
+    await shot(a, "v-roles");
+    await a.locator("aside").getByText("Admin", { exact: true }).click();
+    await a.waitForURL(/\/admin$/);
+    await nav(a, "Payment Verifiers");
+    await a
+      .getByRole("button", { name: "Remove: " })
+      .and(a.locator("tr", { hasText: "admin@test.local" }).locator("button"))
+      .click();
+    await a
+      .locator("[data-confirm]")
+      .getByRole("button", { name: "Remove", exact: true })
+      .click();
+    await a.getByText("is no longer a Payment Verifier").waitFor();
+    await a.reload();
+    await a.getByRole("heading", { level: 1 }).waitFor();
+    await a.waitForTimeout(1000);
+    ok("removed: the admin role stays, the link goes", !(await roles.count()));
     await v.goto(U + "/verifier");
     await v.waitForURL(/verifier\/login/);
     ok("dashboard needs sign-in", true);
     await shot(v, "v-login");
     await v.goto(U + "/verifier/set-password");
+    await v.getByRole("heading", { name: "Set Your Password" }).waitFor();
     ok(
       "incomplete link explained",
       /not complete/.test(await v.locator("body").innerText()),
     );
-    await v.goto("about:blank");
-    await v.goto(loc);
-    await v.fill("#new-password", "password1");
-    await v.fill("#repeat-password", "password2");
-    await v.getByRole("button", { name: "Save password" }).click();
-    ok(
-      "passwords must match",
-      /not the same/.test(await v.locator("body").innerText()),
-    );
-    await v.fill("#repeat-password", "password1");
-    await shot(v, "v-setpw");
-    await v.getByRole("button", { name: "Save password" }).click();
+    // Any sign-in page leads to the dashboards of the account.
+    await v.goto(U + "/task_adder/login");
+    await v.fill("#coord-login-email", ve);
+    await v.fill("#coord-login-password", "password1");
+    await v.click("button[type=submit]");
+    await v.getByRole("link", { name: "Payment Verifier" }).click();
     await v.waitForURL(/\/verifier$/);
     await v.waitForTimeout(1500);
-    ok("password set, dashboard opens", true);
+    ok("signs in with the password from the admin", true);
     const side = (await v.locator("aside nav").innerText())
       .split("\n")
       .filter((x) => !/^\d+$/.test(x));

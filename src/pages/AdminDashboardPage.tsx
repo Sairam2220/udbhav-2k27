@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { ROUTES } from "@/constants/routes";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { RoleLinks } from "@/components/admin/RoleLinks";
 import { useAdminAuth } from "@/hooks/useAdminAuth";
 import {
   AdminShell,
@@ -197,6 +198,7 @@ export function AdminDashboardPage() {
           Your account is signed in but is not on the admin allow-list. Contact
           the project owner to be added to <code>admin_users</code>.
         </p>
+        <RoleLinks userId={user.id} current="Admin" />
         <button
           type="button"
           onClick={async () => {
@@ -222,6 +224,7 @@ export function AdminDashboardPage() {
       onSectionChange={go}
       role="Admin"
       email={user.email ?? ""}
+      userId={user.id}
       onLogout={async () => {
         await signOut();
         navigate(ROUTES.ADMIN_LOGIN, { replace: true });

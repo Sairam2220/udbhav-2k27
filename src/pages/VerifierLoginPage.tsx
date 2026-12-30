@@ -8,8 +8,10 @@ import {
   secondaryButtonClass,
 } from "@/components/admin/AdminShell";
 import { AuthCard } from "@/components/admin/AuthCard";
+import { RoleLinks } from "@/components/admin/RoleLinks";
 import { ROUTES } from "@/constants/routes";
 import { useVerifierAuth } from "@/hooks/useVerifierAuth";
+import { VERIFIER_ROLE } from "@/lib/adminLabels";
 
 export function VerifierLoginPage() {
   const { user, isVerifier, loading, signIn, signOut } = useVerifierAuth();
@@ -37,6 +39,7 @@ export function VerifierLoginPage() {
             {user.email} does not have active Payment Verifier access. Ask an
             event admin.
           </Alert>
+          <RoleLinks userId={user.id} current={VERIFIER_ROLE} />
           <button
             type="button"
             onClick={() => void signOut()}
@@ -89,8 +92,8 @@ export function VerifierLoginPage() {
             {busy ? "Signing in…" : "Sign In"}
           </button>
           <p className="text-center text-xs text-slate-400">
-            New here, or forgot your password? An event admin can email you a
-            link to set one.
+            Accounts are created by event admins. Forgot your password? Ask an
+            event admin to set a new one.
           </p>
         </form>
       )}

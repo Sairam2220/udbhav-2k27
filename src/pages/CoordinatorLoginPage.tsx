@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { ClipboardList, Lock } from "lucide-react";
+import { RoleLinks } from "@/components/admin/RoleLinks";
+import { LEAD_ROLE } from "@/lib/adminLabels";
 import { ROUTES } from "@/constants/routes";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { useCoordinatorAuth } from "@/hooks/useCoordinatorAuth";
@@ -82,6 +84,10 @@ export function CoordinatorLoginPage() {
             This account is not an active Lab Lead / Tech Lead. Ask an admin to
             create or re-activate it.
           </p>
+        ) : null}
+
+        {!loading && user && !isCoordinator ? (
+          <RoleLinks userId={user.id} current={LEAD_ROLE} className="mt-6" />
         ) : null}
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">

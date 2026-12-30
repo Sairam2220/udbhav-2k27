@@ -871,17 +871,19 @@ export const adminApi = {
     invoke<{ waiting: number; verifiers: VerifierRow[] }>("admin-api", {
       action: "verifiers_list",
     }),
-  /** `emailError` is set when the account exists but the email failed. */
-  verifierInvite: (email: string, fullName: string) =>
-    invoke<{ emailError: string | null }>("admin-api", {
-      action: "verifier_invite",
+  /** The password is used only when the email has no account yet. */
+  verifierAdd: (email: string, fullName: string, password: string) =>
+    invoke<{ newAccount: boolean }>("admin-api", {
+      action: "verifier_add",
       email,
       fullName,
+      password,
     }),
-  verifierSendLink: (id: string) =>
-    invoke<{ emailError: string | null }>("admin-api", {
-      action: "verifier_send_link",
+  verifierReset: (id: string, password: string) =>
+    invoke<Record<string, unknown>>("admin-api", {
+      action: "verifier_reset",
       id,
+      password,
     }),
   verifierSetActive: (id: string, isActive: boolean) =>
     invoke<Record<string, unknown>>("admin-api", {
@@ -889,9 +891,9 @@ export const adminApi = {
       id,
       isActive,
     }),
-  verifierRevoke: (id: string) =>
+  verifierRemove: (id: string) =>
     invoke<Record<string, unknown>>("admin-api", {
-      action: "verifier_revoke",
+      action: "verifier_remove",
       id,
     }),
   verifierActivity: (id: string) =>
@@ -910,7 +912,7 @@ export const adminApi = {
     phone?: string;
     password: string;
   }) =>
-    invoke<{ coordinator: CoordinatorRow }>("admin-api", {
+    invoke<{ coordinator: CoordinatorRow; newAccount: boolean }>("admin-api", {
       action: "coordinator_create",
       ...payload,
     }),

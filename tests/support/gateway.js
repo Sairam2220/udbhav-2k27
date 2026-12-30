@@ -28,6 +28,9 @@ const U = (u) => ({
   email: u.email,
   app_metadata: {},
   user_metadata: u.user_metadata || {},
+  // An invitation that was never used has neither.
+  ...(u.password ? { email_confirmed_at: new Date().toISOString() } : {}),
+  ...(u.banned ? { banned_until: "2099-01-01T00:00:00Z" } : {}),
   created_at: new Date().toISOString(),
 });
 http
@@ -191,6 +194,15 @@ http
           });
         }
         if (p === "/auth/v1/logout") return J(r, 204, {});
+        if (p === "/auth/v1/admin/users" && q.method === "GET") {
+          const s = new URL(q.url, "http://x").searchParams;
+          const n = Number(s.get("per_page") || 50);
+          const { rows } = await pg.query(
+            "select * from auth.users order by id limit $1 offset $2",
+            [n, n * (Number(s.get("page") || 1) - 1)],
+          );
+          return J(r, 200, { users: rows.map(U), aud: "authenticated" });
+        }
         if (p === "/auth/v1/admin/users" && q.method === "POST") {
           const d = JSON.parse(b);
           try {
@@ -209,12 +221,12 @@ http
           const d = b.length ? JSON.parse(b) : {};
           if (q.method === "DELETE")
             await pg.query("delete from auth.users where id=$1", [m[1]]);
-          else if (d.ban_duration)
+          if (d.ban_duration)
             await pg.query("update auth.users set banned=$2 where id=$1", [
               m[1],
               d.ban_duration !== "none",
             ]);
-          else
+          if (d.password)
             await pg.query("update auth.users set password=$2 where id=$1", [
               m[1],
               d.password,

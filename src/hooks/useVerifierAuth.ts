@@ -4,8 +4,8 @@ import { supabase } from "@/lib/supabase";
 
 /**
  * Payment Verifier authentication via Supabase Auth: a user listed in
- * `payment_verifiers` with is_active = true. Accounts exist only by invitation
- * of an admin. This only decides which page to show; every request is checked
+ * `payment_verifiers` with is_active = true. Only an admin
+ * adds or removes them. This only decides which page to show; every request is checked
  * again by the server.
  */
 export function useVerifierAuth() {

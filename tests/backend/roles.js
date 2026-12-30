@@ -58,61 +58,54 @@ const auth = async (p, b, t, m = "POST") => {
   });
   const M = async () =>
     (await fn("admin-api", { action: "overview" }, A)).j.metrics;
-  // ---- invitation
+  // ---- adding a verifier: admins only, nothing emailed
   const ve = "verifier" + k + "@test.local";
-  const inv = { action: "verifier_invite", email: ve, fullName: "Vera Fier" };
-  ok("lead cannot invite", (await fn("admin-api", inv, L)).s === 403);
+  const add = {
+    action: "verifier_add",
+    email: ve,
+    fullName: "Vera Fier",
+    password: "password1",
+  };
+  const accounts = async (e) =>
+    (await q("select id from auth.users where email=$1", [e])).length;
+  const emails = async () =>
+    (await q("select count(*)::int n from email_logs"))[0].n + mails().length;
+  const signsIn = async (email, password) =>
+    (await auth("token?grant_type=password", { email, password })).s === 200;
+  const mailsBefore = await emails();
+  ok("lead cannot add", (await fn("admin-api", add, L)).s === 403);
   ok(
-    "anonymous cannot invite",
-    [401, 403].includes((await fn("admin-api", inv)).s),
+    "anonymous cannot add",
+    [401, 403].includes((await fn("admin-api", add)).s),
   );
-  r = await fn("admin-api", { ...inv, email: "nope" }, A);
+  r = await fn("admin-api", { ...add, email: "nope" }, A);
   ok("bad email refused", r.s === 422, r);
-  r = await fn("admin-api", { ...inv, email: "lead@test.local" }, A);
-  ok("a lead cannot also be a verifier", r.s === 409, r);
-  r = await fn("admin-api", inv, A);
-  ok("admin invites", r.s === 200 && !r.j.emailError, r);
+  r = await fn("admin-api", { ...add, password: "" }, A);
   ok(
-    "response holds no link or token",
-    !/token|http/i.test(JSON.stringify(r.j)),
+    "a new email needs a password",
+    r.s === 422 &&
+      /no sign-in account/.test(r.j.error) &&
+      !(await accounts(ve)),
     r,
   );
-  ok("same person twice refused", (await fn("admin-api", inv, A)).s === 409);
-  let mail = mails()
-    .filter((m) => m.to.includes(ve))
-    .pop();
+  r = await fn("admin-api", { ...add, email: " " + ve.toUpperCase() }, A);
+  ok("admin adds a verifier", r.s === 200 && r.j.newAccount === true, r);
+  ok("response holds no password", !/password1/.test(JSON.stringify(r.j)), r);
+  ok("same person twice refused", (await fn("admin-api", add, A)).s === 409);
+  ok("one account", (await accounts(ve)) === 1);
   ok(
-    "invitation email delivered",
-    /invited/i.test(mail?.subject) && /set-password#token=/.test(mail.text),
-    mail?.subject,
-  );
-  const tok = mail.text.match(/token=(\w+)&type=(\w+)/);
-  ok(
-    "link is not stored in the logs",
+    "password is not in the audit log",
     (
       await q(
-        "select 1 from email_logs where to_jsonb(email_logs)::text like '%'||$1||'%' union all select 1 from audit_log where to_jsonb(audit_log)::text like '%'||$1||'%'",
-        [tok[1]],
+        "select 1 from audit_log where to_jsonb(audit_log)::text like '%password1%'",
       )
     ).length === 0,
   );
-  ok(
-    "no sign-in before a password is set",
-    (
-      await auth("token?grant_type=password", {
-        email: ve,
-        password: "password1",
-      })
-    ).s === 400,
-  );
-  r = await auth("verify", { token_hash: tok[1], type: tok[2] });
-  await auth("user", { password: "password1" }, r.j.access_token, "PUT");
-  ok(
-    "link works once",
-    (await auth("verify", { token_hash: tok[1], type: tok[2] })).s === 403,
-  );
+  r = await fn("admin-api", { action: "verifier_invite", email: ve }, A);
+  ok("the old invitation action is gone", r.s === 400, r);
+  ok("adding sends no email", (await emails()) === mailsBefore);
   const V = await login(ve);
-  ok("verifier signs in with the new password", !!V);
+  ok("verifier signs in with that password", !!V);
   r = await fn("admin-payment", { action: "me" }, V);
   ok(
     "verifier role recognised",
@@ -132,10 +125,10 @@ const auth = async (p, b, t, m = "POST") => {
     "coordinators_list",
     "coordinator_create",
     "verifiers_list",
-    "verifier_invite",
+    "verifier_add",
     "verifier_update",
-    "verifier_revoke",
-    "verifier_send_link",
+    "verifier_remove",
+    "verifier_reset",
     "verifier_activity",
     "feature_set",
   ])
@@ -674,7 +667,7 @@ const auth = async (p, b, t, m = "POST") => {
     !/reviewer|emailTrend|revenue/.test(JSON.stringify(la)),
     la,
   );
-  // ---- pause, reset, revoke, return
+  // ---- pause, reset, remove, return
   r = await fn(
     "admin-api",
     { action: "verifier_update", id: vid, isActive: false },
@@ -684,11 +677,6 @@ const auth = async (p, b, t, m = "POST") => {
     "paused verifier blocked at once, same session",
     (await fn("admin-payment", { action: "queue" }, V)).s === 403,
     r,
-  );
-  ok(
-    "no link while paused",
-    (await fn("admin-api", { action: "verifier_send_link", id: vid }, A)).s ===
-      409,
   );
   {
     let e;
@@ -738,49 +726,239 @@ const auth = async (p, b, t, m = "POST") => {
     "activated again",
     (await fn("admin-payment", { action: "queue" }, V)).s === 200,
   );
-  r = await fn("admin-api", { action: "verifier_send_link", id: vid }, A);
-  mail = mails().pop();
-  ok(
-    "password reset link by email",
-    r.s === 200 &&
-      /new password/i.test(mail.subject) &&
-      mail.to.includes(ve) &&
-      /type=recovery/.test(mail.text),
-    [r, mail.subject],
+  r = await fn(
+    "admin-api",
+    { action: "verifier_reset", id: vid, password: "short" },
+    A,
   );
-  r = await fn("admin-api", { action: "verifier_revoke", id: vid }, A);
+  ok("short password refused", r.s === 422, r);
+  r = await fn(
+    "admin-api",
+    { action: "verifier_reset", id: vid, password: "password2" },
+    A,
+  );
   ok(
-    "revoked: blocked and cannot sign in",
+    "admin sets a new password",
+    r.s === 200 &&
+      (await signsIn(ve, "password2")) &&
+      !(await signsIn(ve, "password1")),
+    r,
+  );
+  const remove = (id, tok = A) =>
+    fn("admin-api", { action: "verifier_remove", id }, tok);
+  ok(
+    "a verifier or lead cannot remove",
+    (await remove(vid, V)).s === 403 && (await remove(vid, L)).s === 403,
+  );
+  r = await remove(vid);
+  ok(
+    "removed: no payment access, account stays",
     r.s === 200 &&
       (await fn("admin-payment", { action: "me" }, V)).s === 403 &&
-      (
-        await auth("token?grant_type=password", {
-          email: ve,
-          password: "password1",
-        })
-      ).s === 400,
+      (await signsIn(ve, "password2")) &&
+      (await accounts(ve)) === 1,
     r,
   );
   ok(
-    "revoked cannot simply be activated",
+    "removed cannot simply be activated or given a password",
     (
       await fn(
         "admin-api",
         { action: "verifier_update", id: vid, isActive: true },
         A,
       )
-    ).s === 409,
+    ).s === 409 &&
+      (
+        await fn(
+          "admin-api",
+          { action: "verifier_reset", id: vid, password: "password3" },
+          A,
+        )
+      ).s === 409,
   );
   ok(
-    "history stays after revoking",
+    "history stays after removing",
     (await q("select 1 from audit_log where actor_email=$1", [ve])).length > 5,
   );
-  r = await fn("admin-api", { action: "verifier_send_link", id: vid }, A);
+  // Accounts removed by the earlier version were blocked from signing in.
+  await q("update auth.users set banned=true where email=$1", [ve]);
+  r = await fn("admin-api", { ...add, password: "" }, A);
+  const again = await q("select id from payment_verifiers where email=$1", [
+    ve,
+  ]);
   ok(
-    "new invitation restores access",
-    r.s === 200 && (await fn("admin-payment", { action: "me" }, V)).s === 200,
+    "added again: same row, account and password",
+    r.s === 200 &&
+      r.j.newAccount === false &&
+      again.length === 1 &&
+      again[0].id === vid &&
+      (await signsIn(ve, "password2")) &&
+      (await fn("admin-payment", { action: "me" }, V)).s === 200,
+    [r, again],
+  );
+
+  // ---- one account, several roles
+  const roleRow = async (table, e) =>
+    (await q(`select * from ${table} where email=$1`, [e]))[0];
+  const leadBefore = await roleRow("lab_tech_leads", "lead@test.local");
+  const adminBefore = await roleRow("admin_users", "admin@test.local");
+  r = await fn(
+    "admin-api",
+    { ...add, email: "lead@test.local", password: "different1" },
+    A,
+  );
+  const leadVerifier = await roleRow("payment_verifiers", "lead@test.local");
+  ok(
+    "a lead can also be a verifier",
+    r.s === 200 &&
+      r.j.newAccount === false &&
+      leadVerifier.user_id === leadBefore.user_id &&
+      (await accounts("lead@test.local")) === 1,
     r,
   );
+  ok(
+    "the password in use is not changed",
+    (await signsIn("lead@test.local", "password1")) &&
+      !(await signsIn("lead@test.local", "different1")),
+  );
+  ok(
+    "that session has both roles, not admin",
+    (await fn("coordinator-api", { action: "me" }, L)).s === 200 &&
+      (await fn("admin-payment", { action: "me" }, L)).j.role ===
+        "payment_verifier" &&
+      (await fn("admin-api", { action: "overview" }, L)).s === 403,
+  );
+  r = await fn(
+    "admin-api",
+    { ...add, email: "admin@test.local", password: "" },
+    A,
+  );
+  const adminVerifier = await roleRow("payment_verifiers", "admin@test.local");
+  ok(
+    "an admin can also be a verifier",
+    r.s === 200 && adminVerifier.user_id === adminBefore.user_id,
+    r,
+  );
+  r = await fn("admin-payment", { action: "me" }, A);
+  ok(
+    "and keeps admin rights",
+    r.j.role === "admin" &&
+      !!(await roleRow("payment_verifiers", "admin@test.local")).accepted_at,
+    r,
+  );
+  const lead = (email, password = "") =>
+    fn(
+      "admin-api",
+      { action: "coordinator_create", email, fullName: "Both Roles", password },
+      A,
+    );
+  r = await lead(ve);
+  ok(
+    "a verifier can also be a lead",
+    r.s === 200 &&
+      r.j.newAccount === false &&
+      (await accounts(ve)) === 1 &&
+      (await fn("coordinator-api", { action: "me" }, V)).s === 200 &&
+      (await fn("admin-payment", { action: "me" }, V)).s === 200,
+    r,
+  );
+  ok("the same lead twice refused", (await lead(ve)).s === 409);
+  r = await lead("admin@test.local");
+  const adminLead = r.j.coordinator;
+  ok(
+    "all three roles on one account",
+    r.s === 200 &&
+      (await accounts("admin@test.local")) === 1 &&
+      (await fn("admin-api", { action: "coordinators_list" }, A)).s === 200 &&
+      (await fn("coordinator-api", { action: "me" }, A)).s === 200,
+    r,
+  );
+  ok(
+    "a new lead still needs a password",
+    (await lead("new" + k + "@test.local")).s === 422,
+  );
+  // A second admin must not get a new password through another role.
+  const a2 = "admin2" + k + "@test.local";
+  await fn("admin-api", { ...add, email: a2 }, A);
+  await lead(a2);
+  const v2 = await roleRow("payment_verifiers", a2);
+  await q("insert into admin_users(user_id,email) values($1,$2)", [
+    v2.user_id,
+    a2,
+  ]);
+  ok(
+    "another admin's password cannot be changed through a role",
+    (
+      await fn(
+        "admin-api",
+        { action: "verifier_reset", id: v2.id, password: "taken-over" },
+        A,
+      )
+    ).s === 409 &&
+      (
+        await fn(
+          "admin-api",
+          {
+            action: "coordinator_reset",
+            id: (await roleRow("lab_tech_leads", a2)).id,
+            password: "taken-over",
+          },
+          A,
+        )
+      ).s === 409 &&
+      (await signsIn(a2, "password1")),
+  );
+  // An invitation from the earlier version that was never used.
+  const old = "old" + k + "@test.local";
+  const { u: oldId } = (
+    await q("insert into auth.users(email) values($1) returning id u", [old])
+  )[0];
+  ok(
+    "an account without a password asks for one",
+    (await fn("admin-api", { ...add, email: old, password: "" }, A)).s === 422,
+  );
+  r = await fn("admin-api", { ...add, email: old }, A);
+  ok(
+    "and is then used, not duplicated",
+    r.s === 200 &&
+      (await roleRow("payment_verifiers", old)).user_id === oldId &&
+      (await signsIn(old, "password1")),
+    r,
+  );
+  ok(
+    "no email was sent for any of this",
+    (
+      await q(
+        "select 1 from email_logs where email_type like 'verifier%' or recipient_email = any($1)",
+        [[ve, a2, old, "lead@test.local", "admin@test.local"]],
+      )
+    ).length === 0 &&
+      !mails().some((m) => [ve, a2, old].some((e) => m.to.includes(e))),
+  );
+
+  // Removing the role leaves everything else as it was.
+  await remove(leadVerifier.id);
+  await remove(adminVerifier.id);
+  await remove(v2.id);
+  const after = await roleRow("lab_tech_leads", "lead@test.local");
+  ok(
+    "removing the verifier role keeps the other roles",
+    JSON.stringify(after.user_id) === JSON.stringify(leadBefore.user_id) &&
+      after.is_active &&
+      JSON.stringify(after.assigned_domains) ===
+        JSON.stringify(leadBefore.assigned_domains) &&
+      (await fn("coordinator-api", { action: "me" }, L)).s === 200 &&
+      (await fn("admin-payment", { action: "me" }, L)).s === 403 &&
+      (await fn("admin-api", { action: "overview" }, A)).s === 200,
+    after,
+  );
+  // The later suites expect only the original roles.
+  await q("delete from lab_tech_leads where id=$1 or email = any($2)", [
+    adminLead.id,
+    [ve, a2],
+  ]);
+  await q("delete from admin_users where email=$1", [a2]);
+  await q("update auth.users set password='password1' where email=$1", [ve]);
   ok(
     "account changes audited",
     (

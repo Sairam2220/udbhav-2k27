@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LogOut, Menu, ShieldCheck, X, type LucideIcon } from "lucide-react";
+import { RoleLinks } from "@/components/admin/RoleLinks";
 
 export interface NavItem<T extends string> {
   id: T;
@@ -16,6 +17,7 @@ export function AdminShell<T extends string>({
   onSectionChange,
   role,
   email,
+  userId,
   onLogout,
   children,
 }: {
@@ -24,6 +26,7 @@ export function AdminShell<T extends string>({
   onSectionChange: (section: T) => void;
   role: string;
   email: string;
+  userId: string;
   onLogout: () => void;
   children: ReactNode;
 }) {
@@ -62,6 +65,7 @@ export function AdminShell<T extends string>({
         ))}
       </nav>
       <div className="border-t border-slate-800 p-4">
+        <RoleLinks userId={userId} current={role} className="mb-3" />
         <p className="truncate text-xs text-slate-400">{email}</p>
         <button
           type="button"
@@ -348,6 +352,8 @@ export function StatusBadge({ status }: { status: string }) {
     sending: "border-sky-500/40 bg-sky-500/15 text-sky-200",
     not_sent: "border-amber-500/40 bg-amber-500/15 text-amber-200",
     correction_required: "border-amber-500/40 bg-amber-500/15 text-amber-200",
+    removed: "border-slate-500/40 bg-slate-500/15 text-slate-300",
+    not_signed_in: "border-sky-500/40 bg-sky-500/15 text-sky-200",
     revoked: "border-rose-500/40 bg-rose-500/15 text-rose-200",
     failed: "border-rose-500/40 bg-rose-500/15 text-rose-200",
     error: "border-rose-500/40 bg-rose-500/15 text-rose-200",

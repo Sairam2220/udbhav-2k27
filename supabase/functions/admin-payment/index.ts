@@ -86,7 +86,11 @@ const DECISION_ERRORS: [string, string, number][] = [
     422,
   ],
   ["SCREENSHOT_MISSING", "There is no screenshot for this payment.", 422],
-  ["REGISTRATION_INCOMPLETE", "The team's Avenger details are incomplete.", 422],
+  [
+    "REGISTRATION_INCOMPLETE",
+    "The team's Avenger details are incomplete.",
+    422,
+  ],
   [
     "TEAM_NOT_SHORTLISTED",
     "Round 2 needs a verified Round 1 payment, a completed evaluation and an admin's selection.",
@@ -135,18 +139,16 @@ async function handle(req: Request): Promise<Response> {
   const action = s(body.action);
 
   if (action === "me") {
-    if (caller.role === "payment_verifier") {
-      const now = new Date().toISOString();
-      await admin
+    // Also for an admin who is a Payment Verifier too; others have no row.
+    const now = new Date().toISOString();
+    const ownRow = (changes: Record<string, string>) =>
+      admin
         .from("payment_verifiers")
-        .update({ last_login_at: now })
-        .eq("user_id", caller.id);
-      await admin
-        .from("payment_verifiers")
-        .update({ accepted_at: now })
+        .update(changes)
         .eq("user_id", caller.id)
-        .is("accepted_at", null);
-    }
+        .eq("is_active", true);
+    await ownRow({ last_login_at: now });
+    await ownRow({ accepted_at: now }).is("accepted_at", null);
     return jsonResponse({
       ok: true,
       role: caller.role,

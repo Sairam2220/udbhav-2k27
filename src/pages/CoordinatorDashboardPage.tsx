@@ -116,7 +116,7 @@ export function CoordinatorDashboardPage() {
 
   if (!user || !isCoordinator) {
     if (user && isAdmin) {
-      // Admins have their own console; never mix the two interfaces.
+      // An admin who is not a lead as well: only a lead row opens this page.
       return (
         <div className="admin-scope flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 px-5 text-center text-slate-100">
           <h1 className="font-display text-xl font-semibold text-white">
@@ -153,6 +153,7 @@ export function CoordinatorDashboardPage() {
       onSectionChange={go}
       role={LEAD_ROLE}
       email={user.email ?? ""}
+      userId={user.id}
       onLogout={async () => {
         await signOut();
         navigate(ROUTES.TASK_ADDER_LOGIN, { replace: true });

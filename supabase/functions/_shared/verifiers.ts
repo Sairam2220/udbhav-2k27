@@ -1,19 +1,17 @@
 // UDBHAV 2K27 — Payment Verifier accounts. Called from admin-api only, after
 // the caller has been confirmed as an admin.
 //
-// Nobody types or sees a password here: the verifier gets a one-time link by
-// email and sets their own. The link is never logged or returned.
+// Only admins add or remove verifiers, and nothing is emailed. Removing one
+// closes the role only: the sign-in account may hold other roles.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
+import { accountFor, resetPassword } from "./accounts.ts";
 import { writeAudit, type Actor } from "./audit.ts";
 import { errorResponse, jsonResponse } from "./cors.ts";
 import { fetchAll } from "./db.ts";
-import { sendNotification, SITE_URL, verifierAccessEmail } from "./email.ts";
 
 const COLUMNS =
   "id, user_id, email, full_name, is_active, deactivated_at, revoked_at, invited_at, accepted_at, last_login_at, created_at";
-/** Long enough to outlast the event; lifted again by a new invitation. */
-const BAN = "87600h";
 const s = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
 interface VerifierRow {
@@ -27,47 +25,6 @@ interface VerifierRow {
   [key: string]: unknown;
 }
 
-/** Email a one-time link. The account is created with the first invitation. */
-async function sendLink(
-  admin: SupabaseClient,
-  actor: Actor,
-  to: { email: string; name: string },
-  invitation: boolean,
-  newAccount: boolean,
-): Promise<{ userId: string | null; error: string | null }> {
-  const { data, error } = newAccount
-    ? await admin.auth.admin.generateLink({
-        type: "invite",
-        email: to.email,
-        options: { data: { role: "payment_verifier", full_name: to.name } },
-      })
-    : await admin.auth.admin.generateLink({
-        type: "recovery",
-        email: to.email,
-      });
-  if (error || !data.user || !data.properties?.hashed_token)
-    return {
-      userId: null,
-      error: error?.message ?? "Could not create a link.",
-    };
-  const link = `${SITE_URL}/verifier/set-password#token=${encodeURIComponent(data.properties.hashed_token)}&type=${newAccount ? "invite" : "recovery"}`;
-  const sent = await sendNotification({
-    admin,
-    actor,
-    emailType: invitation ? "verifier_invitation" : "verifier_access_reset",
-    teamRowId: null,
-    teamCode: null,
-    recipientEmail: to.email,
-    recipientName: to.name,
-    ...verifierAccessEmail({ name: to.name, link, invitation }),
-    dedupeKey: `verifier:${crypto.randomUUID()}`,
-  });
-  return {
-    userId: data.user.id,
-    error: sent.status === "sent" ? null : (sent.error ?? "Email not sent."),
-  };
-}
-
 export async function handleVerifierAction(
   admin: SupabaseClient,
   actor: Actor,
@@ -76,11 +33,15 @@ export async function handleVerifierAction(
   const action = s(body.action);
 
   if (action === "verifiers_list") {
-    const [verifiers, payments, activity] = await Promise.all([
-      admin
-        .from("payment_verifiers")
-        .select(COLUMNS)
-        .order("created_at", { ascending: false }),
+    const verifiers = await admin
+      .from("payment_verifiers")
+      .select(COLUMNS)
+      .order("created_at", { ascending: false });
+    if (verifiers.error)
+      return errorResponse("Could not load the Payment Verifiers.", 500);
+    // Someone who is also an admin decides payments with admin rights.
+    const userIds = verifiers.data.map((v) => v.user_id).filter(Boolean);
+    const [payments, activity] = await Promise.all([
       fetchAll<{
         payment_status: string;
         verification_started_by: string | null;
@@ -100,12 +61,13 @@ export async function handleVerifierAction(
         admin
           .from("audit_log")
           .select("id, actor_user_id, action, created_at")
-          .eq("actor_role", "payment_verifier")
+          .in("actor_role", ["admin", "payment_verifier"])
+          .in("actor_user_id", userIds)
           .order("id")
           .range(from, to),
       ),
     ]);
-    if (verifiers.error || payments.error || activity.error)
+    if (payments.error || activity.error)
       return errorResponse("Could not load the Payment Verifiers.", 500);
     return jsonResponse({
       ok: true,
@@ -136,66 +98,78 @@ export async function handleVerifierAction(
     });
   }
 
-  if (action === "verifier_invite") {
+  if (action === "verifier_add") {
     const email = s(body.email).toLowerCase();
     const name = s(body.fullName);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))
       return errorResponse("Enter a valid email address.", 422);
     if (name.length < 2 || name.length > 120)
       return errorResponse("Enter the person's full name.", 422);
-    // One account has one role.
-    const [verifier, lead, adminUser] = await Promise.all(
-      ["payment_verifiers", "lab_tech_leads", "admin_users"].map((table) =>
-        admin
-          .from(table)
-          .select("email")
-          .ilike("email", email.replace(/[%_\\]/g, "\\$&"))
-          .limit(1),
-      ),
-    );
-    if (verifier!.error || lead!.error || adminUser!.error)
-      return errorResponse("Could not check this email address.", 500);
-    if (verifier!.data.length)
-      return errorResponse(
-        "This person is already a Payment Verifier. Send them a new link instead.",
-        409,
-      );
-    if (lead!.data.length || adminUser!.data.length)
-      return errorResponse(
-        "This email already has another role. Use a different email address.",
-        409,
-      );
-    const { data: row, error } = await admin
+    // The email may already be an Admin or a Lab Lead / Tech Lead.
+    const byEmail = await admin
       .from("payment_verifiers")
-      .insert({ email, full_name: name, invited_by: actor.id })
       .select(COLUMNS)
-      .single();
-    if (error) return errorResponse("Could not save the invitation.", 500);
-    const link = await sendLink(admin, actor, { email, name }, true, true);
-    if (!link.userId) {
-      // Nothing was created or emailed, so the empty row is taken back.
-      await admin.from("payment_verifiers").delete().eq("id", row.id);
-      return errorResponse(
-        /already|exists|registered/i.test(link.error ?? "")
-          ? "This email already has an account. Use a different email address."
-          : `Could not create the invitation: ${link.error}`,
-        400,
-      );
+      .eq("email", email)
+      .maybeSingle();
+    if (byEmail.error)
+      return errorResponse("Could not check this email address.", 500);
+    const already = "This person is already a Payment Verifier.";
+    let row = byEmail.data as unknown as VerifierRow | null;
+    if (row?.user_id && !row.revoked_at) return errorResponse(already, 409);
+
+    const account = await accountFor(admin, {
+      email,
+      fullName: name,
+      password: typeof body.password === "string" ? body.password : "",
+    });
+    if ("response" in account) return account.response;
+    if (!row) {
+      // The same account, saved here under an earlier email address.
+      const byUser = await admin
+        .from("payment_verifiers")
+        .select(COLUMNS)
+        .eq("user_id", account.userId)
+        .maybeSingle();
+      if (byUser.error)
+        return errorResponse("Could not check this email address.", 500);
+      row = byUser.data as unknown as VerifierRow | null;
+      if (row && !row.revoked_at) return errorResponse(already, 409);
     }
-    const { error: linkError } = await admin
-      .from("payment_verifiers")
-      .update({ user_id: link.userId })
-      .eq("id", row.id);
-    if (linkError) return errorResponse("Could not save the account.", 500);
+
+    const values = {
+      user_id: account.userId,
+      email,
+      full_name: name,
+      is_active: true,
+      deactivated_at: null,
+      revoked_at: null,
+    };
+    // Someone who was removed gets their old row back, with its history.
+    const { data: saved, error } = await (
+      row
+        ? admin.from("payment_verifiers").update(values).eq("id", row.id)
+        : admin
+            .from("payment_verifiers")
+            .insert({ ...values, invited_by: actor.id })
+    )
+      .select("id")
+      .single();
+    if (error) {
+      // Only an account made a moment ago, for this row, is taken back.
+      if (account.created) await admin.auth.admin.deleteUser(account.userId);
+      return error.code === "23505"
+        ? errorResponse(already, 409)
+        : errorResponse("Could not save the Payment Verifier.", 500);
+    }
     await writeAudit(
       admin,
       actor,
-      "verifier_invited",
+      "verifier_added",
       "payment_verifiers",
-      row.id,
-      { details: { email, email_sent: !link.error, error: link.error } },
+      saved.id,
+      { details: { email, new_account: account.created } },
     );
-    return jsonResponse({ ok: true, emailError: link.error });
+    return jsonResponse({ ok: true, newAccount: account.created });
   }
 
   const { data, error } = await admin
@@ -205,18 +179,14 @@ export async function handleVerifierAction(
     .maybeSingle();
   if (error || !data) return errorResponse("Payment Verifier not found.", 404);
   const verifier = data as unknown as VerifierRow;
-  const save = async (
-    changes: Record<string, unknown>,
-    name: string,
-    details: Record<string, unknown> = {},
-  ) => {
+  const save = async (changes: Record<string, unknown>, name: string) => {
     const { error } = await admin
       .from("payment_verifiers")
       .update(changes)
       .eq("id", verifier.id);
     if (error) return errorResponse("Could not save the change.", 500);
     await writeAudit(admin, actor, name, "payment_verifiers", verifier.id, {
-      details: { email: verifier.email, ...details },
+      details: { email: verifier.email },
       previous: Object.fromEntries(
         Object.keys(changes).map((k) => [k, verifier[k] ?? null]),
       ),
@@ -232,7 +202,7 @@ export async function handleVerifierAction(
         return errorResponse("isActive is required.", 400);
       if (verifier.revoked_at)
         return errorResponse(
-          "Access was revoked. Send a new invitation instead.",
+          "This person was removed. Add them again instead.",
           409,
         );
       const problem = await save(
@@ -245,55 +215,37 @@ export async function handleVerifierAction(
       return problem ?? jsonResponse({ ok: true });
     }
 
-    case "verifier_revoke": {
-      // The row is closed first, so access ends even if Auth does not answer.
+    case "verifier_remove": {
+      if (verifier.revoked_at) return jsonResponse({ ok: true });
       const problem = await save(
         { is_active: false, revoked_at: new Date().toISOString() },
-        "verifier_revoked",
+        "verifier_removed",
       );
-      if (problem) return problem;
-      if (verifier.user_id) {
-        const { error } = await admin.auth.admin.updateUserById(
-          verifier.user_id,
-          { ban_duration: BAN },
-        );
-        if (error) console.error("verifier ban failed", error.message);
-      }
-      return jsonResponse({ ok: true });
+      return problem ?? jsonResponse({ ok: true });
     }
 
-    case "verifier_send_link": {
-      if (!verifier.is_active && !verifier.revoked_at)
-        return errorResponse("Activate this account first.", 409);
-      if (verifier.revoked_at && verifier.user_id) {
-        const { error } = await admin.auth.admin.updateUserById(
-          verifier.user_id,
-          { ban_duration: "none" },
+    case "verifier_reset": {
+      if (!verifier.user_id || verifier.revoked_at)
+        return errorResponse(
+          "This person was removed. Add them again instead.",
+          409,
         );
-        if (error) return errorResponse("Could not restore the account.", 500);
-      }
-      const invitation = !verifier.accepted_at || Boolean(verifier.revoked_at);
-      const link = await sendLink(
+      const refused = await resetPassword(
+        admin,
+        actor.id,
+        verifier.user_id,
+        typeof body.password === "string" ? body.password : "",
+      );
+      if (refused) return refused;
+      await writeAudit(
         admin,
         actor,
-        { email: verifier.email, name: verifier.full_name },
-        invitation,
-        !verifier.user_id,
+        "verifier_password_reset",
+        "payment_verifiers",
+        verifier.id,
+        { details: { email: verifier.email } },
       );
-      if (!link.userId)
-        return errorResponse(`Could not create a link: ${link.error}`, 502);
-      const problem = await save(
-        {
-          user_id: link.userId,
-          is_active: true,
-          deactivated_at: null,
-          revoked_at: null,
-          ...(invitation ? { invited_at: new Date().toISOString() } : {}),
-        },
-        invitation ? "verifier_invited" : "verifier_access_reset",
-        { email_sent: !link.error, error: link.error },
-      );
-      return problem ?? jsonResponse({ ok: true, emailError: link.error });
+      return jsonResponse({ ok: true });
     }
 
     case "verifier_activity": {

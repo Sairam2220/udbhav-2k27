@@ -6,7 +6,7 @@ export interface CoordinatorAuthState {
   user: User | null;
   /** True for an ACTIVE Lab Lead / Tech Lead (lab_tech_leads table). */
   isCoordinator: boolean;
-  /** True when the signed-in user is an admin (must not use the coordinator UI). */
+  /** True when the signed-in user is an admin. One account can have both roles. */
   isAdmin: boolean;
   fullName: string | null;
   loading: boolean;
@@ -15,7 +15,7 @@ export interface CoordinatorAuthState {
 /**
  * Lab Lead / Tech Lead authentication via Supabase Auth: a user listed in
  * `lab_tech_leads` with is_active = true. Accounts are created only by admins
- * (no public sign-up). Admin accounts are never treated as leads.
+ * (no public sign-up). Being an admin does not make someone a lead.
  */
 export function useCoordinatorAuth() {
   const [state, setState] = useState<CoordinatorAuthState>({

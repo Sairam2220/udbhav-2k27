@@ -66,7 +66,8 @@ export function CoordinatorManagementSection({
       return setError("Enter the person's full name.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()))
       return setError("Enter a valid email address.");
-    if (password.length < 8)
+    // The server asks for a password when the email has no account yet.
+    if (password && password.length < 8)
       return setError("Password must be at least 8 characters.");
     setCreating(true);
     const res = await adminApi.coordinatorCreate({
@@ -84,7 +85,11 @@ export function CoordinatorManagementSection({
     setEmail("");
     setPhone("");
     setPassword("");
-    flash(`Account created for ${res.data.coordinator.email}.`);
+    flash(
+      res.data.newAccount
+        ? `Account created for ${res.data.coordinator.email}.`
+        : `${res.data.coordinator.email} already had an account. It now has this role too, with the same password.`,
+    );
     await load();
     onChanged();
   };
@@ -202,7 +207,7 @@ export function CoordinatorManagementSection({
           </div>
           <div>
             <label htmlFor="coord-password" className={adminLabelClass}>
-              Initial Password <span className="text-rose-400">*</span>
+              Password (new accounts only)
             </label>
             <input
               id="coord-password"
@@ -216,7 +221,9 @@ export function CoordinatorManagementSection({
           </div>
         </div>
         <p className="mt-2 text-xs text-slate-500">
-          Share the email and password privately. They sign in at{" "}
+          If the email already has an account in another role, leave the
+          password empty: the person keeps the one they have. Share a new
+          password privately. They sign in at{" "}
           <span className="font-mono text-slate-400">/task_adder</span>.
           Passwords are stored by Supabase Auth (hashed), never in this
           frontend.
@@ -376,7 +383,8 @@ export function CoordinatorManagementSection({
             </h3>
             <p className="mt-1 text-sm text-slate-400">
               Set a new password for{" "}
-              <span className="text-slate-200">{resetTarget.email}</span>.
+              <span className="text-slate-200">{resetTarget.email}</span>. It
+              applies to every role of this account.
             </p>
             <div className="mt-4">
               <label htmlFor="coord-new-password" className={adminLabelClass}>

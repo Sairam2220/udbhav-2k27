@@ -58,6 +58,7 @@ export function VerifierDashboardPage() {
   return (
     <Dashboard
       email={user.email ?? ""}
+      userId={user.id}
       onLogout={async () => {
         await signOut();
         navigate(ROUTES.VERIFIER_LOGIN, { replace: true });
@@ -68,9 +69,11 @@ export function VerifierDashboardPage() {
 
 function Dashboard({
   email,
+  userId,
   onLogout,
 }: {
   email: string;
+  userId: string;
   onLogout: () => void;
 }) {
   const [section, setSection] = useState<Section>(
@@ -98,6 +101,7 @@ function Dashboard({
       onSectionChange={go}
       role={VERIFIER_ROLE}
       email={email}
+      userId={userId}
       onLogout={onLogout}
     >
       <div className="space-y-5">

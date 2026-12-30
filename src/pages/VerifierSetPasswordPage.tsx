@@ -11,7 +11,8 @@ import { ROUTES } from "@/constants/routes";
 import { supabase } from "@/lib/supabase";
 
 /**
- * Opened from the invitation or reset email. The one-time token is used only
+ * For links from invitation emails sent before admins set passwords themselves;
+ * no new ones are sent. The one-time token is used only
  * when the form is submitted, so an email scanner that opens the link does not
  * use it up. It is in the hash, which browsers never send to a server.
  */
