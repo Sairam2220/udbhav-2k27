@@ -9,6 +9,7 @@ import { REGISTRATION_DEADLINE_LABEL } from "@/lib/registration/data";
 import { HeroButtons } from "@/components/sections/HeroButtons";
 import { ROUTES } from "@/constants/routes";
 import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { useOneScrollJump } from "@/hooks/useOneScrollJump";
 import { domainStyleVars } from "@/lib/domainTheme";
 
 /**
@@ -45,6 +46,8 @@ export function HeroSection() {
   const [prefersReduced, setPrefersReduced] = useState(false);
   const [hoveredDomain, setHoveredDomain] = useState<string | null>(null);
   const orbitHoverRef = useRef(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  useOneScrollJump(sectionRef, "hero-domains");
 
   /** Move exactly one section forward (same as a single scroll gesture). */
   const goToNextSection = (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -60,6 +63,13 @@ export function HeroSection() {
     if (next) window.scrollTo({ top: next.offsetTop, behavior: "smooth" });
   };
 
+  const goToDomains = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    document.getElementById("hero-domains")?.scrollIntoView({
+      behavior: prefersReduced ? "auto" : "smooth",
+    });
+  };
+
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => setPrefersReduced(motion.matches);
@@ -73,6 +83,7 @@ export function HeroSection() {
 
   return (
     <section
+      ref={sectionRef}
       id="hero"
       aria-label="UDBHAV 2K27 Introduction"
       className="relative -mt-[4.5rem] flex min-h-[100svh] w-full flex-col items-center overflow-clip pt-[4.5rem] sm:-mt-20 sm:pt-20"
@@ -81,31 +92,49 @@ export function HeroSection() {
       <div className="hero-atmosphere" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto w-full max-w-[86rem] px-4 pt-6 pb-10 sm:px-8 lg:pt-5">
-        {/* Metallic UDBHAV 2K27 title */}
-        <h1 className="animate-hero-title-in relative mx-auto flex flex-wrap items-baseline justify-center gap-x-[0.22em] text-center font-display text-[clamp(2.7rem,9.6vw,7.6rem)] leading-[0.92] font-bold tracking-[-0.03em]">
-          <span className="title-metallic animate-title-energy">UDBHAV</span>
-          <span className="title-emerald">2K27</span>
-        </h1>
+        {/* First screen: only the title and the countdown */}
+        <div className="hero-intro">
+          {/* Metallic UDBHAV 2K27 title */}
+          <h1 className="animate-hero-title-in relative mx-auto flex flex-wrap items-baseline justify-center gap-x-[0.22em] text-center font-display text-[clamp(2.7rem,9.6vw,7.6rem)] leading-[0.92] font-bold tracking-[-0.03em]">
+            <span className="title-metallic animate-title-energy">UDBHAV</span>
+            <span className="title-emerald">2K27</span>
+          </h1>
 
-        <p className="animate-hero-enter-delay-2 mt-2 text-center font-display text-lg font-semibold tracking-[0.12em] text-white uppercase sm:mt-3 sm:text-2xl">
-          {siteConfig.descriptor}
-        </p>
+          <p className="animate-hero-enter-delay-2 mt-2 text-center font-display text-lg font-semibold tracking-[0.12em] text-white uppercase sm:mt-3 sm:text-2xl">
+            {siteConfig.descriptor}
+          </p>
 
-        {/* The countdown alone sets the layout, so it stays on the title axis.
+          {/* The countdown alone sets the layout, so it stays on the title axis.
             The character is a background element behind it. */}
-        <div className="hero-countdown relative mt-5 flex justify-center sm:mt-6">
-          <img
-            src={countdownCharacter}
-            alt=""
-            width={1119}
-            height={809}
-            decoding="async"
-            className="hero-countdown-character"
-          />
-          <EventCountdown />
+          <div className="hero-countdown relative flex justify-center">
+            <img
+              src={countdownCharacter}
+              alt=""
+              width={1119}
+              height={809}
+              decoding="async"
+              className="hero-countdown-character"
+            />
+            <EventCountdown />
+          </div>
+          <a
+            href="#hero-domains"
+            onClick={goToDomains}
+            className="group relative z-10 mt-auto inline-flex items-center gap-1.5 self-center px-3 py-2 text-sm font-medium text-sage-bright transition-colors duration-200 hover:text-emerald-300"
+          >
+            <span>Explore the domains</span>
+            <ChevronDown
+              className="h-5 w-5 text-emerald-400 transition-transform duration-300 group-hover:translate-y-0.5"
+              aria-hidden="true"
+            />
+          </a>
         </div>
 
-        <div className="hero-orbit-stage relative mx-auto mt-2 w-full sm:mt-6 lg:mt-4 sm:max-w-[60rem] lg:max-w-[72rem] xl:max-w-[78rem]">
+        {/* Second screen: the character with the five domains around it */}
+        <div
+          id="hero-domains"
+          className="hero-orbit-stage relative mx-auto mt-10 w-full sm:max-w-[60rem] lg:max-w-[72rem] xl:max-w-[78rem]"
+        >
           {/* Orbit path rings — centred on the character's body */}
           <div
             aria-hidden="true"

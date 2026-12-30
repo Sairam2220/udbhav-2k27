@@ -110,6 +110,30 @@ const ok = (n, c, x) => {
           order[5],
       order,
     );
+    {
+      // One wheel notch moves a whole screen; below it the page scrolls freely.
+      await pg.goto(U + "/");
+      await pg.locator("#hero-domains").waitFor();
+      await pg.waitForTimeout(500);
+      const at = () =>
+        pg.evaluate(() => [
+          scrollY,
+          document.getElementById("hero-domains").getBoundingClientRect().top,
+        ]);
+      const wheel = async (d) => {
+        await pg.mouse.move(640, 600);
+        await pg.mouse.wheel(0, d);
+        await pg.waitForTimeout(1500);
+        return at();
+      };
+      const down = await wheel(100);
+      ok("one scroll shows the domains", Math.abs(down[1] - 88) < 3, down);
+      const on = await wheel(100);
+      ok("then normal scrolling", Math.abs(on[0] - down[0] - 100) < 3, on);
+      await wheel(-100);
+      const up = await wheel(-100);
+      ok("one scroll goes back to the top", up[0] === 0, up);
+    }
     console.log(order.join());
     const nav = await pg.locator("header a").allInnerTexts();
     ok(

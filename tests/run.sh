@@ -102,7 +102,7 @@ $SQL -d udb -c "update homepage_feature set task_board_visible=false,sample_ppt_
   -c "with u as (insert into auth.users(email,password) values('wizc@test.local','password1') returning id) insert into lab_tech_leads(user_id,email,full_name) select id,'wizc@test.local','Wizard Coord' from u"
 A=(); (suite browser/task-board 32; suite browser/home-buttons 61) & A+=($!)
 suite browser/registration-admin 59 & A+=($!)
-(suite browser/tshirts 36; suite browser/public-site 52) & A+=($!)
+(suite browser/tshirts 36; suite browser/public-site 55) & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
 (suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)

@@ -52,7 +52,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/downloads`       |      3 | Sample PPT and task files                                    |
 
 The first seven browser suites are task-board 32, home-buttons 61, public-site
-52, tshirts 36, registration-admin 59, verifier 39 and mobile 60.
+55, tshirts 36, registration-admin 59, verifier 39 and mobile 60.
 
 A suite counts as failed when one check fails or when fewer checks ran than
 expected. Update the number in `run.sh` when you add a check. Logs and
