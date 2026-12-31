@@ -56,7 +56,8 @@ export function useVerifierAuth() {
     return error?.message ?? null;
   }, []);
   const signOut = useCallback(async () => {
-    await supabase?.auth.signOut();
+    // This device only: the default also ends the sign-ins on other devices.
+    await supabase?.auth.signOut({ scope: "local" });
   }, []);
 
   return { ...state, signIn, signOut };

@@ -98,7 +98,8 @@ export function useCoordinatorAuth() {
   }, []);
 
   const signOut = useCallback(async () => {
-    if (supabase) await supabase.auth.signOut();
+    // This device only: the default also ends the sign-ins on other devices.
+    if (supabase) await supabase.auth.signOut({ scope: "local" });
   }, []);
 
   return { ...state, signIn, signOut };

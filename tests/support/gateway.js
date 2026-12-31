@@ -11,6 +11,30 @@ const pg = new Pool({
   database: "udb",
 });
 const files = new Map();
+// Like Supabase Auth: a token stops working when its session has ended, while
+// the database accepts it until it expires.
+const sessions = new Map();
+const signIn = (u, sid = crypto.randomUUID()) => {
+  sessions.set(sid, u.id);
+  return {
+    access_token: jwt.sign(
+      {
+        sub: u.id,
+        role: "authenticated",
+        email: u.email,
+        aud: "authenticated",
+        session_id: sid,
+      },
+      SECRET,
+      { expiresIn: 3600 },
+    ),
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1e3) + 3600,
+    refresh_token: "r-" + sid,
+    user: U(u),
+  };
+};
 const FN = JSON.parse(process.env.FN);
 const cors = {
   "access-control-allow-origin": "*",
@@ -73,6 +97,20 @@ http
           return FN[m[1]] ? proxy(FN[m[1]], q.url) : J(r, 404, {});
         if (p === "/auth/v1/token") {
           const d = JSON.parse(b);
+          if (url.searchParams.get("grant_type") === "refresh_token") {
+            const sid = String(d.refresh_token).slice(2);
+            const own = (
+              await pg.query("select * from auth.users where id=$1", [
+                sessions.get(sid) ?? null,
+              ])
+            ).rows[0];
+            return own && !own.banned
+              ? J(r, 200, signIn(own, sid))
+              : J(r, 400, {
+                  code: "refresh_token_not_found",
+                  message: "Invalid Refresh Token: Refresh Token Not Found",
+                });
+          }
           const u = (
             await pg.query(
               "select * from auth.users where email=$1 and password=$2",
@@ -84,31 +122,30 @@ http
               error: "invalid_grant",
               msg: "Invalid login credentials",
             });
-          const t = jwt.sign(
-            {
-              sub: u.id,
-              role: "authenticated",
-              email: u.email,
-              aud: "authenticated",
-            },
-            SECRET,
-            { expiresIn: 3600 },
-          );
-          return J(r, 200, {
-            access_token: t,
-            token_type: "bearer",
-            expires_in: 3600,
-            expires_at: Math.floor(Date.now() / 1e3) + 3600,
-            refresh_token: "r",
-            user: U(u),
-          });
+          return J(r, 200, signIn(u));
         }
         if (p === "/auth/v1/user" && q.method === "GET") {
+          // Failures that are not the visitor's fault, asked for by auth-access.js.
+          const fault = jwt.decode(
+            (q.headers.authorization || "").slice(7),
+          )?.fault;
+          if (fault === "down") return J(r, 503, { message: "unavailable" });
+          if (fault === "key") return J(r, 401, { message: "Invalid API key" });
           try {
             const c = jwt.verify(
               (q.headers.authorization || "").slice(7),
               SECRET,
             );
+            if (!c.sub)
+              return J(r, 403, {
+                code: "bad_jwt",
+                message: "invalid claim: missing sub claim",
+              });
+            if (!sessions.has(c.session_id))
+              return J(r, 403, {
+                code: "session_not_found",
+                message: "Session from session_id claim in JWT does not exist",
+              });
             const u = (
               await pg.query("select * from auth.users where id=$1", [c.sub])
             ).rows[0];
@@ -174,26 +211,19 @@ http
               error_code: "otp_expired",
               msg: "Email link is invalid or has expired",
             });
-          const t = jwt.sign(
-            {
-              sub: u.id,
-              role: "authenticated",
-              email: u.email,
-              aud: "authenticated",
-            },
-            SECRET,
-            { expiresIn: 3600 },
-          );
-          return J(r, 200, {
-            access_token: t,
-            token_type: "bearer",
-            expires_in: 3600,
-            expires_at: Math.floor(Date.now() / 1e3) + 3600,
-            refresh_token: "r",
-            user: U(u),
-          });
+          return J(r, 200, signIn(u));
         }
-        if (p === "/auth/v1/logout") return J(r, 204, {});
+        if (p === "/auth/v1/logout") {
+          const c = jwt.verify(
+            (q.headers.authorization || "").slice(7),
+            SECRET,
+          );
+          const scope = url.searchParams.get("scope") || "global";
+          for (const [sid, uid] of sessions)
+            if (scope === "local" ? sid === c.session_id : uid === c.sub)
+              sessions.delete(sid);
+          return J(r, 204, {});
+        }
         if (p === "/auth/v1/admin/users" && q.method === "GET") {
           const s = new URL(q.url, "http://x").searchParams;
           const n = Number(s.get("per_page") || 50);

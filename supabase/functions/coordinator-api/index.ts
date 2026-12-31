@@ -30,6 +30,7 @@ import {
   SUBMISSION_COLUMNS,
 } from "../_shared/evaluation.ts";
 import {
+  authFailure,
   errorResponse,
   forbidden,
   handleOptions,
@@ -136,8 +137,11 @@ async function handle(req: Request): Promise<Response> {
   try {
     coord = await requireLead(req, admin);
   } catch (err) {
-    console.error("coordinator-api auth error", err);
-    return errorResponse("Could not verify Lab Lead / Tech Lead access.", 500);
+    return authFailure(
+      "coordinator-api",
+      err,
+      "Could not verify Lab Lead / Tech Lead access.",
+    );
   }
   if (!coord) return forbidden("Lab Lead / Tech Lead access required.");
   const actor: Actor = {

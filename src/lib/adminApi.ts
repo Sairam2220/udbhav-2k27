@@ -1,9 +1,14 @@
+import { isAuthApiError } from "@supabase/supabase-js";
 import { buildXlsx } from "@/lib/xlsx";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
 
 export type ApiResult<T> =
   { ok: true; data: T } | { ok: false; errors: string[] };
+
+/** The server no longer accepts this sign-in (it was ended elsewhere). */
+const signInRefused = (error: unknown) =>
+  (error as { context?: Response } | null)?.context?.status === 401;
 
 export async function invoke<T>(
   fn: string,
@@ -20,7 +25,20 @@ export async function invoke<T>(
     };
   }
   try {
-    const { data, error } = await supabase.functions.invoke(fn, { body });
+    let res = await supabase.functions.invoke(fn, { body });
+    if (signInRefused(res.error)) {
+      const renewed = await supabase.auth.refreshSession();
+      if (renewed.data.session)
+        res = await supabase.functions.invoke(fn, { body });
+      else if (
+        isAuthApiError(renewed.error) &&
+        (renewed.error.status ?? 500) < 429
+      )
+        // Its session is gone: clear it here, so the page asks to sign in. Not
+        // for a network problem or a rate limit, which pass.
+        await supabase.auth.signOut({ scope: "local" });
+    }
+    const { data, error } = res;
     if (error) {
       const ctx = (error as { context?: Response }).context;
       if (ctx && typeof ctx.json === "function") {

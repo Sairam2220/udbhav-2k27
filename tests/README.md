@@ -44,11 +44,13 @@ dependencies do not change. A run takes about five minutes.
 | `backend/migration-0013`  |     38 | Data kept, access rules, Round 2 rule, limits, undo          |
 | `backend/ppt-submission`  |    116 | Know Your Status, PPT submission, Drive storage, management  |
 | `backend/migration-0014`  |     12 | Data kept, everything off, submission rules, undo            |
+| `backend/auth-access`     |     31 | Each role, no or ended sign-in, Supabase Auth failing        |
 | `browser/*` (first seven) |    336 | Public pages, registration, dashboards, desktop and phone    |
 | `browser/security-fixes`  |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off               |
 | `browser/gallery`         |     19 | The seven "Our Moments" photographs and the lightbox         |
 | `browser/captcha`         |      9 | CAPTCHA on, with a stand-in for Cloudflare                   |
 | `browser/ppt-submission`  |     50 | Status search, PPT page, admin section                       |
+| `browser/auth-session`    |      8 | One admin on two devices, a sign-in that was ended           |
 | `browser/downloads`       |      3 | Sample PPT and task files                                    |
 
 The first seven browser suites are task-board 32, home-buttons 61, public-site

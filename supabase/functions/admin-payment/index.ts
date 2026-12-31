@@ -25,6 +25,7 @@
 //   any decision with overrideReason        replaces the existing decision
 
 import {
+  authFailure,
   errorResponse,
   forbidden,
   handleOptions,
@@ -118,9 +119,9 @@ async function handle(req: Request): Promise<Response> {
   let caller: Awaited<ReturnType<typeof requirePaymentReviewer>>;
   try {
     caller = await requirePaymentReviewer(req, admin);
-  } catch {
-    // A backend failure must not look like "no access".
-    return errorResponse("Could not verify your access.", 500);
+  } catch (err) {
+    // Neither may look like "no access".
+    return authFailure("admin-payment", err, "Could not verify your access.");
   }
   if (!caller) return forbidden("Payment Verifier access required.");
   const actor: Actor = {

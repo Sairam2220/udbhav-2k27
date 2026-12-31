@@ -44,6 +44,7 @@
 
 import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
 import {
+  authFailure,
   errorResponse,
   forbidden,
   handleOptions,
@@ -205,8 +206,7 @@ async function handle(req: Request): Promise<Response> {
   try {
     caller = await requireAdmin(req, admin);
   } catch (err) {
-    console.error("admin-api auth error", err);
-    return errorResponse("Could not verify admin access.", 500);
+    return authFailure("admin-api", err, "Could not verify admin access.");
   }
   if (!caller) return forbidden("Admin access required.");
   const actor: Actor = { id: caller.id, email: caller.email, role: "admin" };

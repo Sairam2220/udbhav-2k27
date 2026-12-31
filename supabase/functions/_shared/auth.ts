@@ -16,12 +16,20 @@ export function serviceClient(): SupabaseClient {
   );
 }
 
-/** Verify the bearer JWT and return the auth user, or null. */
+/** The caller has no working sign-in: no token, or one that is not accepted. */
+class SignInRequired extends Error {}
+
+/**
+ * Verify the bearer JWT with Supabase Auth and return its user. Throws
+ * SignInRequired when the token is missing, invalid, expired or its session has
+ * ended, and another error when Supabase Auth could not check it. Neither may
+ * look like a signed-in user without the role.
+ */
 export async function getAuthUser(
   req: Request,
-): Promise<{ id: string; email: string; token: string } | null> {
+): Promise<{ id: string; email: string; token: string }> {
   const authHeader = req.headers.get("Authorization") ?? "";
-  if (!authHeader.startsWith("Bearer ")) return null;
+  if (!authHeader.startsWith("Bearer ")) throw new SignInRequired("no token");
   const userClient = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_ANON_KEY")!,
@@ -31,7 +39,15 @@ export async function getAuthUser(
     },
   );
   const { data, error } = await userClient.auth.getUser();
-  if (error || !data.user) return null;
+  if (error) {
+    const reason = `${error.status} ${error.code ?? ""} ${error.message}`;
+    // A refused API key is our configuration, not the caller's sign-in.
+    const refused =
+      [400, 401, 403, 404].includes(error.status ?? 0) &&
+      !/api key/i.test(error.message);
+    if (refused) throw new SignInRequired(reason);
+    throw new Error(`AUTH_CHECK_FAILED: ${reason}`);
+  }
   return {
     id: data.user.id,
     email: (data.user.email ?? "").toLowerCase(),
@@ -45,7 +61,6 @@ export async function requireAdmin(
   admin: SupabaseClient,
 ): Promise<{ id: string; email: string; token: string } | null> {
   const user = await getAuthUser(req);
-  if (!user) return null;
   const { data, error } = await admin
     .from("admin_users")
     .select("user_id, email")
@@ -81,7 +96,6 @@ export async function requireLead(
   admin: SupabaseClient,
 ): Promise<LeadIdentity | null> {
   const user = await getAuthUser(req);
-  if (!user) return null;
   const { data, error } = await admin
     .from("lab_tech_leads")
     .select("id, user_id, email, full_name, is_active, assigned_domains")
@@ -117,7 +131,6 @@ export async function requirePaymentReviewer(
   fullName: string | null;
 } | null> {
   const user = await getAuthUser(req);
-  if (!user) return null;
   const [adminRow, verifier] = await Promise.all([
     admin
       .from("admin_users")
@@ -154,9 +167,14 @@ export async function requirePaymentReviewer(
   };
 }
 
-/** Standard 401/403 responses so every function responds consistently. */
-export function unauthorized() {
-  return errorResponse("Unauthorized", 401);
+/** The response when a role check above throws: 401 to sign in again, or 500. */
+export function authFailure(source: string, err: unknown, message: string) {
+  if (err instanceof SignInRequired) {
+    console.warn(`${source}: sign-in refused`, err.message);
+    return errorResponse("Your sign-in has ended. Please sign in again.", 401);
+  }
+  console.error(`${source} auth error`, err);
+  return errorResponse(message, 500);
 }
 
 export function forbidden(message = "Forbidden") {

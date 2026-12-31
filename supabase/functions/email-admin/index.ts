@@ -10,6 +10,7 @@
 // function secrets and never reach the browser.
 
 import {
+  authFailure,
   errorResponse,
   forbidden,
   handleOptions,
@@ -62,8 +63,7 @@ async function handle(req: Request): Promise<Response> {
   try {
     caller = await requireAdmin(req, admin);
   } catch (err) {
-    console.error("email-admin auth error", err);
-    return errorResponse("Could not verify admin access.", 500);
+    return authFailure("email-admin", err, "Could not verify admin access.");
   }
   if (!caller) return forbidden("Admin access required.");
   const actor = { ...caller, role: "admin" as const };
