@@ -1569,6 +1569,76 @@ body:has(.admin-scope) {
   background: #020604;
 }
 
+/* Home and Register: the green storm, rocks and drifting smoke */
+.smoke-scene {
+  background: #0b2a21 url("/images/doom-citadel.webp") center bottom / cover;
+}
+
+/* The registration artwork has its own setting, so it gets the open storm */
+.smoke-scene:has(.registration-backdrop) {
+  background-image: url("/images/doom-storm.webp");
+}
+
+/* Near rocks floating at the screen edges, clear of the content */
+.smoke-scene::before {
+  content: "";
+  position: absolute;
+  inset: -2%;
+  background: url("/images/doom-rocks.webp") center / 100% 100% no-repeat;
+  animation: rocks-float 26s ease-in-out infinite alternate;
+}
+
+/* A faint veil of smoke drifting through the scene */
+.smoke-scene::after {
+  content: "";
+  position: absolute;
+  inset: -12%;
+  background: url("/images/smoke-drift.webp") center / cover no-repeat;
+  opacity: 0.1;
+  animation: scene-smoke 48s ease-in-out infinite alternate;
+}
+
+@keyframes rocks-float {
+  from {
+    transform: translate3d(0, 0.9%, 0);
+  }
+  to {
+    transform: translate3d(0, -0.9%, 0);
+  }
+}
+
+@keyframes scene-smoke {
+  from {
+    transform: translate3d(-4%, 3%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, -4%, 0) scale(1.1);
+  }
+}
+
+@media (max-width: 1023px) {
+  /* Narrow screens have no room beside the content for the near rocks */
+  .smoke-scene::before {
+    display: none;
+  }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .smoke-scene {
+    background-image: url("/images/doom-citadel-mobile.webp");
+  }
+  .smoke-scene:has(.registration-backdrop) {
+    background-image: url("/images/doom-storm-mobile.webp");
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .smoke-scene::before,
+  .smoke-scene::after {
+    animation: none;
+  }
+}
+
 /* Keep page content clear of the horizontal tabs fixed to the left edge */
 @media (min-width: 1024px) {
   .public-shell {

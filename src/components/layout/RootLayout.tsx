@@ -27,8 +27,8 @@ export function RootLayout() {
     const timer = window.setTimeout(() => setPortalReveal(false), 620);
     return () => window.clearTimeout(timer);
   }, []);
-  const isRegistrationForm =
-    pathname === ROUTES.REGISTER || pathname === ROUTES.ROUND_2;
+  const isRegister = pathname === ROUTES.REGISTER;
+  const hasSmoke = isRegister || pathname === ROUTES.HOME;
   const isDomainOrPsPage =
     pathname === ROUTES.DOMAINS ||
     pathname.startsWith(`${ROUTES.DOMAINS}/`) ||
@@ -38,9 +38,14 @@ export function RootLayout() {
 
   return (
     <div className="public-shell isolate flex min-h-screen w-full flex-col text-sage-bright">
-      {/* Shared enhanced background on Home/other pages; sanctum behind registration forms; aether behind domains & problem statements. */}
-      <div className="site-atmosphere" aria-hidden="true">
-        {isRegistrationForm ? (
+      {/* Green smoke on Home and Register; sanctum behind Round 2; aether behind domains & problem statements; enhanced elsewhere. */}
+      <div
+        className={`site-atmosphere ${hasSmoke ? "smoke-scene" : ""}`}
+        aria-hidden="true"
+      >
+        {hasSmoke ? (
+          isRegister && <div className="registration-backdrop" />
+        ) : pathname === ROUTES.ROUND_2 ? (
           <>
             <DoomBackground
               variant="sanctum"

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import doctorDoomFaded from "@/assets/doctor-doom-faded.png";
+import udbhavCharacter from "@/assets/udbhav-character.webp";
 import countdownCharacter from "@/assets/udbhav-countdown-character.webp";
 import { EventCountdown } from "@/components/sections/EventCountdown";
 import { HackathonPedestal } from "@/components/ui/HackathonPedestal";
@@ -20,22 +20,14 @@ import { useOneScrollJump } from "@/hooks/useOneScrollJump";
 import { domainStyleVars } from "@/lib/domainTheme";
 
 /**
- * Stained-glass cube & green magic glow anchor inside the 1560×1280
- * doctor-doom-faded.png artwork (% of the image box): hovering cleanly above
- * Doom's outstretched glowing left hand.
+ * Stained-glass cube & green magic glow anchor inside the 1030×916 character
+ * artwork (% of the image box): the glow sits on the raised hand's orb and the
+ * cube hovers just above it.
  */
-const HAND_X = 12;
-const HAND_Y = 39;
-const CUBE_X = 8.8;
-const CUBE_Y = 27.5;
-
-/**
- * Character torso/hood anchor inside doctor-doom-faded.png (1560×1280).
- * Because the cape trails to the right, shifting the image box by
- * (-BODY_X%, -BODY_Y%) keeps Doom's figure centred inside the circular orbit.
- */
-const BODY_X = 36;
-const BODY_Y = 44;
+const HAND_X = 79.4;
+const HAND_Y = 37.6;
+const CUBE_X = 79.4;
+const CUBE_Y = 21;
 
 export function HeroSection() {
   const [prefersReduced, setPrefersReduced] = useState(false);
@@ -83,7 +75,8 @@ export function HeroSection() {
       aria-label="UDBHAV 2K27 Introduction"
       className="relative -mt-[4.5rem] flex min-h-[100svh] w-full flex-col items-center overflow-clip pt-[4.5rem] sm:-mt-20 sm:pt-20"
     >
-      {/* Shared enhanced background from RootLayout shows directly behind the hero */}
+      {/* Hero atmosphere, fading into the shared page background below */}
+      <div className="hero-atmosphere" aria-hidden="true" />
 
       <div className="relative z-10 mx-auto w-full max-w-[86rem] px-4 pt-6 pb-10 sm:px-8 lg:pt-5">
         {/* First screen: only the title and the countdown */}
@@ -152,15 +145,14 @@ export function HeroSection() {
 
           {/* Central character — figure anchored on the orbit centre; subtle float only */}
           <div
-            className="hero-character pointer-events-none absolute z-10 w-[calc(var(--char-w)*1.28)]"
+            className="hero-character pointer-events-none absolute top-[48%] z-10 w-[var(--char-w)]"
             style={{
               left: "var(--orbit-cx)",
-              top: "var(--orbit-cy)",
-              transform: `translate(-${BODY_X}%, -${BODY_Y}%)`,
+              transform: "translate(-50%, -50%)",
             }}
           >
-            <div className="animate-present relative mx-auto aspect-[1560/1280] w-full">
-              {/* Aura behind the glowing left hand */}
+            <div className="animate-present relative mx-auto aspect-[1030/916] w-full">
+              {/* Aura behind the glowing hand */}
               <div
                 className="animate-orb-energy absolute z-0 h-[42%] w-[42%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(134,239,172,0.55),rgba(34,197,94,0.28)_42%,rgba(16,185,129,0.08)_68%,transparent_80%)] blur-[28px] lg:blur-[36px]"
                 style={{ left: `${HAND_X}%`, top: `${HAND_Y}%` }}
@@ -168,10 +160,10 @@ export function HeroSection() {
               />
               <div className="animate-hero-float relative z-10">
                 <img
-                  src={doctorDoomFaded}
-                  alt="UDBHAV 2K27 hooded Doctor Doom character channeling glowing emerald energy in his hand"
-                  width={1560}
-                  height={1280}
+                  src={udbhavCharacter}
+                  alt="UDBHAV 2K27 hooded Doom-style character presenting a glowing emerald orb in one raised hand"
+                  width={1030}
+                  height={916}
                   loading="eager"
                   decoding="async"
                   fetchPriority="high"
@@ -179,7 +171,7 @@ export function HeroSection() {
                 />
               </div>
 
-              {/* Stained-glass cube hovering cleanly above Doom's outstretched hand */}
+              {/* Stained-glass cube hovering cleanly above the raised hand */}
               <div
                 className="animate-hero-float-slow pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-1/2"
                 style={{ left: `${CUBE_X}%`, top: `${CUBE_Y}%` }}
