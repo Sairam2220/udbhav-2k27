@@ -93,8 +93,13 @@ const NO_MATCH =
   const deck = F("deck.pptx"),
     old = F("deck.ppt");
   // ---- teams in every payment state
+  const names = new Set();
+  let extra = 0;
   const team = async (state, d = "aiml", ps = "UDB27-AIML-001") => {
-    const b = reg({ d, ps, name: "PPT " + state });
+    // A team name can be used only once.
+    const name = "PPT " + state + (names.has(state) ? " " + ++extra : "");
+    names.add(state);
+    const b = reg({ d, ps, name });
     const s = await fn("submit-registration", b);
     const id = s.j.teamId;
     LEADER[id] = b.members[0].email;

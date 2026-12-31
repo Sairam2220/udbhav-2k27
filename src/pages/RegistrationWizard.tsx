@@ -81,6 +81,7 @@ import {
   findProblemStatement,
 } from "@/data/heroDomains";
 import {
+  checkRegistration,
   fileToBase64,
   generateTeamId,
   getRegistration,
@@ -268,6 +269,7 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<ErrorMap>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitErrors, setSubmitErrors] = useState<string[]>([]);
+  const [checking, setChecking] = useState(false);
   const [teamId, setTeamId] = useState<TeamIdState>(INITIAL_TEAM_ID);
   const [submitted, setSubmitted] = useState<SubmittedStatus | null>(null);
   const [copiedTeamId, setCopiedTeamId] = useState(false);
@@ -559,25 +561,67 @@ export function RegisterPage() {
     return e;
   }
 
-  function goNext() {
+  /**
+   * True when the team name and the students are not in another team yet.
+   * Asked when leaving those steps, so nobody pays first and is refused later.
+   * If the check itself fails the team may go on: the server decides again
+   * when the registration is sent.
+   */
+  async function isFree(target: number): Promise<boolean> {
+    const leavesName = step === 1;
+    const leavesStudents = step <= 3 && target > 3;
+    if (!leavesName && !leavesStudents) return true;
+    setChecking(true);
+    const res = await checkRegistration(
+      teamNameTrimmed,
+      leavesStudents ? state.members : [],
+    );
+    setChecking(false);
+    if (!res.ok) return true;
+    const e: ErrorMap = {};
+    if (res.data.teamNameTaken)
+      e.teamName =
+        "This team name already exists. Please choose another team name.";
+    for (const m of res.data.members)
+      e[`m${m.memberNumber}.${m.field}`] =
+        m.field === "email"
+          ? "This email address is already registered in another team."
+          : "This registration number is already registered in another team.";
+    if (Object.keys(e).length === 0) return true;
+    setErrors(e);
+    setStep(
+      e.teamName
+        ? 1
+        : res.data.members.some((m) => m.memberNumber === 1)
+          ? 2
+          : 3,
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return false;
+  }
+
+  async function goNext() {
+    if (checking) return;
     const e = validateStep(step);
     if (Object.keys(e).length > 0) {
       setErrors(e);
       return;
     }
+    if (!(await isFree(step + 1))) return;
     setErrors({});
     setStep((s) => Math.min(s + 1, STEPS.length));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function goBack() {
+    if (checking) return;
     setErrors({});
     setStep((s) => Math.max(s - 1, 1));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function goToStep(target: number) {
-    if (target === step) return;
+  async function goToStep(target: number) {
+    if (target === step || checking) return;
     if (target < step) {
       setErrors({});
       setStep(target);
@@ -593,6 +637,7 @@ export function RegisterPage() {
         return;
       }
     }
+    if (!(await isFree(target))) return;
     setErrors({});
     setStep(target);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1011,7 +1056,8 @@ export function RegisterPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={goNext}
+                            onClick={() => void goNext()}
+                            disabled={checking}
                             className="cta-energy group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-2.5 text-sm font-bold tracking-wide text-emerald-950 uppercase shadow-[0_0_24px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_32px_-4px_rgba(52,211,153,1)] active:scale-[0.97]"
                           >
                             Continue

@@ -4,6 +4,10 @@
 // bucket and persists team + members + payment atomically via the
 // register_team RPC.
 //
+// { action: "check", teamName, members } only answers whether the team name or
+// a student is already registered, so a team finds out before it pays. The
+// database enforces the same rules again when the team is saved (0015).
+//
 // It sends no email. Payment emails go out only when an admin or a Payment
 // Verifier clicks Send in the Payment Verification page (admin-payment).
 //
@@ -22,7 +26,13 @@ import {
   registrationClosed,
   validateRegistration,
 } from "../_shared/validation.ts";
-import { findSameRegistration } from "../_shared/db.ts";
+import {
+  checkConflicts,
+  findSameRegistration,
+  STUDENT_TAKEN,
+  studentConflicts,
+  TEAM_NAME_TAKEN,
+} from "../_shared/db.ts";
 import { monitored } from "../_shared/events.ts";
 import { overLimit } from "../_shared/rateLimit.ts";
 
@@ -38,15 +48,27 @@ async function handle(req: Request): Promise<Response> {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     { auth: { persistSession: false } },
   );
-  const limited = await overLimit(supabase, req, "submit");
-  if (limited) return limited;
-
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
     return errorResponse("Invalid JSON body.", 400);
   }
+
+  if (body?.action === "check") {
+    // Only answers that reveal a registered student or name are counted.
+    const refused = await overLimit(supabase, req, "failed_lookup", {
+      count: false,
+    });
+    if (refused) return refused;
+    const found = await checkConflicts(supabase, body.teamName, body.members);
+    if (found.teamNameTaken || found.members.length)
+      await overLimit(supabase, req, "failed_lookup");
+    return jsonResponse({ ok: true, ...found });
+  }
+
+  const limited = await overLimit(supabase, req, "submit");
+  if (limited) return limited;
 
   const result = validateRegistration(body);
   if (!result.ok || !result.normalized) {
@@ -121,7 +143,11 @@ async function handle(req: Request): Promise<Response> {
     await removeScreenshot(supabase, screenshotPath);
     console.error("register_team rpc failed", rpcError);
     const msg = rpcError?.message ?? "";
-    if (msg.includes("duplicate key") && msg.includes("transaction_id")) {
+    const nameTaken = msg.includes("TEAM_NAME_TAKEN");
+    const studentTaken = msg.includes("STUDENT_ALREADY_REGISTERED");
+    const paymentUsed =
+      msg.includes("duplicate key") && msg.includes("transaction_id");
+    if (nameTaken || studentTaken || paymentUsed) {
       // The first answer may have been lost on the way: the same team sending
       // the same registration again gets the Team ID it already has.
       const saved = await findSameRegistration(
@@ -130,6 +156,15 @@ async function handle(req: Request): Promise<Response> {
         payload.members,
       );
       if (saved) return jsonResponse({ ok: true, ...saved });
+      if (nameTaken) return errorResponse(TEAM_NAME_TAKEN, 409);
+      if (studentTaken)
+        return errorResponse(
+          "A student is already registered in another team.",
+          409,
+          studentConflicts(rpcError?.details).map(
+            (c) => `AVENGER-${c.memberNumber}: ${STUDENT_TAKEN[c.field]}`,
+          ),
+        );
       return errorResponse(
         "This payment transaction ID has already been used.",
         409,
@@ -145,10 +180,7 @@ async function handle(req: Request): Promise<Response> {
       );
     }
     if (msg.includes("MEMBER_YEAR_INVALID")) {
-      return errorResponse(
-        "Avengers must be in 2nd, 3rd or 4th Year.",
-        422,
-      );
+      return errorResponse("Avengers must be in 2nd, 3rd or 4th Year.", 422);
     }
     return errorResponse("Could not save registration.", 500);
   }

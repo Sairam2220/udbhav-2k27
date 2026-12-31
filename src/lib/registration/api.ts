@@ -152,6 +152,30 @@ export function generateTeamId(
   });
 }
 
+/**
+ * Whether the team name or one of the students is already registered, asked
+ * before the team pays. The server checks again when the team is saved.
+ */
+export function checkRegistration(
+  teamName: string,
+  members: readonly MemberInput[],
+) {
+  return callFunction<{
+    teamNameTaken: boolean;
+    members: { memberNumber: number; field: "registrationNumber" | "email" }[];
+  }>("submit-registration", {
+    action: "check",
+    teamName,
+    members: members.map((m) => ({
+      memberNumber: m.memberNumber,
+      registrationNumber: m.registrationNumber,
+      email: m.email,
+      collegeType: m.collegeType,
+      collegeName: m.collegeName,
+    })),
+  });
+}
+
 export function submitRegistration(args: SubmitRegistrationArgs) {
   return callFunction<SubmitRegistrationResult>("submit-registration", args);
 }
