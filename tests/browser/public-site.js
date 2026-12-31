@@ -39,7 +39,7 @@ const ok = (n, c, x) => {
     ]) {
       await pg.setViewportSize({ width: w, height: h });
       for (const p of [
-        "/",
+        "/home",
         "/domains",
         "/domains/web",
         "/first-year",
@@ -59,7 +59,7 @@ const ok = (n, c, x) => {
         ]);
         if (o[0] > o[1]) ok("no overflow " + p + " " + w, false, o);
       }
-      await pg.goto(U + "/");
+      await pg.goto(U + "/home");
       await pg.locator("h1").waitFor();
       const g = await pg.evaluate(() => {
         const p = document
@@ -97,7 +97,7 @@ const ok = (n, c, x) => {
       ok("reload opens at top " + w, (await pg.evaluate(() => scrollY)) === 0);
     }
     await pg.setViewportSize({ width: 1280, height: 900 });
-    await pg.goto(U + "/");
+    await pg.goto(U + "/home");
     const order = await pg.evaluate(() =>
       [...document.querySelectorAll("main section")].map((s) => s.id),
     );
@@ -112,7 +112,7 @@ const ok = (n, c, x) => {
     );
     {
       // One wheel notch moves a whole screen; below it the page scrolls freely.
-      await pg.goto(U + "/");
+      await pg.goto(U + "/home");
       await pg.locator("#hero-domains").waitFor();
       await pg.waitForTimeout(500);
       const at = () =>
@@ -149,7 +149,7 @@ const ok = (n, c, x) => {
       ["Web", "web"],
       ["First-Year", "first-year"],
     ]) {
-      await pg.goto(U + "/");
+      await pg.goto(U + "/home");
       await pg
         .locator('.hero-domain-link[aria-label^="' + p + '"]')
         .evaluate((e) => e.click());
@@ -307,7 +307,7 @@ const ok = (n, c, x) => {
       (await pg.locator("main table").count()) === 1 &&
         /^Important Dates/.test(await pg.title()),
     );
-    await pg.goto(U + "/");
+    await pg.goto(U + "/home");
     await pg.waitForTimeout(800);
     ok(
       "home has no Important Dates section",

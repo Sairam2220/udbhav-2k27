@@ -36,6 +36,7 @@ dependencies do not change. A run takes about five minutes.
 | Suite                     | Checks | Covers                                                       |
 | ------------------------- | -----: | ------------------------------------------------------------ |
 | `backend/core`            |    104 | Registration, Team IDs, payments, tasks, certificates, email |
+| `backend/admin-content`   |     27 | Tasks for visitors, Sample PPT, export log                   |
 | `backend/operations`      |    153 | Payment centre, evaluation, dashboards, reports              |
 | `backend/roles`           |    144 | Admin, Lab Lead / Tech Lead, Payment Verifier rights         |
 | `backend/task-board`      |     92 | Hackathon Task Board                                         |
@@ -47,7 +48,7 @@ dependencies do not change. A run takes about five minutes.
 | `backend/auth-access`     |     31 | Each role, no or ended sign-in, Supabase Auth failing        |
 | `browser/*` (first seven) |    336 | Public pages, registration, dashboards, desktop and phone    |
 | `browser/security-fixes`  |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off               |
-| `browser/gallery`         |     19 | The seven "Our Moments" photographs and the lightbox         |
+| `browser/gallery`         |     18 | The "Our Moments" row, group photograph and lightbox         |
 | `browser/captcha`         |      9 | CAPTCHA on, with a stand-in for Cloudflare                   |
 | `browser/ppt-submission`  |     50 | Status search, PPT page, admin section                       |
 | `browser/auth-session`    |      8 | One admin on two devices, a sign-in that was ended           |

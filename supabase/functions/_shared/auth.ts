@@ -27,18 +27,13 @@ class SignInRequired extends Error {}
  */
 export async function getAuthUser(
   req: Request,
+  admin: SupabaseClient,
 ): Promise<{ id: string; email: string; token: string }> {
   const authHeader = req.headers.get("Authorization") ?? "";
   if (!authHeader.startsWith("Bearer ")) throw new SignInRequired("no token");
-  const userClient = createClient(
-    Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
-    {
-      global: { headers: { Authorization: authHeader } },
-      auth: { persistSession: false },
-    },
-  );
-  const { data, error } = await userClient.auth.getUser();
+  const token = authHeader.slice("Bearer ".length);
+  // Checks this token, not the service key, which only identifies the project.
+  const { data, error } = await admin.auth.getUser(token);
   if (error) {
     const reason = `${error.status} ${error.code ?? ""} ${error.message}`;
     // A refused API key is our configuration, not the caller's sign-in.
@@ -51,7 +46,7 @@ export async function getAuthUser(
   return {
     id: data.user.id,
     email: (data.user.email ?? "").toLowerCase(),
-    token: authHeader.slice("Bearer ".length),
+    token,
   };
 }
 
@@ -60,7 +55,7 @@ export async function requireAdmin(
   req: Request,
   admin: SupabaseClient,
 ): Promise<{ id: string; email: string; token: string } | null> {
-  const user = await getAuthUser(req);
+  const user = await getAuthUser(req, admin);
   const { data, error } = await admin
     .from("admin_users")
     .select("user_id, email")
@@ -95,7 +90,7 @@ export async function requireLead(
   req: Request,
   admin: SupabaseClient,
 ): Promise<LeadIdentity | null> {
-  const user = await getAuthUser(req);
+  const user = await getAuthUser(req, admin);
   const { data, error } = await admin
     .from("lab_tech_leads")
     .select("id, user_id, email, full_name, is_active, assigned_domains")
@@ -130,7 +125,7 @@ export async function requirePaymentReviewer(
   role: "admin" | "payment_verifier";
   fullName: string | null;
 } | null> {
-  const user = await getAuthUser(req);
+  const user = await getAuthUser(req, admin);
   const [adminRow, verifier] = await Promise.all([
     admin
       .from("admin_users")

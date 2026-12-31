@@ -72,7 +72,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
           ),
       );
   const home = async (p) => {
-    await p.goto(U + "/");
+    await p.goto(U + "/home");
     await p.waitForTimeout(1500);
   };
   /** Opens the status page: the left tab, or the menu on a phone. */

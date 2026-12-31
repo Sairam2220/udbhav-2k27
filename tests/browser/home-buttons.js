@@ -73,7 +73,7 @@ const U = "http://localhost:5174";
         await a.screenshot({ path: S + "/shots/h-admin.png" });
       }
       for (const [n, p] of pages) {
-        await p.goto(U + "/");
+        await p.goto(U + "/home");
         await p.waitForTimeout(1600);
         // On a busy machine the entrance animations can take longer than that.
         await p.evaluate(() =>
@@ -114,7 +114,7 @@ const U = "http://localhost:5174";
           );
         const cx = await p.evaluate(() => {
           const c = document
-            .querySelector("main section .cta-energy")
+            .querySelector("main section .magic-btn")
             .parentElement.getBoundingClientRect();
           return c.x + c.width / 2;
         });
@@ -153,7 +153,7 @@ const U = "http://localhost:5174";
       .click();
     await p.waitForURL(/sample-ppt$/);
     ok("Sample PPT button opens its page", true);
-    await p.goto(U + "/");
+    await p.goto(U + "/home");
     await set("ppt", false);
     await p.reload();
     await p.waitForTimeout(1500);
