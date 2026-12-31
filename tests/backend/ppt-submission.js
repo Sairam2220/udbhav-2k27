@@ -149,7 +149,7 @@ const NO_MATCH =
     ],
     rejected: [
       "rejected",
-      "Your payment was not approved. Please contact the coordinators or follow the correction instructions.",
+      "Your payment was not approved. Please contact the organisers or follow the correction instructions.",
     ],
     correction: [
       "correction_required",

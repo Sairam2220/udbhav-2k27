@@ -122,6 +122,7 @@ function IntroRedirect() {
  */
 export const router = createBrowserRouter([
   { path: "/", element: <IntroRedirect /> },
+  { path: "/intro", element: <IntroRedirect /> },
 
   /* ---------- Admin console (independent of the public site) ---------- */
   {

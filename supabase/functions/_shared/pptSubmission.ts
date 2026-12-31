@@ -25,7 +25,7 @@ export const STATUS_TEXT: Record<PaymentState, string> = {
   pending:
     "Your payment is currently under verification. Please wait for confirmation.",
   rejected:
-    "Your payment was not approved. Please contact the coordinators or follow the correction instructions.",
+    "Your payment was not approved. Please contact the organisers or follow the correction instructions.",
   correction_required:
     "Your payment details require correction. Please follow the instructions provided by the organisers.",
 };

@@ -1,4 +1,4 @@
-import { isAuthApiError } from "@supabase/supabase-js";
+import { FunctionsFetchError, isAuthApiError } from "@supabase/supabase-js";
 import { buildXlsx } from "@/lib/xlsx";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
@@ -57,7 +57,14 @@ export async function invoke<T>(
           // ignore
         }
       }
-      return { ok: false, errors: [error.message || "Request failed."] };
+      return {
+        ok: false,
+        errors: [
+          error instanceof FunctionsFetchError
+            ? "Could not reach the server. Check your internet connection and try again."
+            : error.message || "Request failed.",
+        ],
+      };
     }
     const payload = data as { ok?: boolean; error?: string; details?: unknown };
     if (payload && payload.ok === false) {
