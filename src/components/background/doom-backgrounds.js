@@ -224,12 +224,12 @@ export function mountDoomBackground(host, options = {}) {
     r.addColorStop(0, "rgba(215,255,225,1)"); r.addColorStop(.2, "rgba(90,235,140,.7)"); r.addColorStop(1, "rgba(30,200,100,0)");
     g.fillStyle = r; g.fillRect(0, 0, 32, 32); }
 
-  let W = 0, H = 0, motes = [];
+  let W = 0, H = 0, motes = [], step = 0, resized = false;
   function resize() {
     W = root.clientWidth; H = root.clientHeight;
     if (!W || !H) return;
     /* light and smoke are soft, so they are drawn small and stretched: that keeps it smooth */
-    const scale = Math.min(.6, Math.sqrt((o.variant === "aether" ? 3.2e5 : 6e5) / (W * H)));   /* smoke can be smaller still */
+    const scale = Math.min(.42, Math.sqrt((o.variant === "aether" ? 2.2e5 : 2.4e5) / (W * H)));   /* smoke can be smaller still */
     glCanvas.width = Math.max(2, Math.round(W * scale)); glCanvas.height = Math.max(2, Math.round(H * scale));
     if (screen) drawScreen(screen, W, H, o);
     if (o.variant === "aether") {
@@ -247,11 +247,14 @@ export function mountDoomBackground(host, options = {}) {
       const count = Math.round(Math.min(46, W * H / 30000));
       motes = Array.from({ length: count }, () => ({ x: Math.random(), y: Math.random(), s: 3 + Math.random() * Math.random() * 9, v: .008 + Math.random() * .022, ph: Math.random() * 6.28 }));
     }
+    resized = true;
     paint(clock);
   }
 
   function paint(t) {
-    if (shader) shader.draw(t, o);
+    /* the light moves very slowly, so it is redrawn on every third frame; the embers on all of them */
+    if (shader && (calm || resized || step++ % 3 === 0)) shader.draw(t, o);
+    resized = false;
     if (!sparks) return;
     const g = sparks.getContext("2d");
     g.clearRect(0, 0, W, H);
