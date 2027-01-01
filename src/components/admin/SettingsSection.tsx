@@ -47,7 +47,7 @@ export function SettingsSection({
             role="tab"
             aria-selected={tab === id}
             onClick={() => onTabChange(id)}
-            className={`rounded-lg px-3.5 py-2 text-sm font-medium ${tab === id ? "bg-emerald-500/15 text-emerald-200" : "bg-slate-800/50 text-slate-300 hover:text-white"}`}
+            className={`rounded-lg px-3.5 py-2 text-sm font-medium ${tab === id ? "bg-[#0f3b2b] text-emerald-200" : "bg-slate-900/90 text-slate-300 hover:text-white"}`}
           >
             {label}
           </button>

@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/DoomSeal";
 import { siteConfig } from "@/config/site";
 import { REGISTRATION_DEADLINE_LABEL } from "@/lib/registration/data";
-import { HeroButtons } from "@/components/sections/HeroButtons";
 import { ROUTES } from "@/constants/routes";
 import { EVENT_DOMAINS } from "@/data/heroDomains";
 import { useOneScrollJump } from "@/hooks/useOneScrollJump";
@@ -283,7 +282,6 @@ export function HeroSection() {
               label="Register Now"
               variant="full"
             />
-            <HeroButtons />
             <a
               href="#home-journey"
               onClick={goToNextSection}

@@ -5,7 +5,7 @@ import { adminApi, type HomeButtons } from "@/lib/adminApi";
 const TEXT = {
   samplePpt: {
     name: "Sample PPT",
-    shown: "The Sample PPT button is shown below Register Now.",
+    shown: "The Sample PPT button is shown below Know Your Payment Status.",
     hidden: "The Sample PPT button is hidden.",
   },
   taskBoard: {
@@ -18,13 +18,13 @@ const TEXT = {
   pptSubmission: {
     name: "PPT Submission",
     shown:
-      "The PPT Submission button is shown below Register Now. The settings below decide whether teams can submit.",
+      "The PPT Submission button is shown below Know Your Payment Status. The settings below decide whether teams can submit.",
     hidden:
       "Visitors cannot see or open PPT Submission. Submitted PPTs are kept.",
   },
 };
 
-/** Admin only: shows or hides one of the buttons below Register Now. */
+/** Admin only: shows or hides one of the buttons below Know Your Payment Status. */
 export function HomeButtonVisibility({
   button,
   visible,

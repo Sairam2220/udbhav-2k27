@@ -191,7 +191,7 @@ export function LeadTasks({
       {success ? <Alert tone="success">{success}</Alert> : null}
       {error ? <Alert tone="error">{error}</Alert> : null}
       {/* Task adder form */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-semibold text-white">
@@ -356,7 +356,7 @@ export function LeadTasks({
       </section>
 
       {/* My tasks */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-semibold text-white">

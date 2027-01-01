@@ -1,4 +1,4 @@
-// Home page button switches at three screen sizes.
+// The optional buttons stand below Know Your Payment Status, in one column.
 
 const { chromium } = require("playwright");
 const S = process.env.WORK;
@@ -54,103 +54,136 @@ const U = "http://localhost:5174";
       )
         await a.waitForTimeout(100);
     };
-    const pages = [
-      ["desktop", await open(1360, 900)],
-      ["tablet", await open(820, 1100)],
-      ["mobile", await open(390, 844)],
+    // ---- every combination of the optional buttons at every width
+    const widths = [
+      [1366, 768],
+      [1440, 900],
+      [1920, 1080],
+      [1366, 600],
+      [1024, 768],
+      [768, 1024],
+      [430, 932],
+      [390, 844],
+      [375, 812],
+      [360, 740],
+      [320, 640],
     ];
-    let base = {};
-    for (const [pp, bd] of [
-      [0, 0],
-      [1, 0],
-      [0, 1],
-      [1, 1],
-    ]) {
-      await set("ppt", !!pp);
-      await set("board", !!bd);
-      if (pp && bd) {
-        await a.waitForTimeout(400);
-        await a.screenshot({ path: S + "/shots/h-admin.png" });
+    const sizes = await Promise.all(widths.map(([w, h]) => open(w, h)));
+    const reference = {};
+    /** What is wrong with the column of buttons on this page, if anything. */
+    const problems = async (p, [w, h], want) => {
+      const large = w >= 1024,
+        wrong = [];
+      const answers = ["home_buttons", "feature"].map((action) =>
+        p.waitForResponse(
+          (r) =>
+            /public-content/.test(r.url()) &&
+            r.request().postData()?.includes(`"${action}"`),
+        ),
+      );
+      await p.goto(U + "/home");
+      await Promise.all(answers);
+      await p.waitForTimeout(200);
+      if (!large) {
+        await p.getByRole("button", { name: "Open navigation menu" }).click();
+        await p.waitForTimeout(450);
       }
-      for (const [n, p] of pages) {
-        await p.goto(U + "/home");
-        await p.waitForTimeout(1600);
-        // On a busy machine the entrance animations can take longer than that.
-        await p.evaluate(() =>
-          Promise.all(
-            document
-              .getAnimations()
-              .filter((x) => x.effect.getTiming().iterations !== Infinity)
-              .map((x) => x.finished.catch(() => null)),
-          ),
+      const r = await p.evaluate((large) => {
+        const root = document.querySelector(
+          large ? 'nav[aria-label="Quick links"]' : "#mobile-navigation",
         );
-        const hero = p.locator("main section").first();
-        const reg = await hero
-          .getByRole("link", { name: "Register Now", exact: true })
-          .boundingBox();
-        const bx = async (x) => {
-          const l = hero.getByRole("link", { name: x, exact: true });
-          return (await l.count()) ? l.boundingBox() : null;
+        return {
+          links: [...root.querySelectorAll("a")]
+            .filter((e) => e.offsetHeight)
+            .map((e) => {
+              const box = e.getBoundingClientRect(),
+                range = document.createRange();
+              range.selectNodeContents(e);
+              return {
+                name: e.textContent.replace(/\s+/g, " ").trim(),
+                left: Math.round(box.left),
+                top: Math.round(box.top),
+                bottom: Math.round(box.bottom),
+                text: Math.round(range.getBoundingClientRect().left),
+              };
+            }),
+          inHero: [...document.querySelectorAll("main a")].filter((e) =>
+            /^(PPT Submission|Sample PPT|Hackathon Task Board|Tasks)$/.test(
+              e.textContent.trim(),
+            ),
+          ).length,
+          sideways: document.documentElement.scrollWidth - innerWidth,
         };
-        const P = await bx("Sample PPT"),
-          B = await bx("Hackathon Task Board");
-        const w = p.viewportSize().width,
-          mid = (r) => r.x + r.width / 2;
-        const t = `${n} ppt=${pp} board=${bd}`;
-        ok(t + " shown/hidden", !!P === !!pp && !!B === !!bd, [P, B]);
-        if (!pp && !bd) base[n] = reg;
-        ok(
-          t + " register unchanged",
-          (n === "mobile" || Math.abs(reg.x - base[n].x) < 1) &&
-            Math.abs(reg.width - base[n].width) < 1 &&
-            Math.abs(reg.y - base[n].y) < 1,
-          [reg, base[n]],
-        );
-        for (const r of [P, B].filter(Boolean))
-          ok(
-            t + " below Register",
-            r.y >= reg.y + reg.height && r.y - reg.y - reg.height < 80,
-            [reg, r],
-          );
-        const cx = await p.evaluate(() => {
-          const c = document
-            .querySelector("main section .magic-btn")
-            .parentElement.getBoundingClientRect();
-          return c.x + c.width / 2;
-        });
-        if (!!P !== !!B)
-          ok(t + " centred", Math.abs(mid(P || B) - cx) < 2, [P || B, cx]);
-        if (P && B)
-          ok(
-            t + (n === "mobile" ? " stacked" : " side by side"),
-            n === "mobile"
-              ? B.y >= P.y + P.height && Math.abs(mid(P) - mid(B)) < 1
-              : Math.abs(P.y - B.y) < 1 &&
-                  B.x > P.x + P.width &&
-                  Math.abs((P.x + B.x + B.width) / 2 - cx) < 2,
-            [P, B],
-          );
-        ok(
-          t + " no overflow",
-          await p.evaluate(
-            () => document.documentElement.scrollWidth <= innerWidth,
-          ),
-        );
-        if ((pp && bd) || (!pp && bd && n === "desktop")) {
-          await hero
-            .getByRole("link", { name: "Register Now", exact: true })
-            .evaluate((e) => e.scrollIntoView({ block: "center" }));
-          await p.waitForTimeout(500);
-          await p.screenshot({ path: S + `/shots/h-${n}${pp}${bd}.png` });
-        }
-      }
+      }, large);
+      const column = r.links.slice(
+        r.links.findIndex((l) => l.name === "Know Your Payment Status"),
+      );
+      if (column.map((l) => l.name).join() !== want.join())
+        wrong.push(["order", column.map((l) => l.name)]);
+      if (new Set(column.map((l) => l.left)).size > 1) wrong.push("left edge");
+      if (new Set(column.map((l) => l.text)).size > 1) wrong.push("text edge");
+      const gaps = column.slice(1).map((l, i) => l.top - column[i].bottom);
+      if (new Set(gaps).size > 1 || gaps.some((g) => g < 4 || g > 16))
+        wrong.push(["spacing", gaps]);
+      if (large && column[0].left !== 0) wrong.push("not at the screen edge");
+      if (!large && Math.abs(r.links[0].text - column[0].text) > 1)
+        wrong.push("not in line with the menu");
+      if (large && column.at(-1).bottom > h) wrong.push("below the window");
+      reference[w + "x" + h] ??= column[0].top;
+      if (reference[w + "x" + h] !== column[0].top)
+        wrong.push("Know Your Payment Status moved");
+      if (r.inHero) wrong.push("button in the hero");
+      if (r.sideways > 0) wrong.push("sideways scrolling");
+      return wrong;
+    };
+    const { q, pg } = require("../backend/lib");
+    const [old] = await q("select * from homepage_feature where id=1");
+    const store = (ppt, sample, board, slot, fallback) =>
+      q(
+        "update homepage_feature set ppt_submission_visible=$1,sample_ppt_visible=$2,task_board_visible=$3,selected_feature=$4,fallback_to_other=$5",
+        [ppt, sample, board, slot, fallback],
+      );
+    for (let n = 0; n < 16; n++) {
+      const [ppt, sample, board, tasks] = [1, 2, 4, 8].map((x) => !!(n & x));
+      await store(ppt, sample, board, tasks ? "tasks" : "none", false);
+      const want = ["Know Your Payment Status"];
+      if (ppt) want.push("PPT Submission");
+      if (sample) want.push("Sample PPT");
+      if (board) want.push("Hackathon Task Board");
+      if (tasks) want.push("Tasks");
+      const found = [];
+      await Promise.all(
+        sizes.map(async (p, i) => {
+          const wrong = await problems(p, widths[i], want);
+          if (wrong.length) found.push([widths[i][0], wrong]);
+        }),
+      );
+      ok(
+        "one aligned column at 11 sizes: " + want.join(", "),
+        !found.length,
+        found,
+      );
+      if (n === 15)
+        for (const i of [0, 7])
+          await sizes[i].screenshot({
+            path: S + `/shots/h-${widths[i][0]}.png`,
+          });
     }
-    const p = pages[0][1];
-    await p
-      .locator("main section")
-      .first()
-      .getByRole("link", { name: "Sample PPT", exact: true })
-      .click();
+    await store(
+      old.ppt_submission_visible,
+      old.sample_ppt_visible,
+      old.task_board_visible,
+      old.selected_feature,
+      old.fallback_to_other,
+    );
+    await pg.end();
+
+    // ---- the admin's switches
+    await set("ppt", true);
+    await set("board", true);
+    const p = await open(1360, 900);
+    await p.goto(U + "/home");
+    await p.getByRole("link", { name: "Sample PPT", exact: true }).click();
     await p.waitForURL(/sample-ppt$/);
     ok("Sample PPT button opens its page", true);
     await p.goto(U + "/home");
@@ -159,10 +192,10 @@ const U = "http://localhost:5174";
     await p.waitForTimeout(1500);
     ok(
       "change needs only a reload",
-      (await p
-        .locator("main")
-        .getByRole("link", { name: "Sample PPT" })
-        .count()) === 0,
+      (await p.getByRole("link", { name: "Sample PPT" }).count()) === 0 &&
+        (await p
+          .getByRole("link", { name: "Hackathon Task Board" })
+          .count()) === 1,
     );
     await p.route(/functions\/v1\/public-content/, (r) => r.abort());
     await p.reload();
@@ -170,10 +203,11 @@ const U = "http://localhost:5174";
     ok(
       "loading fails → both hidden",
       (await p
-        .locator("main section")
-        .first()
         .getByRole("link", { name: /Sample PPT|Hackathon Task Board/ })
-        .count()) === 0,
+        .count()) === 0 &&
+        (await p
+          .getByRole("link", { name: "Know Your Payment Status" })
+          .count()) === 1,
     );
     await a.reload();
     await grp("ppt").waitFor();

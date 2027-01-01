@@ -51,7 +51,7 @@ export function AdminLoginPage() {
   }
 
   return (
-    <div className="admin-scope flex min-h-[100svh] items-center justify-center bg-slate-950 px-4 py-10">
+    <div className="admin-scope flex min-h-[100svh] items-center justify-center px-4 py-10">
       <div
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_50%_0%,rgba(16,185,129,0.12),transparent_70%)]"
         aria-hidden="true"

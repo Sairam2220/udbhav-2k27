@@ -33,35 +33,35 @@ dependencies do not change. A run takes about five minutes.
 
 ## What it checks
 
-| Suite                         | Checks | Covers                                                                                            |
-| ----------------------------- | -----: | ------------------------------------------------------------------------------------------------- |
-| `backend/core`                |    104 | Registration, Team IDs, payments, tasks, certificates, email                                      |
-| `backend/access-matrix`       |     39 | Every staff action and every table, for each kind of caller                                       |
-| `backend/admin-content`       |     27 | Tasks for visitors, Sample PPT, export log                                                        |
-| `backend/operations`          |    153 | Payment centre, evaluation, dashboards, reports                                                   |
-| `backend/roles`               |    144 | Admin, Lab Lead / Tech Lead, Payment Verifier rights                                              |
-| `backend/task-board`          |     92 | Hackathon Task Board                                                                              |
-| `backend/tshirts`             |     20 | Teams of 4 to 6 without T-shirt sizes, reports                                                    |
-| `backend/security-fixes`      |    113 | C3, H1, H3, H4, H5, H6                                                                            |
-| `backend/migration-0013`      |     38 | Data kept, access rules, Round 2 rule, limits, undo                                               |
-| `backend/ppt-submission`      |    116 | Know Your Status, PPT submission, Drive storage, management                                       |
-| `backend/migration-0014`      |     12 | Data kept, everything off, submission rules, undo                                                 |
-| `backend/auth-access`         |     31 | Each role, no or ended sign-in, Supabase Auth failing                                             |
-| `backend/migration-0015`      |     14 | Data kept although old teams clash, new clashes refused, undo                                     |
-| `backend/privacy-policy`      |     24 | Anyone reads, only an admin publishes, versions kept, undo                                        |
-| `backend/unique-registration` |     32 | One team per student and per name, also at the same moment                                        |
-| `browser/*` (first seven)     |    336 | Public pages, registration, dashboards, desktop and phone                                         |
-| `browser/security-fixes`      |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off                                                    |
-| `browser/gallery`             |     18 | The "Our Moments" row, group photograph and lightbox                                              |
-| `browser/captcha`             |      9 | CAPTCHA on, with a stand-in for Cloudflare                                                        |
-| `browser/ppt-submission`      |     50 | Status search, PPT page, admin section                                                            |
-| `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                            |
-| `browser/site-quality`        |     18 | Security headers, intro, all links and problem statements, keyboard, no connection, HTML in names |
-| `browser/auth-session`        |      8 | One admin on two devices, a sign-in that was ended                                                |
-| `browser/unique-registration` |     10 | Used names and students are refused before paying                                                 |
-| `browser/downloads`           |      3 | Sample PPT and task files                                                                         |
+| Suite                         | Checks | Covers                                                                                                        |
+| ----------------------------- | -----: | ------------------------------------------------------------------------------------------------------------- |
+| `backend/core`                |    104 | Registration, Team IDs, payments, tasks, certificates, email                                                  |
+| `backend/access-matrix`       |     39 | Every staff action and every table, for each kind of caller                                                   |
+| `backend/admin-content`       |     27 | Tasks for visitors, Sample PPT, export log                                                                    |
+| `backend/operations`          |    153 | Payment centre, evaluation, dashboards, reports                                                               |
+| `backend/roles`               |    144 | Admin, Lab Lead / Tech Lead, Payment Verifier rights                                                          |
+| `backend/task-board`          |     92 | Hackathon Task Board                                                                                          |
+| `backend/tshirts`             |     20 | Teams of 4 to 6 without T-shirt sizes, reports                                                                |
+| `backend/security-fixes`      |    113 | C3, H1, H3, H4, H5, H6                                                                                        |
+| `backend/migration-0013`      |     38 | Data kept, access rules, Round 2 rule, limits, undo                                                           |
+| `backend/ppt-submission`      |    116 | Know Your Status, PPT submission, Drive storage, management                                                   |
+| `backend/migration-0014`      |     12 | Data kept, everything off, submission rules, undo                                                             |
+| `backend/auth-access`         |     31 | Each role, no or ended sign-in, Supabase Auth failing                                                         |
+| `backend/migration-0015`      |     14 | Data kept although old teams clash, new clashes refused, undo                                                 |
+| `backend/privacy-policy`      |     24 | Anyone reads, only an admin publishes, versions kept, undo                                                    |
+| `backend/unique-registration` |     32 | One team per student and per name, also at the same moment                                                    |
+| `browser/*` (first seven)     |    295 | Public pages, registration, dashboards, desktop and phone                                                     |
+| `browser/security-fixes`      |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off                                                                |
+| `browser/gallery`             |     18 | The "Our Moments" row, group photograph and lightbox                                                          |
+| `browser/captcha`             |      9 | CAPTCHA on, with a stand-in for Cloudflare                                                                    |
+| `browser/ppt-submission`      |     50 | Status search, PPT page, admin section                                                                        |
+| `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                                        |
+| `browser/site-quality`        |     19 | Security headers, background, intro, all links and problem statements, keyboard, no connection, HTML in names |
+| `browser/auth-session`        |      8 | One admin on two devices, a sign-in that was ended                                                            |
+| `browser/unique-registration` |     10 | Used names and students are refused before paying                                                             |
+| `browser/downloads`           |      3 | Sample PPT and task files                                                                                     |
 
-The first seven browser suites are task-board 32, home-buttons 61, public-site
+The first seven browser suites are task-board 32, home-buttons 20, public-site
 55, tshirts 24, registration-admin 59, verifier 39 and mobile 60.
 
 A suite counts as failed when one check fails or when fewer checks ran than

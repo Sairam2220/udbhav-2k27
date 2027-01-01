@@ -119,6 +119,37 @@ const U = "http://localhost:5174";
     statements.length,
   );
 
+  // ---- one background everywhere
+  const other = [];
+  for (const at of [
+    ...[
+      "/home",
+      "/domains",
+      "/domains/aiml",
+      "/first-year",
+      "/important-dates",
+    ],
+    ...["/round-2", "/sample-ppt", "/tasks", "/task-board", "/ppt-submission"],
+    ...["/payment-status", "/privacy-policy", "/nope", "/admin/login"],
+    ...["/task_adder/login", "/verifier/login", "/verifier/set-password"],
+  ]) {
+    await p.goto(U + at);
+    await p.locator("h1").first().waitFor();
+    const art = await p.evaluate(() => {
+      const layer = document.querySelector(".site-atmosphere"),
+        box = layer?.getBoundingClientRect();
+      return (
+        box?.width >= innerWidth &&
+        box?.height >= innerHeight &&
+        /doom-citadel/.test(getComputedStyle(layer).backgroundImage) &&
+        // Without its own layer the page colour would cover it.
+        getComputedStyle(layer.parentElement).isolation === "isolate"
+      );
+    });
+    if (!art) other.push(at);
+  }
+  ok("the same green smoke behind every page", !other.length, other);
+
   // ---- keyboard in the photo viewer
   await p.goto(U + "/home");
   const card = p.locator("#home-gallery .gallery-card");

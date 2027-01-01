@@ -49,7 +49,7 @@ export function VerifierDashboardPage() {
   const { user, isVerifier, loading, signOut } = useVerifierAuth();
   if (loading)
     return (
-      <div className="admin-scope flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
+      <div className="admin-scope flex min-h-screen items-center justify-center text-sm text-slate-400">
         Checking your session…
       </div>
     );

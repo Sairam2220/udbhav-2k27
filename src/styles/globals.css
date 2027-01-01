@@ -1190,6 +1190,16 @@ body:has(.admin-scope) {
   color: #dfebe4;
 }
 
+/* Notes and headings that stand on the smoke itself, not on a card. */
+.admin-scope main {
+  --color-slate-400: #bdd0c6;
+  text-shadow: 0 1px 3px rgb(3 14 9 / 0.9);
+}
+.admin-scope main button,
+.admin-scope main [role="dialog"] {
+  text-shadow: none;
+}
+
 /* ============================================================
    UDBHAV 2K27 — Motion layer v2
    Shared site-wide animation language: entrance, floating,
@@ -1566,21 +1576,16 @@ body:has(.admin-scope) {
   inset: 0;
   z-index: -1;
   overflow: hidden;
-  background: #020604;
-}
-
-/* Home and Register: the green storm, rocks and drifting smoke */
-.smoke-scene {
   background: #0b2a21 url("/images/doom-citadel.webp") center bottom / cover;
 }
 
 /* The registration artwork has its own setting, so it gets the open storm */
-.smoke-scene:has(.registration-backdrop) {
+.site-atmosphere:has(.registration-backdrop) {
   background-image: url("/images/doom-storm.webp");
 }
 
 /* Near rocks floating at the screen edges, clear of the content */
-.smoke-scene::before {
+.site-atmosphere::before {
   content: "";
   position: absolute;
   inset: -2%;
@@ -1589,7 +1594,7 @@ body:has(.admin-scope) {
 }
 
 /* A faint veil of smoke drifting through the scene */
-.smoke-scene::after {
+.site-atmosphere::after {
   content: "";
   position: absolute;
   inset: -12%;
@@ -1618,23 +1623,23 @@ body:has(.admin-scope) {
 
 @media (max-width: 1023px) {
   /* Narrow screens have no room beside the content for the near rocks */
-  .smoke-scene::before {
+  .site-atmosphere::before {
     display: none;
   }
 }
 
 @media (max-aspect-ratio: 1/1) {
-  .smoke-scene {
+  .site-atmosphere {
     background-image: url("/images/doom-citadel-mobile.webp");
   }
-  .smoke-scene:has(.registration-backdrop) {
+  .site-atmosphere:has(.registration-backdrop) {
     background-image: url("/images/doom-storm-mobile.webp");
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .smoke-scene::before,
-  .smoke-scene::after {
+  .site-atmosphere::before,
+  .site-atmosphere::after {
     animation: none;
   }
 }

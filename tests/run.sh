@@ -101,13 +101,13 @@ wait $MIG
 suite browser/downloads 3
 $SQL -d udb -c "update homepage_feature set task_board_visible=false,sample_ppt_visible=false" \
   -c "with u as (insert into auth.users(email,password) values('wizc@test.local','password1') returning id) insert into lab_tech_leads(user_id,email,full_name) select id,'wizc@test.local','Wizard Coord' from u"
-A=(); (suite browser/task-board 32; suite browser/home-buttons 61) & A+=($!)
+A=(); (suite browser/task-board 32; suite browser/home-buttons 20) & A+=($!)
 suite browser/registration-admin 59 & A+=($!)
 (suite browser/tshirts 24; suite browser/public-site 55) & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
 (suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)
-(suite browser/privacy-policy 15; suite browser/site-quality 18; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
+(suite browser/privacy-policy 15; suite browser/site-quality 19; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log
 if echo "$UNIT" | grep -q '| 0 failed'; then echo "ok      unit tests  $(echo "$UNIT" | grep -oE '[0-9]+ passed')"; else echo "FAILED  unit tests"; fi | tee -a results

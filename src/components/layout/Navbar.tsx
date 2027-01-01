@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { NAV_ITEMS, siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
+import type { HomeButton } from "@/hooks/useHomeButtons";
 
 /** A link is active on its page and on the pages below it. */
 function isNavActive(to: string, pathname: string): boolean {
@@ -15,7 +16,7 @@ function isNavActive(to: string, pathname: string): boolean {
  * Desktop: [SRKR crest + SRKR Engineering College] · nav links · [CSI mark + SRKR CSI Club].
  * The college identity leads on the far left, the CSI club identity closes on the far right.
  */
-export function Navbar() {
+export function Navbar({ buttons }: { buttons: readonly HomeButton[] }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
@@ -208,14 +209,21 @@ export function Navbar() {
             <span className="relative">Register Now</span>
             <ArrowUpRight className="relative h-6 w-6" aria-hidden="true" />
           </Link>
-          {/* Large screens have this as a tab on the left edge instead. */}
-          <Link
-            to={ROUTES.PAYMENT_STATUS}
-            tabIndex={menuOpen ? 0 : -1}
-            className="mt-2 rounded-xl border border-emerald-400/30 bg-emerald-950/40 px-4 py-3 text-center text-sm font-semibold text-emerald-200 transition-colors hover:text-white lg:hidden"
-          >
-            Know Your Payment Status
-          </Link>
+          {/* Large screens have these as tabs on the left edge instead. Same
+              order, and the same left edge as the links above. */}
+          {[
+            { to: ROUTES.PAYMENT_STATUS, lines: ["Know Your Payment Status"] },
+            ...buttons,
+          ].map(({ to, lines }, i) => (
+            <Link
+              key={to}
+              to={to}
+              tabIndex={menuOpen ? 0 : -1}
+              className={`rounded-xl border border-emerald-400/30 bg-emerald-950/40 px-4 py-3 text-left text-sm font-semibold text-emerald-200 transition-colors hover:text-white lg:hidden ${i === 0 ? "mt-2" : "mt-1"}`}
+            >
+              {lines.join(" ")}
+            </Link>
+          ))}
         </div>
       </nav>
     </header>

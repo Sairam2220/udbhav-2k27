@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation, createBrowserRouter, Outlet } from "react-router-dom";
 import { RootLayout } from "@/components/layout/RootLayout";
+import { SmokeBackground } from "@/components/ui/SmokeBackground";
 import { ROUTES } from "@/constants/routes";
 import { DoomSealLoader } from "@/components/ui/DoomSealLoader";
 import { HomePage } from "@/pages/HomePage";
@@ -130,10 +131,12 @@ export const router = createBrowserRouter([
   /* ---------- Admin console (independent of the public site) ---------- */
   {
     element: (
-      <>
+      // Its own layer, or the page colour would cover the background.
+      <div className="isolate">
         <ScrollToTop />
+        <SmokeBackground />
         <Outlet />
-      </>
+      </div>
     ),
     children: [
       { path: ROUTES.ADMIN_LOGIN, lazy: adminLoginPage },
