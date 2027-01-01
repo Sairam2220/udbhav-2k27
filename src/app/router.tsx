@@ -71,6 +71,9 @@ const paymentStatusPage = async () => ({
 const pptSubmissionPage = async () => ({
   Component: (await import("@/pages/PptSubmissionPage")).PptSubmissionPage,
 });
+const privacyPolicyPage = async () => ({
+  Component: (await import("@/pages/PrivacyPolicyPage")).PrivacyPolicyPage,
+});
 const tasksPage = async () => ({
   Component: (await import("@/pages/TasksPage")).TasksPage,
 });
@@ -173,6 +176,7 @@ export const router = createBrowserRouter([
       { path: ROUTES.TASK_BOARD, lazy: taskBoardPage },
       { path: ROUTES.PPT_SUBMISSION, lazy: pptSubmissionPage },
       { path: ROUTES.PAYMENT_STATUS, lazy: paymentStatusPage },
+      { path: ROUTES.PRIVACY_POLICY, lazy: privacyPolicyPage },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

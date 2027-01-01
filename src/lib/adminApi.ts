@@ -1,4 +1,5 @@
 import { FunctionsFetchError, isAuthApiError } from "@supabase/supabase-js";
+import type { PolicySection } from "@/data/privacyPolicy";
 import { buildXlsx } from "@/lib/xlsx";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
@@ -861,6 +862,13 @@ export const adminApi = {
     }),
   pptVersionFile: (versionId: string) =>
     invoke<Blob>("admin-api", { action: "ppt_version_file", versionId }),
+  /** `version` is the one that was edited; a newer one is not overwritten. */
+  publishPrivacyPolicy: (version: number, sections: PolicySection[]) =>
+    invoke<PublishedPolicy>("admin-api", {
+      action: "privacy_policy_publish",
+      version,
+      sections,
+    }),
   overview: () =>
     invoke<{ metrics: AdminMetrics }>("admin-api", { action: "overview" }),
   analytics: (filters: AnalyticsFilters) =>
@@ -1309,7 +1317,16 @@ export function saveBlob(blob: Blob, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Version 0 without sections: nothing is published, use the built-in text. */
+export interface PublishedPolicy {
+  version: number;
+  sections: PolicySection[] | null;
+  updatedAt: string | null;
+}
+
 export const publicContentApi = {
+  privacyPolicy: () =>
+    invoke<PublishedPolicy>("public-content", { action: "privacy_policy" }),
   homeButtons: () =>
     invoke<HomeButtons>("public-content", { action: "home_buttons" }),
   taskBoard: () =>

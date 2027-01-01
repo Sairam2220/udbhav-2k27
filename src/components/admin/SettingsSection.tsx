@@ -2,6 +2,7 @@ import { AdminCard } from "@/components/admin/AdminShell";
 import { CertificateManagementSection } from "@/components/admin/CertificateManagementSection";
 import { EmailManagementSection } from "@/components/admin/EmailManagementSection";
 import { HomepageFeatureSection } from "@/components/admin/HomepageFeatureSection";
+import { PrivacyPolicySection } from "@/components/admin/PrivacyPolicySection";
 import { SamplePptSection } from "@/components/admin/SamplePptSection";
 import { TaskManagementSection } from "@/components/admin/TaskManagementSection";
 import { LEAD_ROLE, VERIFIER_ROLE } from "@/lib/adminLabels";
@@ -19,6 +20,7 @@ const TABS = [
   ["ppt", "Sample PPT"],
   ["tasks", "Tasks"],
   ["homepage", "Homepage feature"],
+  ["privacy", "Privacy Policy"],
 ] as const;
 export type SettingsTab = (typeof TABS)[number][0];
 export const SETTINGS_TABS = TABS.map(([id]) => id) as string[];
@@ -57,6 +59,7 @@ export function SettingsSection({
       {tab === "ppt" ? <SamplePptSection /> : null}
       {tab === "tasks" ? <TaskManagementSection /> : null}
       {tab === "homepage" ? <HomepageFeatureSection /> : null}
+      {tab === "privacy" ? <PrivacyPolicySection /> : null}
     </div>
   );
 }
@@ -93,7 +96,7 @@ const PERMISSIONS: [
   ["Audit log", "Everything", "No", "Own activity"],
   ["Reports and exports", "Yes", "No", "No"],
   ["Accounts and domain access", "Yes", "No", "No"],
-  ["Certificates and settings", "Yes", "No", "No"],
+  ["Certificates, settings and Privacy Policy", "Yes", "No", "No"],
 ];
 
 function EventRules() {

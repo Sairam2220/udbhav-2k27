@@ -27,6 +27,7 @@ export const ROUTES = {
   PPT_SUBMISSION: "/ppt-submission",
   /** Round 1 payment status by Team ID. Always open. */
   PAYMENT_STATUS: "/payment-status",
+  PRIVACY_POLICY: "/privacy-policy",
 } as const;
 
 export const buildDomainRoute = (domainId: string) => `/domains/${domainId}`;

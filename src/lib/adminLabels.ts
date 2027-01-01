@@ -57,6 +57,7 @@ const ACTIONS: Record<string, string> = {
   ppt_uploaded: "Sample PPT uploaded",
   ppt_file_replaced: "Sample PPT file replaced",
   ppt_deleted: "Sample PPT deleted",
+  privacy_policy_published: "Privacy Policy published",
 };
 export function actionLabel(action: string): string {
   if (ACTIONS[action]) return ACTIONS[action];

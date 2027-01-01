@@ -50,6 +50,11 @@ function metaFor(pathname: string): { title: string; description: string } {
       return page("Know Your Payment Status");
     case ROUTES.PPT_SUBMISSION:
       return page("PPT Submission");
+    case ROUTES.PRIVACY_POLICY:
+      return page(
+        "Privacy Policy",
+        "What UDBHAV 2K27 collects from teams, why, who can see it and how to ask for changes.",
+      );
     case ROUTES.TASKS:
       return page("Tasks");
   }

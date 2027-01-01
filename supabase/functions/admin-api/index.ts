@@ -43,6 +43,7 @@
 //   audit_list            — audit log with filters
 
 import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
+import { publishPrivacyPolicy } from "../_shared/privacyPolicy.ts";
 import {
   authFailure,
   errorResponse,
@@ -268,6 +269,9 @@ async function handle(req: Request): Promise<Response> {
 
       case "home_button_visibility":
         return await setHomeButton(admin, actor, body.button, body.visible);
+
+      case "privacy_policy_publish":
+        return await publishPrivacyPolicy(admin, actor, body);
 
       case "report": {
         const type = s(body.type) as ReportType;
