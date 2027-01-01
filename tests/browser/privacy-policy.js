@@ -99,7 +99,7 @@ const U = "http://localhost:5174";
   const titles = await laptop.locator("main h2").allInnerTexts();
   ok(
     "visitors see the new text and order",
-    titles[0] === "What we collect and why" && titles[1] === "About us",
+    titles[0] === "Corrections and deletion" && titles[1] === "About us",
     titles.slice(0, 3),
   );
   ok(

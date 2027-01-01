@@ -31,7 +31,8 @@ export function RootLayout() {
   const hasSmoke =
     isRegister ||
     pathname === ROUTES.HOME ||
-    pathname === ROUTES.IMPORTANT_DATES;
+    pathname === ROUTES.IMPORTANT_DATES ||
+    pathname === ROUTES.PRIVACY_POLICY;
   const isDomainOrPsPage =
     pathname === ROUTES.DOMAINS ||
     pathname.startsWith(`${ROUTES.DOMAINS}/`) ||
@@ -41,7 +42,7 @@ export function RootLayout() {
 
   return (
     <div className="public-shell isolate flex min-h-screen w-full flex-col text-sage-bright">
-      {/* Green smoke on Home, Register and Important Dates; sanctum behind Round 2; aether behind domains & problem statements; enhanced elsewhere. */}
+      {/* Green smoke on Home, Register, Important Dates and Privacy Policy; sanctum behind Round 2; aether behind domains & problem statements; enhanced elsewhere. */}
       <div
         className={`site-atmosphere ${hasSmoke ? "smoke-scene" : ""}`}
         aria-hidden="true"
