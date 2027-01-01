@@ -1891,10 +1891,29 @@ body:has(.admin-scope) {
   margin-block: clamp(1.75rem, 6svh, 4.5rem) 0.75rem;
 }
 
-/* Phones have no room beside the countdown, so the figure stands below it. */
+/* Phones have no room beside the countdown, so the figure stands below it on the
+   right, as on larger screens, and fades out at the screen edge. He leans back a
+   little, which lifts his eyes and the glowing hand towards the countdown. The
+   24-hour block follows. */
 @media (max-width: 639.98px) {
   .hero-countdown {
-    padding-bottom: 11.5rem;
+    --figure-width: clamp(14.5rem, 72vw, 20rem);
+    margin-top: clamp(1.25rem, 4svh, 3rem);
+  }
+  /* The 24-hour block leaves room for the figure. */
+  .hero-countdown > :last-child {
+    margin-top: calc(var(--figure-width) * 0.6);
+  }
+  .hero-countdown-character {
+    --screen-edge: calc(50vw - var(--figure-width) * 0.06);
+    --edge-fade: 2.5rem;
+    right: auto;
+    /* 126px is the height of the 24-hour block. */
+    bottom: calc(126px - var(--figure-width) * 0.1);
+    /* As far right as his face still fits on the screen. */
+    left: calc(50% + var(--figure-width) * 0.06);
+    width: var(--figure-width);
+    rotate: 20deg;
   }
 }
 
