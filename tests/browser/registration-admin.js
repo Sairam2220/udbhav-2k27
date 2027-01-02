@@ -124,7 +124,7 @@ const ok = (n, c, x) => {
     await pg.getByRole("button", { name: /Confirm & Submit/ }).waitFor();
     ok("review shows ID", (await pg.locator("body").innerText()).includes(id));
     await pg.getByRole("button", { name: /Confirm & Submit/ }).click();
-    await pg.getByText("Back to Home").waitFor();
+    await pg.getByText("Register another team").waitFor();
     await pg.waitForTimeout(800);
     const t = await pg.locator("body").innerText();
     ok("submitted with the same Team ID", t.includes(id));

@@ -1,7 +1,8 @@
 // The admin edits the WhatsApp links; the registration page follows without a
-// new build. Run after payment-step.
+// new build.
 const { chromium } = require("playwright");
 const { pg, q, ok, summary } = require("../backend/lib");
+const fillToPayment = require("./fill-form");
 const U = "http://localhost:5174";
 const one = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv",
   two = "https://chat.whatsapp.com/ZyXwVuTsRqPoNmLkJiHgFe";
@@ -54,34 +55,19 @@ const one = "https://chat.whatsapp.com/AbCdEfGhIjKlMnOpQrStUv",
   await a.getByText(/^Last saved/).waitFor();
   ok("saved", true);
 
-  // ---- a team that has registered sees the groups on its page
-  const [team] = await q(
-    "select t.team_id, t.team_name, t.team_size, m.email from teams t join team_members m on m.team_id=t.id and m.member_number=1 join payments p on p.team_id=t.id and p.payment_status='under_review' order by t.created_at desc limit 1",
-  );
+  // ---- a team sees the groups at the payment step
   for (const [n, width, height] of [
     ["laptop", 1366, 768],
     ["phone", 390, 844],
   ]) {
     const v = await open(width, height);
-    await v.addInitScript(
-      ([key, value]) => sessionStorage.setItem(key, value),
-      [
-        "udbhav2k27.registration.submitted",
-        JSON.stringify({
-          teamId: team.team_id,
-          email: team.email,
-          teamName: team.team_name,
-          teamSize: team.team_size,
-        }),
-      ],
-    );
     // Nothing leaves this computer: WhatsApp is answered here.
     await v
       .context()
       .route(/chat\.whatsapp\.com/, (r) =>
         r.fulfill({ contentType: "text/html", body: "group" }),
       );
-    await v.goto(U + "/register");
+    await fillToPayment(v, 4, "W" + width + String(Date.now()).slice(-6));
     const links = v
       .getByTestId("whatsapp-groups")
       .getByRole("link", { name: "Join WhatsApp Group" });

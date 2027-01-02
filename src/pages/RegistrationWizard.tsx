@@ -1032,7 +1032,6 @@ export function RegisterPage() {
                             submitErrors={submitErrors}
                             onSubmit={handleSubmit}
                             onEdit={goToStep}
-                            onRefreshStatus={refreshStatus}
                           />
                         ) : null}
                       </div>
@@ -1807,7 +1806,6 @@ function StepReview({
   submitErrors,
   onSubmit,
   onEdit,
-  onRefreshStatus,
 }: {
   state: WizardState;
   fee: number;
@@ -1817,7 +1815,6 @@ function StepReview({
   submitErrors: string[];
   onSubmit: () => void;
   onEdit: (step: number) => void;
-  onRefreshStatus: () => void;
 }) {
   const domain = findDomain(state.domainId);
   const ps = findProblemStatement(state.problemStatementId);
@@ -1830,8 +1827,6 @@ function StepReview({
     isSubmitted && paymentStatus === "correction_requested";
   // Final: decided by an admin. Everything else can be corrected.
   const isRejected = isSubmitted && paymentStatus === "rejected";
-  // After a reload only the team itself is known here, not the whole form.
-  const hasDetails = state.transactionId !== "";
 
   return (
     <div className="space-y-6">
@@ -1922,24 +1917,18 @@ function StepReview({
               phones={submitted.correctionPhones}
             />
           ) : (
-            <div className="mt-3">
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Link
-                  to={ROUTES.PAYMENT_STATUS}
-                  className="cta-energy relative inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-5 py-2.5 text-sm font-bold text-emerald-950"
-                >
-                  Know Your Status
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={onRefreshStatus}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  Refresh status
-                </button>
-              </div>
+            <div className="mt-4 text-center">
+              <p className="text-base leading-relaxed text-sage-bright">
+                Your payment is pending verification. Please wait until it is
+                verified.
+              </p>
+              <Link
+                to={ROUTES.PAYMENT_STATUS}
+                className="cta-energy relative mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-5 py-2.5 text-sm font-bold text-emerald-950"
+              >
+                Know Your Status
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </div>
           )}
         </div>
@@ -1951,88 +1940,78 @@ function StepReview({
         </TeamIdCard>
       ) : null}
 
-      {/* Team summary */}
-      <ReviewBlock
-        title="Team"
-        onEdit={isSubmitted ? undefined : () => onEdit(1)}
-      >
-        <ReviewRow label="Team Name" value={state.teamName} />
-        <ReviewRow label="Team Size" value={`${state.teamSize} Avengers`} />
-        <ReviewRow label="Team ID" value={teamId ?? "—"} />
-      </ReviewBlock>
-
-      {/* Members — mobile numbers ONLY ever shown for AVENGER-1 */}
-      {(isSubmitted && !hasDetails ? [] : state.members).map((m) => (
-        <ReviewBlock
-          key={m.memberNumber}
-          title={
-            m.memberNumber === 1
-              ? memberHeading(1, m.fullName)
-              : memberHeading(m.memberNumber)
-          }
-          onEdit={
-            isSubmitted ? undefined : () => onEdit(m.memberNumber === 1 ? 2 : 3)
-          }
-        >
-          <ReviewRow label="Full Name" value={m.fullName} />
-          <ReviewRow label="Year of Study" value={m.yearOfStudy} />
-          <ReviewRow label="Branch" value={m.branch} />
-          <ReviewRow label="Registration Number" value={m.registrationNumber} />
-          <ReviewRow label="Email" value={m.email} />
-          <ReviewRow
-            label="College"
-            value={m.collegeType === "Other" ? m.collegeName : m.collegeType}
-          />
-          {m.memberNumber === 1 ? (
-            <>
-              <ReviewRow
-                label="WhatsApp Mobile"
-                value={m.whatsappMobileNumber ?? ""}
-              />
-              <ReviewRow
-                label="Alternate Mobile"
-                value={m.alternateMobileNumber ?? ""}
-              />
-            </>
-          ) : null}
-        </ReviewBlock>
-      ))}
-
-      {/* Domain */}
-      {isSubmitted && !hasDetails ? null : (
-        <ReviewBlock
-          title="Domain & Problem Statement"
-          onEdit={isSubmitted ? undefined : () => onEdit(4)}
-        >
-          <ReviewRow label="Domain" value={domain ? domain.name : "—"} />
-          <ReviewRow label="Problem Statement" value={ps?.title ?? "—"} />
-          <ReviewRow label="PS ID" value={ps?.id ?? "—"} />
-        </ReviewBlock>
-      )}
-
-      {/* Payment */}
-      <ReviewBlock
-        title="Payment"
-        onEdit={isSubmitted ? undefined : () => onEdit(5)}
-      >
-        {hasDetails ? (
-          <ReviewRow label="Transaction ID / UTR" value={state.transactionId} />
-        ) : null}
-        <ReviewRow label="Payment Amount" value={formatInr(fee)} />
-        <ReviewRow
-          label="Payment Status"
-          value={PAYMENT_STATUS_LABELS[paymentStatus]}
-        />
-        {hasDetails ? (
-          <ReviewRow
-            label="Screenshot"
-            value={state.screenshot ? state.screenshot.name : "—"}
-          />
-        ) : null}
-      </ReviewBlock>
-
-      {!isSubmitted ? (
+      {/* All details: in the final review only */}
+      {isSubmitted ? null : (
         <>
+          <ReviewBlock title="Team" onEdit={() => onEdit(1)}>
+            <ReviewRow label="Team Name" value={state.teamName} />
+            <ReviewRow label="Team Size" value={`${state.teamSize} Avengers`} />
+            <ReviewRow label="Team ID" value={teamId ?? "—"} />
+          </ReviewBlock>
+
+          {/* Members — mobile numbers ONLY ever shown for AVENGER-1 */}
+          {state.members.map((m) => (
+            <ReviewBlock
+              key={m.memberNumber}
+              title={
+                m.memberNumber === 1
+                  ? memberHeading(1, m.fullName)
+                  : memberHeading(m.memberNumber)
+              }
+              onEdit={() => onEdit(m.memberNumber === 1 ? 2 : 3)}
+            >
+              <ReviewRow label="Full Name" value={m.fullName} />
+              <ReviewRow label="Year of Study" value={m.yearOfStudy} />
+              <ReviewRow label="Branch" value={m.branch} />
+              <ReviewRow
+                label="Registration Number"
+                value={m.registrationNumber}
+              />
+              <ReviewRow label="Email" value={m.email} />
+              <ReviewRow
+                label="College"
+                value={
+                  m.collegeType === "Other" ? m.collegeName : m.collegeType
+                }
+              />
+              {m.memberNumber === 1 ? (
+                <>
+                  <ReviewRow
+                    label="WhatsApp Mobile"
+                    value={m.whatsappMobileNumber ?? ""}
+                  />
+                  <ReviewRow
+                    label="Alternate Mobile"
+                    value={m.alternateMobileNumber ?? ""}
+                  />
+                </>
+              ) : null}
+            </ReviewBlock>
+          ))}
+
+          {/* Domain */}
+          <ReviewBlock
+            title="Domain & Problem Statement"
+            onEdit={() => onEdit(4)}
+          >
+            <ReviewRow label="Domain" value={domain ? domain.name : "—"} />
+            <ReviewRow label="Problem Statement" value={ps?.title ?? "—"} />
+            <ReviewRow label="PS ID" value={ps?.id ?? "—"} />
+          </ReviewBlock>
+
+          {/* Payment */}
+          <ReviewBlock title="Payment" onEdit={() => onEdit(5)}>
+            <ReviewRow
+              label="Transaction ID / UTR"
+              value={state.transactionId}
+            />
+            <ReviewRow label="Payment Amount" value={formatInr(fee)} />
+            <ReviewRow
+              label="Screenshot"
+              value={state.screenshot ? state.screenshot.name : "—"}
+            />
+          </ReviewBlock>
+
           {submitErrors.length > 0 ? (
             <div
               role="alert"
@@ -2065,45 +2044,34 @@ function StepReview({
             )}
           </button>
         </>
-      ) : (
-        <div className="space-y-4">
-          {needsCorrection ? null : isRejected ? (
-            <p className="rounded-2xl border border-rose-400/25 bg-rose-500/8 p-5 text-sm leading-relaxed text-sage-muted">
-              For help, write to{" "}
-              <a
-                href={`mailto:${siteConfig.contact.email}`}
-                className="font-medium text-emerald-300 underline-offset-4 hover:underline"
-              >
-                {siteConfig.contact.email}
-              </a>
-              .
-            </p>
-          ) : (
-            <WhatsAppGroups />
-          )}
-
-          {isSubmitted ? (
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-              <Link
-                to={ROUTES.HOME}
-                className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-950/40 px-5 py-2.5 text-sm font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
-              >
-                Back to Home
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  writeSubmission(null);
-                  window.location.reload();
-                }}
-                className="px-2 py-2.5 text-sm text-sage-bright underline underline-offset-4 hover:text-white"
-              >
-                Register another team
-              </button>
-            </div>
-          ) : null}
-        </div>
       )}
+
+      {isRejected ? (
+        <p className="text-center text-sm text-sage-muted">
+          For help, write to{" "}
+          <a
+            href={`mailto:${siteConfig.contact.email}`}
+            className="font-medium text-emerald-300 underline-offset-4 hover:underline"
+          >
+            {siteConfig.contact.email}
+          </a>
+          .
+        </p>
+      ) : null}
+      {isSubmitted ? (
+        <p className="text-center">
+          <button
+            type="button"
+            onClick={() => {
+              writeSubmission(null);
+              window.location.reload();
+            }}
+            className="px-2 py-2.5 text-sm text-sage-bright underline underline-offset-4 hover:text-white"
+          >
+            Register another team
+          </button>
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -134,7 +134,7 @@ const ids = {};
       );
       ids[size] = rv.match(/UDB27-T-\d+/)[0];
       await sub.click();
-      await pg.getByText("Back to Home").waitFor();
+      await pg.getByText("Register another team").waitFor();
       ok(T + "submitted", true);
     } catch (e) {
       bad++;

@@ -17,6 +17,7 @@ const drawing = (amount, teamId) => {
     .flatMap((row, y) => row.map((on, x) => (on ? `M${x} ${y}h1v1h-1z` : "")))
     .join("");
 };
+const fillToPayment = require("./fill-form");
 (async () => {
   const k = String(Date.now()).slice(-7);
   const b = await chromium.launch();
@@ -28,35 +29,7 @@ const drawing = (amount, teamId) => {
     p.setDefaultTimeout(12000);
     p.on("pageerror", (e) => errs.push("" + e));
     await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
-    const next = () => p.getByRole("button", { name: "Continue" }).click();
-    await p.goto(U + "/register");
-    const first = await p.locator("main").innerText();
-    await p.fill("#teamName", `Pay ${size} ${k}`);
-    await p.getByRole("button", { name: size + " Avengers" }).click();
-    await p.getByText("Reserved", { exact: true }).waitFor();
-    await next();
-    for (let m = 1; m <= size; m++) {
-      await p.locator(`#m${m}-fullName`).waitFor();
-      await p.fill(`#m${m}-fullName`, "Student " + "ABCDEF"[m - 1]);
-      await p.selectOption(`#m${m}-year`, "2nd Year");
-      await p.selectOption(`#m${m}-branch`, "IT");
-      await p.fill(`#m${m}-regno`, `PS${size}${m}${k}`);
-      await p.fill(`#m${m}-email`, `ps${size}${m}.${k}@example.com`);
-      await p
-        .locator(`[data-member="${m}"]`)
-        .getByRole("button", { name: "SRKR" })
-        .click();
-      if (m === 1) {
-        await p.fill("#m1-whatsapp", "9876543210");
-        await p.fill("#m1-alternate", "9876543211");
-        await next();
-      }
-    }
-    await next();
-    await p.locator("button[aria-pressed]", { hasText: "Cyber" }).click();
-    await p.locator("#problemStatementId").selectOption({ index: 1 });
-    await next();
-    await p.getByTestId("payment-qr").waitFor();
+    const { next, first } = await fillToPayment(p, size, k);
     return { p, next, first };
   };
   const teamIdOn = async (p) =>
@@ -178,14 +151,15 @@ const drawing = (amount, teamId) => {
     await p.getByText("Registration submitted successfully!").waitFor();
     const done = await p.locator("main").innerText();
     ok(
-      "saved: pending, not confirmed, no WhatsApp note",
-      /Under Review/.test(done) &&
+      "saved: pending; none of the entered details, no groups",
+      /pending verification/.test(done) &&
+        !/@|PS ID|Transaction|Screenshot|Registration Number/i.test(done) &&
         !/Payment Approved|Registration Confirmed|payment is approved/i.test(
           done,
         ) &&
         !GONE.test(done) &&
         !/request to join/.test(done) &&
-        (await p.getByTestId("whatsapp-groups").count()) === 1,
+        (await p.getByTestId("whatsapp-groups").count()) === 0,
       done.slice(0, 500),
     );
     await p.waitForTimeout(1500);
