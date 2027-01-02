@@ -126,8 +126,15 @@ async function handle(req: Request): Promise<Response> {
     );
   }
 
-  // Expired, never-used reservations are kept: they are how the admin panel
-  // counts registrations that were started but never submitted.
+  // A form that was never submitted leaves nothing behind once its reserved ID
+  // has expired. A failure here must not cost this visitor the new ID.
+  const { error: cleanupError } = await supabase
+    .from("team_id_reservations")
+    .delete()
+    .is("used_at", null)
+    .lt("expires_at", new Date().toISOString());
+  if (cleanupError) console.error("expired team ids", cleanupError.message);
+
   return jsonResponse({ ok: true, teamId: teamCode, claimToken });
 }
 

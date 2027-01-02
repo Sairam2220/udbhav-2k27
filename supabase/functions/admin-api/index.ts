@@ -70,10 +70,8 @@ import {
   buildAnalytics,
   buildMetrics,
   loadDataset,
-  openDrafts,
   readFilters,
   registrationStage,
-  type ReservationRow,
 } from "../_shared/metrics.ts";
 import { loadOperations } from "../_shared/operations.ts";
 import { normalizeTransactionId, paymentChecks } from "../_shared/payments.ts";
@@ -314,59 +312,47 @@ async function handle(req: Request): Promise<Response> {
       }
 
       case "export": {
-        const [teamsRes, membersRes, paymentsRes, pptRes, draftsRes] =
-          await Promise.all([
-            fetchAll((a, b) =>
-              admin
-                .from("teams")
-                .select(
-                  "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
-                )
-                .order("created_at", { ascending: false })
-                .order("id")
-                .range(a, b),
-            ),
-            fetchAll((a, b) =>
-              admin
-                .from("team_members")
-                .select("*")
-                .order("member_number", { ascending: true })
-                .order("id")
-                .range(a, b),
-            ),
-            fetchAll((a, b) =>
-              admin
-                .from("payments")
-                .select(
-                  "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, submitted_at, verification_started_at, received_amount, received_on, created_at",
-                )
-                .order("id")
-                .range(a, b),
-            ),
-            fetchAll((a, b) =>
-              admin
-                .from("ppt_submissions")
-                .select(SUBMISSION_COLUMNS)
-                .order("team_id")
-                .range(a, b),
-            ),
-            fetchAll<ReservationRow>((a, b) =>
-              admin
-                .from("team_id_reservations")
-                .select(
-                  "team_id, team_name, team_size, created_at, expires_at, used_at",
-                )
-                .is("used_at", null)
-                .order("team_id")
-                .range(a, b),
-            ),
-          ]);
+        const [teamsRes, membersRes, paymentsRes, pptRes] = await Promise.all([
+          fetchAll((a, b) =>
+            admin
+              .from("teams")
+              .select(
+                "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
+              )
+              .order("created_at", { ascending: false })
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("team_members")
+              .select("*")
+              .order("member_number", { ascending: true })
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("payments")
+              .select(
+                "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, submitted_at, verification_started_at, received_amount, received_on, created_at",
+              )
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("ppt_submissions")
+              .select(SUBMISSION_COLUMNS)
+              .order("team_id")
+              .range(a, b),
+          ),
+        ]);
         if (
           teamsRes.error ||
           membersRes.error ||
           paymentsRes.error ||
-          pptRes.error ||
-          draftsRes.error
+          pptRes.error
         ) {
           return errorResponse("Could not export data.", 500);
         }
@@ -408,11 +394,8 @@ async function handle(req: Request): Promise<Response> {
             }).filter((c) => c.status !== "pass"),
           })),
           submissions: pptRes.data,
-          // Started on the website but never submitted.
-          drafts: openDrafts({
-            reservations: draftsRes.data,
-            teams: teamsRes.data,
-          }),
+          // The website built before this change still reads the list.
+          drafts: [],
         });
       }
 

@@ -844,29 +844,40 @@ let k = (Date.now() + 5e7) % 1e8;
       after.registration.incomplete === m.registration.incomplete,
     [m.registration, after.registration],
   );
-  // drafts and expiry
+  // forms that were never submitted
   m = await M();
   const dn = "Draft " + k;
   await fn("generate-team-id", { teamName: dn, teamSize: 4 });
-  await fn("generate-team-id", { teamName: dn, teamSize: 4 });
-  let mm = await M();
+  const listed = (await fn("admin-api", { action: "export" }, A)).j;
   ok(
-    "entering details does not raise the counts, the draft is listed once",
-    ["started", "complete", "incomplete", "confirmed"].every(
-      (x) => mm.registration[x] === m.registration[x],
-    ) && mm.registration.stages.DRAFT === m.registration.stages.DRAFT + 1,
-    [m.registration, mm.registration],
+    "a form that was not submitted is not shown or counted",
+    JSON.stringify((await M()).registration) ===
+      JSON.stringify(m.registration) && !JSON.stringify(listed).includes(dn),
+    m.registration,
   );
+  const ids = (name) =>
+    q(
+      "select used_at is not null used from team_id_reservations where team_name=$1",
+      [name],
+    );
   await q(
-    "update team_id_reservations set expires_at=now()-interval '1 day' where team_name=$1",
+    "update team_id_reservations set expires_at=now()-interval '1 day' where team_name=$1 or used_at is not null",
     [dn],
   );
+  const used = async () =>
+    (
+      await q(
+        "select count(*)::int n from team_id_reservations where used_at is not null",
+      )
+    )[0].n;
+  const usedBefore = await used();
   await fn("generate-team-id", { teamName: "Other " + k, teamSize: 4 });
-  mm = await M();
   ok(
-    "expired drafts stay counted as expired",
-    mm.registration.expired === m.registration.expired + 1,
-    mm.registration,
+    "once expired it is deleted; open forms and submitted teams are kept",
+    (await ids(dn)).length === 0 &&
+      (await ids("Other " + k)).length === 1 &&
+      (await used()) === usedBefore,
+    [usedBefore],
   );
   // reports
   const types = [

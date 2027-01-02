@@ -22,7 +22,6 @@ export const domainOptions = (used: readonly string[] = []) =>
   );
 
 export const STAGE_LABELS: Record<Stage, string> = {
-  DRAFT: "Draft",
   INCOMPLETE: "Incomplete",
   PENDING_PAYMENT: "Pending Payment",
   PAYMENT_SUBMITTED: "Payment Submitted",
@@ -30,7 +29,6 @@ export const STAGE_LABELS: Record<Stage, string> = {
   PAYMENT_VERIFIED: "Payment Verified",
   PAYMENT_REJECTED: "Payment Rejected",
   CORRECTION_REQUIRED: "Correction Required",
-  EXPIRED: "Expired",
   CONFIRMED: "Confirmed",
 };
 

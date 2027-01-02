@@ -88,7 +88,6 @@ const EMPTY: AdminData = {
   members: [],
   payments: [],
   submissions: [],
-  drafts: [],
 };
 /** Sections that show the shared team and payment data. */
 const DATA_SECTIONS: AdminSection[] = [

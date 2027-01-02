@@ -189,9 +189,10 @@ export function TeamsSection({
             label="Registration"
             value={stage}
             onChange={setStage}
-            options={(Object.keys(STAGE_LABELS) as Stage[])
-              .filter((s) => s !== "DRAFT" && s !== "EXPIRED")
-              .map((s) => [s, STAGE_LABELS[s]])}
+            options={(Object.keys(STAGE_LABELS) as Stage[]).map((s) => [
+              s,
+              STAGE_LABELS[s],
+            ])}
           />
           <Select
             id="team-payment"

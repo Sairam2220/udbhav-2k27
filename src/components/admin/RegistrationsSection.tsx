@@ -72,19 +72,6 @@ export function RegistrationsSection({
         stage: t.stage,
         createdAt: t.created_at,
       })),
-      ...data.drafts.map((d) => ({
-        key: `draft-${d.team_id}`,
-        teamId: null,
-        code: d.team_id,
-        name: d.team_name,
-        size: d.team_size,
-        domain: null,
-        psId: "",
-        leader: "",
-        email: "",
-        stage: d.stage,
-        createdAt: d.created_at,
-      })),
     ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [data]);
 

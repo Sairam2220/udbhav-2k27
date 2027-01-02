@@ -90,7 +90,6 @@ export async function invoke<T>(
 
 /** Registration lifecycle, worked out on the server from the stored statuses. */
 export type Stage =
-  | "DRAFT"
   | "INCOMPLETE"
   | "PENDING_PAYMENT"
   | "PAYMENT_SUBMITTED"
@@ -98,7 +97,6 @@ export type Stage =
   | "PAYMENT_VERIFIED"
   | "PAYMENT_REJECTED"
   | "CORRECTION_REQUIRED"
-  | "EXPIRED"
   | "CONFIRMED";
 
 /** Dashboard numbers; the counting rules are in _shared/metrics.ts. */
@@ -109,7 +107,6 @@ export interface AdminMetrics {
     incomplete: number;
     confirmed: number;
     confirmedParticipants: number;
-    expired: number;
     averageTeamSize: number | null;
     stages: Record<Stage, number>;
   };
@@ -224,16 +221,6 @@ export interface AdminTeamRow {
   stage: Stage;
 }
 
-/** Started on the website but never submitted. */
-export interface DraftRow {
-  team_id: string;
-  team_name: string;
-  team_size: number;
-  created_at: string;
-  expires_at: string;
-  stage: "DRAFT" | "EXPIRED";
-}
-
 export interface AdminMemberRow {
   id: string;
   team_id: string;
@@ -296,7 +283,6 @@ export interface AdminData {
   members: AdminMemberRow[];
   payments: AdminPaymentRow[];
   submissions: SubmissionRow[];
-  drafts: DraftRow[];
 }
 
 /** Whether the team was emailed about the payment's current decision. */

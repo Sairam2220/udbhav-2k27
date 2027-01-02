@@ -22,7 +22,7 @@ const GROUPS: { title: string; reports: [string, string, string][] }[] = [
       [
         "incomplete_registrations",
         "Incomplete registrations",
-        "Drafts, expired drafts and teams with missing Avengers",
+        "Submitted teams with missing Avengers",
       ],
       [
         "domain_teams",
