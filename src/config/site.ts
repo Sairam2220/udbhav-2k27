@@ -2,9 +2,9 @@ import { ROUTES } from "@/constants/routes";
 import type { NavItem } from "@/types";
 
 /**
- * Round 2 is not announced yet, so the public website does not mention it. Set
- * this to true to show its fee, its date and its description again. The Admin
- * Panel and Round 2 payments do not depend on it.
+ * Round 2 is described in the Hackathon Journey on the home page only. Set this to
+ * true to show its date and fee on the other public pages again. The Admin Panel
+ * and Round 2 payments do not depend on it.
  */
 export const SHOW_ROUND_2: boolean = false;
 
@@ -51,19 +51,15 @@ export const siteConfig = {
         title: "Online PPT Submission",
         fee: "₹50 per Avenger",
         summary:
-          "Participants submit their innovative ideas through PPT. Ideas are reviewed based on innovation, feasibility, and impact.",
+          "Participants submit their innovative ideas through PPT. Ideas are reviewed based on innovation, feasibility, and impact. Shortlisted teams advance to the next round.",
       },
-      ...(SHOW_ROUND_2
-        ? [
-            {
-              label: "Round 2",
-              title: "Build Your Prototype & Showcase",
-              fee: "₹800 per Avenger",
-              summary:
-                "Shortlisted teams develop working prototypes and present them to the evaluation panel.",
-            },
-          ]
-        : []),
+      {
+        label: "Round 2",
+        title: "Build Your Prototype & Showcase",
+        fee: "₹800 per Avenger",
+        summary:
+          "Shortlisted teams develop working prototypes and present them to the evaluation panel.",
+      },
     ],
   },
 

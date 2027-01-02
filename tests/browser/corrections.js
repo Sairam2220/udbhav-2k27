@@ -1,5 +1,5 @@
 // A payment correction as the admin, the team and the public see it, on a phone
-// and a laptop; and a public website that says nothing about Round 2. It closes
+// and a laptop; and a public website with Round 2 in the home journey only. It closes
 // Round 2 payments for a moment. Run after round2-qr.
 const fs = require("fs");
 const { chromium } = require("playwright");
@@ -243,7 +243,7 @@ const REASON = "The UTR in the form is not the UTR in your screenshot.";
   );
   await shot(p, "status-verified");
 
-  // ---- Round 2: not one word in public, everything still there for the admin
+  // ---- Round 2: in public only in the home journey, everything still there for the admin
   await q("update homepage_feature set round2_payment_open=false");
   const found = [];
   p = await open(1366, 900);
@@ -262,7 +262,11 @@ const REASON = "The UTR in the form is not the UTR in your screenshot.";
     if (/Round\s?2|second round|₹\s?800|3,?200|4,?800/i.test(text))
       found.push([at, text.match(/.{0,60}(Round\s?2|800).{0,40}/i)?.[0]]);
   }
-  ok("no public page mentions Round 2 or its fee", !found.length, found);
+  ok(
+    "Round 2 is in the home journey and on no other public page",
+    found.map((x) => x[0]).join() === "/home",
+    found,
+  );
   await p.goto(U + "/round-2?find=utr");
   await p.waitForURL(/\/correct-payment\?find=utr$/);
   ok("an old Round 2 link leads to the team's own page", true);

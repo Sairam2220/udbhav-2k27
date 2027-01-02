@@ -61,7 +61,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/payment-step`        |     18 | QR code, WhatsApp groups, Team ID card, screen after submitting                                               |
 | `backend/whatsapp-links`      |     21 | Only an admin saves the links, only invite links, undo                                                        |
 | `browser/round2-qr`           |      9 | Round 2 QR code: own account, exact fee, same amount on the server                                            |
-| `browser/corrections`         |     19 | Correction from decision to second check; no Round 2 on public pages                                          |
+| `browser/corrections`         |     19 | Correction from decision to second check; Round 2 in the home journey only                                    |
 | `browser/whatsapp-links`      |      9 | Editor in the Admin Panel, each button opens its own group                                                    |
 | `browser/terminology`         |      6 | Team Captain and Avengers on all pages, in emails and reports                                                 |
 | `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                                        |

@@ -325,9 +325,9 @@ const ok = (n, c, x) => {
     await pg.locator("footer").screenshot({ path: S + "/shots/foot.png" });
     const ht = await pg.locator("body").innerText();
     ok(
-      "home: fee, deadline, contact, nothing about Round 2",
+      "home: fee, deadline, contact, both rounds in the journey",
       /₹50 per Avenger/.test(ht) &&
-        !/Round 2|₹800/.test(ht) &&
+        /Round 2[\s\S]*₹800 per Avenger/.test(ht) &&
         /10 February 2027, 11:59 PM IST/.test(ht) &&
         ht.includes("srkreccsibody@gmail.com") &&
         !/srkrcsiofficial|csibodyevents/.test(ht),
