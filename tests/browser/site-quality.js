@@ -150,6 +150,63 @@ const U = "http://localhost:5174";
   }
   ok("the same green smoke behind every page", !other.length, other);
 
+  // ---- staff pages: a title and a main area each, links that look like links
+  const titles = [];
+  let noMain = 0;
+  for (const at of [
+    ...["/admin/login", "/task_adder/login", "/verifier/login"],
+    "/verifier/set-password",
+  ]) {
+    await p.goto(U + at);
+    await p.locator("h1").first().waitFor();
+    titles.push(await p.title());
+    if ((await p.locator("main h1").count()) !== 1) noMain++;
+  }
+  ok(
+    "each staff page has its own title",
+    new Set(titles).size === 4 &&
+      titles.every((t) => t.endsWith("UDBHAV 2K27")),
+    titles,
+  );
+  ok("staff sign-in pages have a main area", noMain === 0, noMain);
+
+  // ---- only the settings the website uses are published
+  const fs = require("fs"),
+    path = require("path");
+  const files = fs
+    .readdirSync(path.join(process.env.WORK, "site", "assets"))
+    .filter((f) => f.endsWith(".js"));
+  const leaked = files.filter((f) =>
+    fs
+      .readFileSync(path.join(process.env.WORK, "site", "assets", f), "utf8")
+      .includes("not-for-visitors"),
+  );
+  ok(
+    "an unknown build setting never reaches visitors",
+    files.length > 20 && !leaked.length,
+    leaked,
+  );
+
+  // ---- the photo dots can be tapped
+  await p.goto(U + "/home");
+  const dots = await p
+    .getByRole("tablist", { name: "Choose a moment" })
+    .getByRole("tab")
+    .evaluateAll((all) =>
+      all.map((e) => {
+        const r = e.getBoundingClientRect();
+        return [r.left, r.right, r.width, r.height].map(Math.round);
+      }),
+    );
+  ok(
+    "photo dots are at least 24 px and do not overlap",
+    dots.length > 3 &&
+      dots.every(
+        (d, i) => d[2] >= 24 && d[3] >= 24 && (!i || d[0] >= dots[i - 1][1]),
+      ),
+    dots,
+  );
+
   // ---- keyboard in the photo viewer
   await p.goto(U + "/home");
   const card = p.locator("#home-gallery .gallery-card");

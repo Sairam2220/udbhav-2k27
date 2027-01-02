@@ -123,7 +123,12 @@ function EventRules() {
         title="What each role can do"
         subtitle="Checked by the server on every request."
       >
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="What each role can do"
+        >
           <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="text-xs text-slate-400">
               <tr>

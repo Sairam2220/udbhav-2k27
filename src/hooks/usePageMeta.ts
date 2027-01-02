@@ -50,6 +50,20 @@ function metaFor(pathname: string): { title: string; description: string } {
       return page("Know Your Payment Status");
     case ROUTES.PPT_SUBMISSION:
       return page("PPT Submission");
+    case ROUTES.ADMIN_LOGIN:
+      return page("Admin Sign In");
+    case ROUTES.ADMIN_DASHBOARD:
+      return page("Admin Panel");
+    case ROUTES.TASK_ADDER_LOGIN:
+      return page("Lab Lead / Tech Lead Sign In");
+    case ROUTES.TASK_ADDER:
+      return page("Lab Lead / Tech Lead");
+    case ROUTES.VERIFIER_LOGIN:
+      return page("Payment Verifier Sign In");
+    case ROUTES.VERIFIER_SET_PASSWORD:
+      return page("Set Your Password");
+    case ROUTES.VERIFIER:
+      return page("Payment Verifier");
     case ROUTES.PRIVACY_POLICY:
       return page(
         "Privacy Policy",
@@ -67,7 +81,7 @@ function metaFor(pathname: string): { title: string; description: string } {
   return page("Page not found");
 }
 
-/** Keeps the document title and description in step with the public route. */
+/** Keeps the document title and description in step with the route. */
 export function usePageMeta() {
   const { pathname } = useLocation();
   useEffect(() => {

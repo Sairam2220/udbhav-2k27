@@ -6,12 +6,7 @@ import "@/styles/momentsFan.css";
 const AUTO_ADVANCE_MS = 3400;
 
 type Slot =
-  | "center"
-  | "left"
-  | "right"
-  | "hidden-left"
-  | "hidden-right"
-  | "hidden-back";
+  "center" | "left" | "right" | "hidden-left" | "hidden-right" | "hidden-back";
 
 function slotFor(index: number, active: number, total: number): Slot {
   const diff = (index - active + total) % total;
@@ -70,7 +65,11 @@ export function MomentsFan({ photos, onOpen }: MomentsFanProps) {
       onFocusCapture={() => setPaused(true)}
       onBlurCapture={() => setPaused(false)}
     >
-      <div className="mg-viewport" role="region" aria-label="Our Moments gallery">
+      <div
+        className="mg-viewport"
+        role="region"
+        aria-label="Our Moments gallery"
+      >
         {photos.map((photo, index) => {
           const slot = slotFor(index, active, count);
           const isInteractive =
@@ -114,7 +113,6 @@ export function MomentsFan({ photos, onOpen }: MomentsFanProps) {
             </button>
           );
         })}
-
       </div>
 
       {/* Clean mobile & desktop controls */}
@@ -128,7 +126,11 @@ export function MomentsFan({ photos, onOpen }: MomentsFanProps) {
           <ChevronLeft className="h-5 w-5" aria-hidden="true" />
         </button>
 
-        <div className="flex items-center gap-2" role="tablist" aria-label="Choose a moment">
+        <div
+          className="flex items-center gap-4"
+          role="tablist"
+          aria-label="Choose a moment"
+        >
           {photos.map((photo, index) => {
             const selected = index === active;
             return (
@@ -139,12 +141,16 @@ export function MomentsFan({ photos, onOpen }: MomentsFanProps) {
                 aria-selected={selected}
                 aria-label={`View moment ${index + 1}: ${photo.caption ?? photo.alt}`}
                 onClick={() => setActive(index)}
-                className={`h-2 rounded-full transition-all duration-300 ${
-                  selected
-                    ? "w-7 bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.75)]"
-                    : "w-2 bg-emerald-200/30 hover:bg-emerald-200/60"
-                }`}
-              />
+                className="group -mx-2 inline-flex h-6 min-w-6 items-center justify-center"
+              >
+                <span
+                  className={`h-2 rounded-full transition-all duration-300 ${
+                    selected
+                      ? "w-7 bg-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.75)]"
+                      : "w-2 bg-emerald-200/30 group-hover:bg-emerald-200/60"
+                  }`}
+                />
+              </button>
             );
           })}
         </div>

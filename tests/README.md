@@ -7,7 +7,7 @@ removes it again:
 sudo bash tests/run.sh
 ```
 
-It uses the real migrations (0001 to 0014), the real Edge Functions, the real
+It uses the real migrations (0001 to 0016), the real Edge Functions, the real
 certificate worker and a production build of the website. PostgreSQL, PostgREST,
 Gmail, Cloudflare Turnstile and Google Drive run or are imitated on this computer.
 
@@ -56,7 +56,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/captcha`             |      9 | CAPTCHA on, with a stand-in for Cloudflare                                                                    |
 | `browser/ppt-submission`      |     50 | Status search, PPT page, admin section                                                                        |
 | `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                                        |
-| `browser/site-quality`        |     19 | Security headers, background, intro, all links and problem statements, keyboard, no connection, HTML in names |
+| `browser/site-quality`        |     23 | Security headers, background, intro, all links and problem statements, keyboard, no connection, HTML in names |
 | `browser/auth-session`        |      8 | One admin on two devices, a sign-in that was ended                                                            |
 | `browser/unique-registration` |     10 | Used names and students are refused before paying                                                             |
 | `browser/downloads`           |      3 | Sample PPT and task files                                                                                     |

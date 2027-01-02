@@ -113,6 +113,9 @@ export function AuditSection() {
       ) : (
         <div
           aria-busy={loading}
+          tabIndex={0}
+          role="region"
+          aria-label="Activity"
           className={`overflow-x-auto ${loading ? "opacity-60" : ""}`}
         >
           <table className="w-full min-w-[56rem] text-left text-sm">

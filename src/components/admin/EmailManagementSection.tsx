@@ -259,7 +259,12 @@ export function EmailManagementSection() {
             No email logs match the current filters.
           </p>
         ) : (
-          <div className="overflow-x-auto">
+          <div
+            className="overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Email logs"
+          >
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-800 text-[11px] tracking-wide text-slate-500 uppercase">

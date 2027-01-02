@@ -144,8 +144,6 @@ export function memberHeading(
 /* Configurable payment / contact placeholders (filled via env later)  */
 /* ------------------------------------------------------------------ */
 
-const env = import.meta.env as Record<string, string | undefined>;
-
 /**
  * Round 1 (online PPT submission) fee per team member in INR. The total is
  * always team size × ₹50 (4 → ₹200, 5 → ₹250, 6 → ₹300).
@@ -165,19 +163,19 @@ export function formatInr(amount: number): string {
 
 /** Configurable payment QR image path (placed in /public/images). */
 export function getPaymentQrSrc(): string | null {
-  const raw = env["VITE_PAYMENT_QR_IMAGE"];
+  const raw = import.meta.env.VITE_PAYMENT_QR_IMAGE as string | undefined;
   return raw && raw.trim() !== "" ? raw : null;
 }
 
 /** Configurable WhatsApp group URL. Empty until organisers supply it. */
 export function getWhatsAppGroupUrl(): string | null {
-  const raw = env["VITE_WHATSAPP_GROUP_URL"];
+  const raw = import.meta.env.VITE_WHATSAPP_GROUP_URL as string | undefined;
   return raw && raw.trim() !== "" ? raw : null;
 }
 
 /** Configurable payment instructions shown on the Payment step. */
 export function getPaymentInstructions(): string | null {
-  const raw = env["VITE_PAYMENT_INSTRUCTIONS"];
+  const raw = import.meta.env.VITE_PAYMENT_INSTRUCTIONS as string | undefined;
   return raw && raw.trim() !== "" ? raw : null;
 }
 

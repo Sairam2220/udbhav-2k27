@@ -51,7 +51,7 @@ export function AdminLoginPage() {
   }
 
   return (
-    <div className="admin-scope flex min-h-[100svh] items-center justify-center px-4 py-10">
+    <main className="admin-scope flex min-h-[100svh] items-center justify-center px-4 py-10">
       <div
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_50%_45%_at_50%_0%,rgba(16,185,129,0.12),transparent_70%)]"
         aria-hidden="true"
@@ -129,25 +129,25 @@ export function AdminLoginPage() {
           Authorised organisers only. Admin accounts are created manually by the
           project owner (admin_users allow-list).
         </p>
-        <p className="mt-2 text-center text-xs text-slate-600">
+        <p className="mt-2 text-center text-xs text-slate-500">
           Lab Lead / Tech Lead?{" "}
           <a
             href={ROUTES.TASK_ADDER_LOGIN}
-            className="text-slate-400 underline-offset-4 hover:underline"
+            className="text-slate-300 underline underline-offset-4 hover:text-white"
           >
             Sign in here
           </a>
         </p>
-        <p className="mt-2 text-center text-xs text-slate-600">
+        <p className="mt-2 text-center text-xs text-slate-500">
           Payment Verifier?{" "}
           <a
             href={ROUTES.VERIFIER_LOGIN}
-            className="text-slate-400 underline-offset-4 hover:underline"
+            className="text-slate-300 underline underline-offset-4 hover:text-white"
           >
             Sign in here
           </a>
         </p>
       </div>
-    </div>
+    </main>
   );
 }

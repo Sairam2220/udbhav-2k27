@@ -66,7 +66,12 @@ export function ChartCard({
       {rows.length === 0 ? (
         <EmptyState>{empty ?? "No data for these filters yet."}</EmptyState>
       ) : table ? (
-        <div className="max-h-72 overflow-auto">
+        <div
+          className="max-h-72 overflow-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Table"
+        >
           <table className="w-full text-left text-sm">
             <thead className="sticky top-0 bg-slate-900 text-xs text-slate-400">
               <tr>

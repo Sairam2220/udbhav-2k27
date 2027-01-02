@@ -76,7 +76,12 @@ export function EmailHistory() {
             : "No payment email has been sent yet."}
         </EmptyState>
       ) : (
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="Email history"
+        >
           <table className="w-full min-w-[52rem] text-left text-sm">
             <thead className="text-xs text-slate-400">
               <tr>

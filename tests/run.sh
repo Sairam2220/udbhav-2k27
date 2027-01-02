@@ -76,7 +76,7 @@ node "$TESTS/support/smtp.js" > smtp.log 2>&1 & PIDS+=($!)
 node "$TESTS/support/google.js" > google.log 2>&1 & PIDS+=($!)
 env $(grep -o 'GMAIL[A-Z_]*=[^ ]*' fnenv) PORT=8099 HOST=127.0.0.1 WORKER_SECRET=ws PYTHONDONTWRITEBYTECODE=1 \
   CERTIFICATE_TEMPLATE_PATH="$TESTS/support/sample.png" "$CACHE/venv/bin/python" "$TESTS/support/worker.py" > worker.log 2>&1 & PIDS+=($!)
-build() { (cd "$ROOT" && VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY="$ANON" VITE_TURNSTILE_SITE_KEY=$2 VITE_PAYMENT_QR_IMAGE= \
+build() { (cd "$ROOT" && VITE_UNKNOWN_SETTING=not-for-visitors VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY="$ANON" VITE_TURNSTILE_SITE_KEY=$2 VITE_PAYMENT_QR_IMAGE= \
   VITE_PAYMENT_INSTRUCTIONS= VITE_WHATSAPP_GROUP_URL= VITE_EVENT_START= npx vite build --outDir "$WORK/$1" --emptyOutDir > "$WORK/$1.log" 2>&1) || { cat "$1.log"; exit 1; }; }
 build site ""; build site-captcha site-test
 DIST=$WORK/site P=5174 node "$TESTS/support/site.js" & PIDS+=($!)
@@ -107,7 +107,7 @@ suite browser/registration-admin 59 & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
 (suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)
-(suite browser/privacy-policy 15; suite browser/site-quality 19; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
+(suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log
 if echo "$UNIT" | grep -q '| 0 failed'; then echo "ok      unit tests  $(echo "$UNIT" | grep -oE '[0-9]+ passed')"; else echo "FAILED  unit tests"; fi | tee -a results

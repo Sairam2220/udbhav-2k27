@@ -93,7 +93,12 @@ export function OperationsSection({
         ) : data.events.length === 0 ? (
           <EmptyState>No events recorded.</EmptyState>
         ) : (
-          <div className="max-h-96 overflow-auto">
+          <div
+            className="max-h-96 overflow-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Event log"
+          >
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead className="sticky top-0 bg-slate-900 text-xs text-slate-400">
                 <tr>
