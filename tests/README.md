@@ -7,7 +7,7 @@ removes it again:
 sudo bash tests/run.sh
 ```
 
-It uses the real migrations (0001 to 0016), the real Edge Functions, the real
+It uses the real migrations (0001 to 0017), the real Edge Functions, the real
 certificate worker and a production build of the website. PostgreSQL, PostgREST,
 Gmail, Cloudflare Turnstile and Google Drive run or are imitated on this computer.
 
@@ -49,12 +49,14 @@ dependencies do not change. A run takes about five minutes.
 | `backend/auth-access`         |     31 | Each role, no or ended sign-in, Supabase Auth failing                                                         |
 | `backend/migration-0015`      |     14 | Data kept although old teams clash, new clashes refused, undo                                                 |
 | `backend/privacy-policy`      |     24 | Anyone reads, only an admin publishes, versions kept, undo                                                    |
+| `backend/migration-0017`      |      9 | Round 2 ₹800 per member: old payments kept, exact amount, undo                                                |
 | `backend/unique-registration` |     32 | One team per student and per name, also at the same moment                                                    |
 | `browser/*` (first seven)     |    295 | Public pages, registration, dashboards, desktop and phone                                                     |
 | `browser/security-fixes`      |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off                                                                |
 | `browser/gallery`             |     18 | The "Our Moments" row, group photograph and lightbox                                                          |
 | `browser/captcha`             |      9 | CAPTCHA on, with a stand-in for Cloudflare                                                                    |
 | `browser/ppt-submission`      |     50 | Status search, PPT page, admin section                                                                        |
+| `browser/payment-step`        |     14 | QR code with the amount, WhatsApp groups, screen after submitting                                             |
 | `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                                        |
 | `browser/site-quality`        |     23 | Security headers, background, intro, all links and problem statements, keyboard, no connection, HTML in names |
 | `browser/auth-session`        |      8 | One admin on two devices, a sign-in that was ended                                                            |

@@ -23,7 +23,7 @@ import {
 } from "@/lib/adminApi";
 import {
   FEE_PER_MEMBER,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
 } from "@/lib/registration/data";
 import { roleLabel } from "@/lib/adminLabels";
@@ -159,9 +159,7 @@ function Review({
                 {formatInr(data.expectedAmount)}
               </strong>
               <span className="block text-xs text-slate-400">
-                {payment.round === 2
-                  ? `₹${ROUND_2_TEAM_FEE} per team`
-                  : `₹${FEE_PER_MEMBER} × ${team.member_count} registered Avengers`}
+                {`₹${payment.round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER} × ${team.member_count} registered Avengers`}
               </span>
             </Item>
             <Item label="Submitted amount">

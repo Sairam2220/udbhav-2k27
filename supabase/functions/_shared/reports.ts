@@ -213,7 +213,7 @@ export async function buildReport(
       };
       rows.push([
         `Round ${round}`,
-        round === 1 ? "₹50 per Avenger" : "₹800 per team",
+        round === 1 ? "₹50 per Avenger" : "₹800 per Avenger",
         ...part("approved"),
         ...part("pending", "under_review"),
         ...part("correction_requested"),

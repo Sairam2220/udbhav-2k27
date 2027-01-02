@@ -722,14 +722,18 @@ let k = (Date.now() + 5e7) % 1e8;
       },
     });
   r = await r2();
-  ok("Round 2 submitted", r.s === 200 && r.j.amount === 800, r);
+  ok("Round 2 submitted", r.s === 200 && r.j.amount === 4000, r);
   const p2 = (
     await q("select id from payments where team_id=$1 and round=2", [c1.id])
   )[0].id;
   r = await pay(p2, "details");
-  ok("Round 2 expected is ₹800 for 5 members", r.j.expectedAmount === 800, r);
-  r = await pay(p2, "approve", yes(250));
-  ok("Round 2 with ₹250 refused", r.s === 422, r);
+  ok(
+    "Round 2 expected is ₹4,000 for 5 members",
+    r.j.expectedAmount === 4000,
+    r,
+  );
+  r = await pay(p2, "approve", yes(800));
+  ok("Round 2 with only ₹800 refused", r.s === 422, r);
   r = await pay(p2, "request_correction", {
     reason: "Blurred",
     reasonCode: "Screenshot unclear",
@@ -742,11 +746,11 @@ let k = (Date.now() + 5e7) % 1e8;
   r = await r2();
   ok("Round 2 corrected", r.s === 200, r);
   const m3 = await M();
-  r = await pay(p2, "approve", yes(800));
+  r = await pay(p2, "approve", yes(4000));
   const m4 = await M();
   ok(
-    "Round 2 approval: +₹800, confirmed teams unchanged",
-    m4.payments.round2Revenue === m3.payments.round2Revenue + 800 &&
+    "Round 2 approval: +₹4,000, confirmed teams unchanged",
+    m4.payments.round2Revenue === m3.payments.round2Revenue + 4000 &&
       m4.registration.confirmed === m3.registration.confirmed,
     [m3, m4],
   );

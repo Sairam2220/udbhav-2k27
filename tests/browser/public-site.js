@@ -332,7 +332,7 @@ const ok = (n, c, x) => {
     ok(
       "home: fees, deadline, contact",
       /₹50 per Avenger/.test(ht) &&
-        /₹800 per team/.test(ht) &&
+        /₹800 per Avenger/.test(ht) &&
         /10 February 2027, 11:59 PM IST/.test(ht) &&
         ht.includes("srkreccsibody@gmail.com") &&
         !/srkrcsiofficial|csibodyevents/.test(ht),
@@ -343,7 +343,7 @@ const ok = (n, c, x) => {
     ok(
       "register: deadline, both fees, contact",
       /10 February 2027, 11:59 PM IST/.test(rt) &&
-        /₹800 per team/.test(rt) &&
+        /₹800 per Avenger/.test(rt) &&
         /₹50/.test(rt) &&
         rt.includes("srkreccsibody@gmail.com"),
       rt.slice(0, 600),

@@ -22,7 +22,7 @@
 import nodemailer from "npm:nodemailer@11.4.1";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import type { Actor } from "./audit.ts";
-import { FEE_PER_MEMBER, ROUND_2_TEAM_FEE } from "./validation.ts";
+import { FEE_PER_MEMBER, ROUND_2_FEE_PER_MEMBER } from "./validation.ts";
 
 export type EmailType =
   | "registration_confirmation"
@@ -421,9 +421,8 @@ function feeText(
   amount: number | null,
 ): string {
   if (amount == null) return "—";
-  return round === 2
-    ? `₹${amount} (₹${ROUND_2_TEAM_FEE} per team)`
-    : `₹${amount} (₹${FEE_PER_MEMBER} × ${teamSize} members)`;
+  const fee = round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER;
+  return `₹${amount} (₹${fee} × ${teamSize} members)`;
 }
 
 function layout(title: string, bodyHtml: string): string {
@@ -510,7 +509,7 @@ export function registrationConfirmationEmail(data: RegistrationEmailData): {
       <p style="margin:0 0 8px 0;">1. Our organisers will verify your payment screenshot and details.</p>
       <p style="margin:0 0 8px 0;">2. Once approved, your registration is <strong>confirmed</strong> and you will receive another email.</p>
       <p style="margin:0 0 8px 0;">3. Keep your <strong>Team ID (${escapeHtml(data.teamCode)})</strong> safe — you will need it for status lookups and event updates.</p>
-      <p style="margin:0 0 8px 0;">4. Teams shortlisted for Round 2 pay a fixed fee of <strong>₹${ROUND_2_TEAM_FEE} per team</strong>.</p>
+      <p style="margin:0 0 8px 0;">4. Teams shortlisted for Round 2 pay <strong>₹${ROUND_2_FEE_PER_MEMBER} per member</strong>.</p>
     </td></tr>`,
   );
   const text = [
@@ -532,7 +531,7 @@ export function registrationConfirmationEmail(data: RegistrationEmailData): {
     "1. Our organisers will verify your payment screenshot and details.",
     "2. Once approved, your registration is confirmed and you will receive another email.",
     `3. Keep your Team ID (${data.teamCode}) safe for status lookups and event updates.`,
-    `4. Teams shortlisted for Round 2 pay a fixed fee of ₹${ROUND_2_TEAM_FEE} per team.`,
+    `4. Teams shortlisted for Round 2 pay ₹${ROUND_2_FEE_PER_MEMBER} per member.`,
     "",
     `Warm regards,`,
     `${BRAND.club}`,
@@ -564,7 +563,7 @@ export function paymentApprovedEmail(data: PaymentEmailData): {
   const next =
     data.round === 2
       ? "The organisers will share the Round 2 schedule and instructions with your team."
-      : `The organisers will share the Round 1 PPT instructions with your team. Teams shortlisted after Round 1 pay ₹${ROUND_2_TEAM_FEE} per team for Round 2.`;
+      : `The organisers will share the Round 1 PPT instructions with your team. Teams shortlisted after Round 1 pay ₹${ROUND_2_FEE_PER_MEMBER} per member for Round 2.`;
   const subject =
     data.round === 2
       ? `Round 2 payment verified — ${data.teamCode} · ${BRAND.eventName}`

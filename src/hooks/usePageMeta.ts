@@ -40,7 +40,7 @@ function metaFor(pathname: string): { title: string; description: string } {
     case ROUTES.ROUND_2:
       return page(
         "Round 2 Payment",
-        "Round 2 payment for teams shortlisted in UDBHAV 2K27: ₹800 per team.",
+        "Round 2 payment for teams shortlisted in UDBHAV 2K27: ₹800 per Avenger.",
       );
     case ROUTES.SAMPLE_PPT:
       return page("Sample PPT");

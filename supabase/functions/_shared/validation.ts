@@ -107,8 +107,8 @@ export const REGISTRATION_DOMAIN_IDS: readonly string[] = [
 
 /** Round 1 (online PPT submission): per registered member, in INR. */
 export const FEE_PER_MEMBER = 50;
-/** Round 2 (prototype & showcase): fixed amount per team, in INR. */
-export const ROUND_2_TEAM_FEE = 800;
+/** Round 2 (prototype & showcase): per registered member, in INR. */
+export const ROUND_2_FEE_PER_MEMBER = 800;
 
 /** Registration closes 10 February 2027, 11:59 PM IST. */
 export const REGISTRATION_DEADLINE = "2027-02-10T23:59:59+05:30";

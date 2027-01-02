@@ -9,7 +9,7 @@ import { LEAD_ROLE, VERIFIER_ROLE } from "@/lib/adminLabels";
 import {
   FEE_PER_MEMBER,
   REGISTRATION_DEADLINE_LABEL,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
 } from "@/lib/registration/data";
 
@@ -110,7 +110,7 @@ function EventRules() {
           {[
             ["Registration deadline", REGISTRATION_DEADLINE_LABEL],
             ["Round 1 fee", `${formatInr(FEE_PER_MEMBER)} per Avenger`],
-            ["Round 2 fee", `${formatInr(ROUND_2_TEAM_FEE)} per team`],
+            ["Round 2 fee", `${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger`],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-slate-400">{label}</dt>

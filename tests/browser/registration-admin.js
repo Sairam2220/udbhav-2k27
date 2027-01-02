@@ -321,13 +321,14 @@ const ok = (n, c, x) => {
     await rp.getByRole("button", { name: "Find My Team" }).click();
     await rp.getByTestId("round2-total").waitFor();
     ok(
-      "Round 2 page shows ₹800",
-      (await rp.getByTestId("round2-total").innerText()) === "₹800",
+      "Round 2 page shows ₹3,200 for 4 Avengers",
+      (await rp.getByTestId("round2-total").innerText()) === "₹3,200",
     );
     await rp.locator("#payment-screenshot").setInputFiles(S + "/contact.png");
     await rp.locator("#transactionId").fill("7" + String(k).padStart(11, "0"));
     await rp.getByRole("button", { name: "Submit Round 2 Payment" }).click();
-    await rp.getByText(/Round 2 payment of ₹800/).waitFor();
+    await rp.screenshot({ path: S + "/shots/round2-phone.png" });
+    await rp.getByText(/Round 2 payment of ₹3,200/).waitFor();
     ok(
       "Round 2 submitted, form gone",
       (await rp.locator("#transactionId").count()) === 0,

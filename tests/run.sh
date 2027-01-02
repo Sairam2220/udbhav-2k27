@@ -77,7 +77,7 @@ node "$TESTS/support/google.js" > google.log 2>&1 & PIDS+=($!)
 env $(grep -o 'GMAIL[A-Z_]*=[^ ]*' fnenv) PORT=8099 HOST=127.0.0.1 WORKER_SECRET=ws PYTHONDONTWRITEBYTECODE=1 \
   CERTIFICATE_TEMPLATE_PATH="$TESTS/support/sample.png" "$CACHE/venv/bin/python" "$TESTS/support/worker.py" > worker.log 2>&1 & PIDS+=($!)
 build() { (cd "$ROOT" && VITE_UNKNOWN_SETTING=not-for-visitors VITE_SUPABASE_URL=http://127.0.0.1:54399 VITE_SUPABASE_ANON_KEY="$ANON" VITE_TURNSTILE_SITE_KEY=$2 VITE_PAYMENT_QR_IMAGE= \
-  VITE_PAYMENT_INSTRUCTIONS= VITE_WHATSAPP_GROUP_URL= VITE_EVENT_START= npx vite build --outDir "$WORK/$1" --emptyOutDir > "$WORK/$1.log" 2>&1) || { cat "$1.log"; exit 1; }; }
+  VITE_PAYMENT_INSTRUCTIONS= VITE_PAYMENT_UPI_ID=test-only@example VITE_PAYMENT_UPI_NAME="Test Only" VITE_WHATSAPP_LEADERS_URL=https://chat.whatsapp.com/TESTLEADERS VITE_WHATSAPP_MEMBERS_URL= VITE_EVENT_START= npx vite build --outDir "$WORK/$1" --emptyOutDir > "$WORK/$1.log" 2>&1) || { cat "$1.log"; exit 1; }; }
 build site ""; build site-captcha site-test
 DIST=$WORK/site P=5174 node "$TESTS/support/site.js" & PIDS+=($!)
 DIST=$WORK/site-captcha P=5175 node "$TESTS/support/site.js" & PIDS+=($!)
@@ -95,7 +95,7 @@ suite() { local log=${1//\//-}.log
   if [ "$f" = 0 ] && [ "$p" = "$2" ] && [ $code = 0 ]; then echo "ok      $1  $p/$2"; else echo "FAILED  $1  $p/$2 (exit $code)"; grep -E '^(FAIL|STOP|CRASH)' "$log" | cut -c1-400; fi | tee -a results; }
 export EXPECT=sent CERT=1 VE=verifier$(date +%s)@test.local
 suite backend/auth-access 31; suite backend/access-matrix 39
-(suite backend/migration-0013 38; suite backend/migration-0014 12; suite backend/migration-0015 14) & MIG=$!
+(suite backend/migration-0013 38; suite backend/migration-0014 12; suite backend/migration-0015 14; suite backend/migration-0017 9) & MIG=$!
 suite backend/core 104; suite backend/operations 153; suite backend/roles 144; suite backend/task-board 92; suite backend/admin-content 27; suite backend/privacy-policy 24; suite backend/unique-registration 32; suite backend/tshirts 20; suite backend/security-fixes 113; suite backend/ppt-submission 116
 wait $MIG
 suite browser/downloads 3
@@ -107,7 +107,7 @@ suite browser/registration-admin 59 & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
 (suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)
-(suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
+(suite browser/payment-step 14; suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log
 if echo "$UNIT" | grep -q '| 0 failed'; then echo "ok      unit tests  $(echo "$UNIT" | grep -oE '[0-9]+ passed')"; else echo "FAILED  unit tests"; fi | tee -a results

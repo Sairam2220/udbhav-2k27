@@ -16,7 +16,7 @@ import { VERIFIER_ROLE, domainName } from "@/lib/adminLabels";
 import {
   FEE_PER_MEMBER,
   REGISTRATION_DEADLINE_LABEL,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
   isRegistrationClosed,
 } from "@/lib/registration/data";
@@ -90,7 +90,7 @@ export function OverviewSection({
 
       <MetricGroup
         title="Payments"
-        note={`Round 1 is ${formatInr(FEE_PER_MEMBER)} per Avenger. Round 2 is ${formatInr(ROUND_2_TEAM_FEE)} per team.`}
+        note={`Round 1 is ${formatInr(FEE_PER_MEMBER)} per Avenger. Round 2 is ${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger.`}
       >
         <StatCard label="Submitted" value={n(p.submitted)} />
         <StatCard

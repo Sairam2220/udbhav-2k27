@@ -6,7 +6,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import { fetchAll } from "./db.ts";
 import {
   FEE_PER_MEMBER,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   normalizeTransactionId,
 } from "./validation.ts";
 
@@ -43,7 +43,7 @@ export interface CheckInput {
 }
 
 export const expectedAmount = (round: number, memberCount: number) =>
-  round === 2 ? ROUND_2_TEAM_FEE : FEE_PER_MEMBER * memberCount;
+  (round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER) * memberCount;
 
 export function paymentChecks(input: CheckInput): PaymentCheck[] {
   const { payment, team, memberCount, duplicates } = input;

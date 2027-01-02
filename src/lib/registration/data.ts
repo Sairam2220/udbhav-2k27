@@ -149,8 +149,8 @@ export function memberHeading(
  * always team size × ₹50 (4 → ₹200, 5 → ₹250, 6 → ₹300).
  */
 export const FEE_PER_MEMBER = 50;
-/** Round 2 (prototype & showcase) fee per team in INR, whatever its size. */
-export const ROUND_2_TEAM_FEE = 800;
+/** Round 2 (prototype & showcase) fee per team member in INR. */
+export const ROUND_2_FEE_PER_MEMBER = 800;
 
 export function getTeamFee(teamSize: number): number {
   return teamSize * FEE_PER_MEMBER;
@@ -167,10 +167,28 @@ export function getPaymentQrSrc(): string | null {
   return raw && raw.trim() !== "" ? raw : null;
 }
 
-/** Configurable WhatsApp group URL. Empty until organisers supply it. */
-export function getWhatsAppGroupUrl(): string | null {
-  const raw = import.meta.env.VITE_WHATSAPP_GROUP_URL as string | undefined;
-  return raw && raw.trim() !== "" ? raw : null;
+/** The two WhatsApp groups. `url` is null until the organisers set the link. */
+export function getWhatsAppGroups() {
+  const link = (raw: string | undefined) =>
+    raw?.trim().startsWith("https://") ? raw.trim() : null;
+  return [
+    {
+      id: "leaders",
+      title: "Avengers Command Center",
+      audience: "Team Leaders",
+      url: link(
+        import.meta.env.VITE_WHATSAPP_LEADERS_URL as string | undefined,
+      ),
+    },
+    {
+      id: "members",
+      title: "Avengers Assemble",
+      audience: "Team Members",
+      url: link(
+        import.meta.env.VITE_WHATSAPP_MEMBERS_URL as string | undefined,
+      ),
+    },
+  ];
 }
 
 /** Configurable payment instructions shown on the Payment step. */
@@ -235,9 +253,6 @@ export function isValidMobile(value: string): boolean {
 export function isValidRegistrationNumber(value: string): boolean {
   return REGNO_RE.test(value.trim());
 }
-
-export const TRANSACTION_ID_HINT =
-  "UPI: the 12-digit UTR or UPI reference number. NEFT or RTGS: the UTR from your bank.";
 
 export function isValidTransactionId(value: string): boolean {
   const reference = normalizeTransactionId(value);

@@ -4,6 +4,7 @@ import {
   ScreenshotField,
   checkScreenshot,
 } from "@/components/registration/PaymentFields";
+import { WhatsAppGroups } from "@/components/registration/WhatsAppGroups";
 import {
   useCallback,
   useEffect,
@@ -26,7 +27,6 @@ import {
   Fingerprint,
   Hourglass,
   LoaderCircle,
-  MessageCircle,
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
@@ -48,7 +48,6 @@ import {
 } from "@/components/registration/FormField";
 import { MemberFormSection } from "@/components/registration/MemberFormSection";
 import {
-  TRANSACTION_ID_HINT,
   FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
   TEAM_SIZES,
@@ -58,10 +57,9 @@ import {
   getPaymentInstructions,
   REGISTRATION_DEADLINE,
   REGISTRATION_DEADLINE_LABEL,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   isRegistrationClosed,
   getTeamFee,
-  getWhatsAppGroupUrl,
   getYearOptionsForLeader,
   isFirstYearTeam,
   memberHeading,
@@ -476,7 +474,6 @@ export function RegisterPage() {
 
   const fee = getTeamFee(state.teamSize);
   const paymentInstructions = getPaymentInstructions();
-  const whatsappUrl = getWhatsAppGroupUrl();
   const leaderYearOfStudy = state.members[0]?.yearOfStudy ?? "";
   const isFirstYear = isFirstYearTeam(leaderYearOfStudy);
   // Members (AVENGER-2..6) only get the year options allowed by the leader's year.
@@ -772,12 +769,20 @@ export function RegisterPage() {
         rejectionReason: null,
       });
       setStep(6);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      justSubmitted.current = true;
     } finally {
       setSubmitting(false);
       submitLock.current = false;
     }
   }
+
+  // The form was long, so bring the message at its top into view.
+  const justSubmitted = useRef(false);
+  useEffect(() => {
+    if (!submitted || !justSubmitted.current) return;
+    justSubmitted.current = false;
+    document.getElementById("submitted")?.scrollIntoView({ block: "center" });
+  }, [submitted]);
 
   /* ---------------- live payment status (after submission) ---------------- */
 
@@ -852,14 +857,9 @@ export function RegisterPage() {
               </strong>
               .
             </p>
-            <p className="mt-2 text-sm text-sage-bright/90">
-              Already registered?{" "}
-              <Link
-                to={`${ROUTES.ROUND_2}?find=utr`}
-                className="font-semibold text-emerald-300 underline underline-offset-4 hover:text-white"
-              >
-                Find your Team ID
-              </Link>
+            <p className="mt-2 text-sm font-semibold text-emerald-300">
+              Round 1: {formatInr(FEE_PER_MEMBER)} per Avenger · Round 2:{" "}
+              {formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted
             </p>
           </div>
         </section>
@@ -1018,7 +1018,6 @@ export function RegisterPage() {
                             fee={fee}
                             instructions={paymentInstructions}
                             teamId={teamId.teamId}
-                            whatsappUrl={whatsappUrl}
                             onTransactionId={(v) => patch({ transactionId: v })}
                             onFile={handleFile}
                           />
@@ -1035,7 +1034,6 @@ export function RegisterPage() {
                             onSubmit={handleSubmit}
                             onEdit={goToStep}
                             onRefreshStatus={refreshStatus}
-                            whatsappUrl={whatsappUrl}
                             onCopyTeamId={copyTeamId}
                             copiedTeamId={copiedTeamId}
                           />
@@ -1113,7 +1111,7 @@ function TeamSummary({
     },
     {
       label: "Round 2 fee",
-      value: `${formatInr(ROUND_2_TEAM_FEE)} per team, if shortlisted`,
+      value: `${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted`,
     },
     { label: "Event dates", value: siteConfig.event.dates },
   ];
@@ -1652,7 +1650,6 @@ function StepPayment({
   fee,
   instructions,
   teamId,
-  whatsappUrl,
   onTransactionId,
   onFile,
 }: {
@@ -1661,7 +1658,6 @@ function StepPayment({
   fee: number;
   instructions: string | null;
   teamId: string | null;
-  whatsappUrl: string | null;
   onTransactionId: (v: string) => void;
   onFile: (f: File | null) => void;
 }) {
@@ -1712,9 +1708,9 @@ function StepPayment({
           </div>
 
           {/* QR + prominent amount */}
-          <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-3">
-            <PaymentQr />
-            <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-3 text-center shadow-[0_0_28px_-8px_rgba(16,185,129,0.9)] sm:w-full sm:px-5">
+          <div className="flex flex-col items-center gap-3">
+            <PaymentQr amount={fee} note={teamId ?? "UDBHAV 2K27"} />
+            <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-3 w-full text-center shadow-[0_0_28px_-8px_rgba(16,185,129,0.9)] sm:px-5">
               <p className="font-mono text-[10px] tracking-[0.16em] text-emerald-200/90 uppercase">
                 Total Amount
               </p>
@@ -1736,7 +1732,7 @@ function StepPayment({
           </p>
         ) : (
           <p className="relative mt-5 border-t border-emerald-400/10 pt-4 text-xs text-sage-dim">
-            Scan the QR code and pay the exact total amount shown.
+            Scan the QR code with any UPI app and pay the total amount shown.
           </p>
         )}
       </div>
@@ -1747,7 +1743,6 @@ function StepPayment({
         value={state.transactionId}
         onChange={onTransactionId}
         error={errors.transactionId}
-        hint={TRANSACTION_ID_HINT}
         placeholder="Enter the UTR of your payment"
         required
       />
@@ -1758,56 +1753,7 @@ function StepPayment({
         onFile={onFile}
       />
 
-      {/* Join UDBHAV 2K27 WhatsApp Group — shown once the payment details are
-          entered (directly after the payment section) */}
-      <div
-        className="relative overflow-hidden rounded-2xl border border-emerald-400/25 bg-[linear-gradient(150deg,rgba(6,32,22,0.85)_0%,rgba(2,12,8,0.9)_100%)] p-5 sm:p-6"
-        data-testid="whatsapp-card"
-      >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-emerald-300/70 to-transparent"
-        />
-        <div className="relative flex items-start gap-3">
-          <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/10 text-emerald-300 shadow-[0_0_20px_-6px_rgba(52,211,153,0.9)]"
-            aria-hidden="true"
-          >
-            <MessageCircle className="h-6 w-6" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="font-display text-base font-bold tracking-[0.04em] text-sage-bright uppercase sm:text-lg">
-              Join UDBHAV 2K27 WhatsApp Group
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-sage-muted">
-              After your payment is verified, join the official group for event
-              updates and announcements.
-            </p>
-          </div>
-        </div>
-        {whatsappUrl ? (
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            data-testid="whatsapp-join-payment"
-            className="cta-energy relative mt-4 inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-3 text-sm font-bold tracking-[0.06em] text-emerald-950 uppercase shadow-[0_0_28px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_36px_-4px_rgba(52,211,153,1)] active:scale-[0.98]"
-          >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
-            Join UDBHAV 2K27 WhatsApp Group
-          </a>
-        ) : (
-          <div className="relative mt-4 rounded-full border border-emerald-400/20 bg-emerald-950/30 px-6 py-3 text-center text-xs text-sage-dim">
-            WhatsApp group link will be shared by the organisers.
-          </div>
-        )}
-      </div>
-
-      <p className="rounded-xl border border-emerald-400/15 bg-emerald-950/25 px-4 py-3 text-xs leading-relaxed text-sage-muted">
-        Uploading a screenshot does not confirm your registration. Your payment
-        is reviewed by the organisers and your registration is confirmed only
-        after payment approval.
-      </p>
+      <WhatsAppGroups />
     </div>
   );
 }
@@ -1857,7 +1803,6 @@ function StepReview({
   onSubmit,
   onEdit,
   onRefreshStatus,
-  whatsappUrl,
   onCopyTeamId,
   copiedTeamId,
 }: {
@@ -1870,7 +1815,6 @@ function StepReview({
   onSubmit: () => void;
   onEdit: (step: number) => void;
   onRefreshStatus: () => void;
-  whatsappUrl: string | null;
   onCopyTeamId: (value: string) => void;
   copiedTeamId: boolean;
 }) {
@@ -1885,17 +1829,16 @@ function StepReview({
   const isRejected =
     isSubmitted &&
     (paymentStatus === "rejected" || paymentStatus === "correction_requested");
-  const isAwaitingReview = isSubmitted && !isApproved && !isRejected;
   // After a reload only the team itself is known here, not the whole form.
   const hasDetails = state.transactionId !== "";
 
   return (
     <div className="space-y-6">
       <StepHeading
-        title="Final Review"
+        title={isSubmitted ? "Registration Submitted" : "Final Review"}
         subtitle={
           isSubmitted
-            ? "Your registration has been submitted. Payment status updates automatically."
+            ? "Payment status updates automatically."
             : "Check your details before confirming your registration."
         }
       />
@@ -1903,6 +1846,7 @@ function StepReview({
       {/* Submitted banner with live payment status */}
       {submitted ? (
         <div
+          id="submitted"
           className={`relative overflow-hidden rounded-2xl border p-5 ${
             isApproved
               ? "border-emerald-300/60 bg-emerald-400/12"
@@ -1916,14 +1860,17 @@ function StepReview({
             <div className="flex items-center gap-2 text-sage-bright">
               {isApproved ? (
                 <BadgeCheck
-                  className="h-6 w-6 text-emerald-200"
+                  className="h-6 w-6 text-emerald-200 shrink-0"
                   aria-hidden="true"
                 />
               ) : isRejected ? (
-                <XCircle className="h-6 w-6 text-rose-200" aria-hidden="true" />
+                <XCircle
+                  className="h-6 w-6 text-rose-200 shrink-0"
+                  aria-hidden="true"
+                />
               ) : (
                 <ShieldCheck
-                  className="h-6 w-6 text-emerald-200"
+                  className="h-6 w-6 text-emerald-200 shrink-0"
                   aria-hidden="true"
                 />
               )}
@@ -1932,7 +1879,7 @@ function StepReview({
                   ? "Payment Approved — Registration Confirmed"
                   : isRejected
                     ? `Payment ${PAYMENT_STATUS_LABELS[paymentStatus]}`
-                    : "Registration Submitted"}
+                    : "Your registration has been submitted successfully!"}
               </p>
             </div>
             <span
@@ -1986,19 +1933,32 @@ function StepReview({
               with your Team ID and leader email.
             </p>
           ) : (
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              <p className="text-sm leading-relaxed text-sage-muted">
-                Payment is awaiting verification by the organisers. Your
-                registration is confirmed only after payment approval.
+            <div className="mt-3">
+              <p className="text-sm leading-relaxed text-sage-bright">
+                Your payment verification is pending. Our organisers will review
+                your payment and update its status.
               </p>
-              <button
-                type="button"
-                onClick={onRefreshStatus}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Refresh status
-              </button>
+              <p className="mt-2 text-sm leading-relaxed text-sage-bright">
+                Please check your payment status using the Know Your Status
+                section on the website.
+              </p>
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Link
+                  to={ROUTES.PAYMENT_STATUS}
+                  className="cta-energy relative inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-5 py-2.5 text-sm font-bold text-emerald-950"
+                >
+                  Know Your Status
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={onRefreshStatus}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Refresh status
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -2117,42 +2077,12 @@ function StepReview({
               "Confirm & Submit Registration"
             )}
           </button>
-          <p className="text-center text-xs text-sage-dim">
-            Payment will be verified by the organisers. Your registration is
-            confirmed only after payment approval.
-          </p>
         </>
       ) : (
         <div className="space-y-4">
-          {isApproved ? (
-            <>
-              <p className="rounded-2xl border border-emerald-400/25 bg-emerald-950/25 p-5 text-sm leading-relaxed text-sage-muted">
-                Your payment is approved. Join the official UDBHAV 2K27 WhatsApp
-                group for event updates, schedules and announcements.
-              </p>
-              {whatsappUrl ? (
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  data-testid="whatsapp-join"
-                  className="cta-energy inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-3.5 text-sm font-bold tracking-[0.06em] text-emerald-950 uppercase shadow-[0_0_28px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_36px_-4px_rgba(52,211,153,1)] active:scale-[0.98]"
-                >
-                  <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                  Join UDBHAV 2K27 WhatsApp Group
-                </a>
-              ) : (
-                <div className="rounded-2xl border border-emerald-400/25 bg-emerald-950/30 px-6 py-4 text-center text-sm text-sage-muted">
-                  The WhatsApp group invitation link will be shared by the
-                  organisers shortly.
-                </div>
-              )}
-            </>
-          ) : isRejected ? (
+          {isRejected ? (
             <p className="rounded-2xl border border-rose-400/25 bg-rose-500/8 p-5 text-sm leading-relaxed text-sage-muted">
-              Your payment was not approved. The WhatsApp group invite is only
-              shared after payment approval. Please contact the UDBHAV 2K27 team
-              at{" "}
+              For help, write to{" "}
               <a
                 href={`mailto:${siteConfig.contact.email}`}
                 className="font-medium text-emerald-300 underline-offset-4 hover:underline"
@@ -2162,23 +2092,14 @@ function StepReview({
               .
             </p>
           ) : (
-            <div className="space-y-3">
-              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-950/25 p-5 text-sm leading-relaxed text-sage-muted">
+            <>
+              <p className="rounded-2xl border border-emerald-400/20 bg-emerald-950/25 p-5 text-sm leading-relaxed text-sage-muted">
                 Keep your{" "}
                 <span className="font-semibold text-sage-bright">Team ID</span>{" "}
-                safe — you will need it for all correspondence with the UDBHAV
-                2K27 team. The WhatsApp group invitation unlocks once your
-                payment is approved.
-              </div>
-              {isAwaitingReview ? (
-                <div className="flex items-center justify-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-950/30 px-6 py-3 text-xs text-sage-dim">
-                  <Hourglass className="h-4 w-4" aria-hidden="true" />
-                  Payment is{" "}
-                  {PAYMENT_STATUS_LABELS[paymentStatus].toLowerCase()} — not yet
-                  approved.
-                </div>
-              ) : null}
-            </div>
+                safe. You need it to check your status.
+              </p>
+              <WhatsAppGroups />
+            </>
           )}
 
           {isSubmitted ? (

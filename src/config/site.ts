@@ -49,7 +49,7 @@ export const siteConfig = {
       {
         label: "Round 2",
         title: "Build Your Prototype & Showcase",
-        fee: "₹800 per team",
+        fee: "₹800 per Avenger",
         summary:
           "Shortlisted teams develop working prototypes and present them to the evaluation panel.",
       },

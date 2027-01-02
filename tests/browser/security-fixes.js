@@ -42,10 +42,8 @@ const ok = (n, c, x) => {
     utr = "41230" + k;
   await p.goto(U + "/register");
   ok(
-    "register page links to Team ID recovery",
-    (await p
-      .getByRole("link", { name: "Find your Team ID" })
-      .getAttribute("href")) === "/round-2?find=utr",
+    "register page has no Team ID recovery link",
+    (await p.getByText(/Already registered|Find your Team ID/).count()) === 0,
   );
   await p.screenshot({ path: S + "/shots/fx-reg.png" });
   await p.fill("#teamName", "Fix " + k);
@@ -140,7 +138,8 @@ const ok = (n, c, x) => {
     "another team starts with an empty form",
     (await p.inputValue("#teamName")) === "" && !(await txt(p)).includes(id),
   );
-  await p.getByRole("link", { name: "Find your Team ID" }).click();
+  await p.goto(U + "/round-2");
+  await p.getByRole("button", { name: "Lost your Team ID?" }).click();
   await p.locator("#paid-utr").waitFor();
   await p.getByRole("button", { name: "Find My Team" }).click();
   ok(
@@ -214,13 +213,15 @@ const ok = (n, c, x) => {
   };
   await find();
   ok(
-    "confirmed and shortlisted: ₹800 form opens",
-    (await p.getByTestId("round2-total").innerText()) === "₹800",
+    "confirmed and shortlisted: ₹3,200 form opens",
+    (await p.getByTestId("round2-total").innerText()) === "₹3,200" &&
+      (await p.getByTestId("payment-qr").getAttribute("aria-label")) ===
+        "UDBHAV 2K27 payment QR code for ₹3200",
   );
   await p.fill("#transactionId", "SBIN3221" + k + "1");
   await p.setInputFiles("#payment-screenshot", S + "/px.png");
   await p.getByRole("button", { name: "Submit Round 2 Payment" }).click();
-  await p.getByText(/Round 2 payment of ₹800/).waitFor();
+  await p.getByText(/Round 2 payment of ₹3,200/).waitFor();
   ok("Round 2 submitted with a NEFT reference", true);
   await pg
     .query(

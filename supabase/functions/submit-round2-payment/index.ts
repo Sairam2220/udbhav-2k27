@@ -1,5 +1,5 @@
 // UDBHAV 2K27 — submit-round2-payment Edge Function
-// Public: a shortlisted team submits its fixed ₹800 Round 2 payment. The team
+// Public: a shortlisted team submits its Round 2 payment, ₹800 per member. The team
 // is identified by Team ID + leader email, the same pair as get-registration.
 // The amount always comes from the server; nothing the client sends changes it.
 // A payment that was rejected or needs correction can be replaced, in Round 2
@@ -8,14 +8,13 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
 import { findTeamByLeader, round2Open } from "../_shared/db.ts";
+import { expectedAmount } from "../_shared/payments.ts";
 import {
   readScreenshot,
   removeScreenshot,
   storeScreenshot,
 } from "../_shared/screenshot.ts";
 import {
-  ROUND_2_TEAM_FEE,
-  computeTeamFee,
   isValidTransactionId,
   normalizeTransactionId,
 } from "../_shared/validation.ts";
@@ -101,6 +100,7 @@ async function handle(req: Request): Promise<Response> {
     return errorResponse("Could not store payment screenshot.", 500);
   }
 
+  const amount = expectedAmount(round, team.team_size);
   // UNIQUE (team_id, round) and the status filter inside resubmit_payment()
   // keep double clicks harmless.
   const { data: saved, error } = existing
@@ -117,7 +117,7 @@ async function handle(req: Request): Promise<Response> {
           round: 2,
           transaction_id: transactionId,
           screenshot_path: screenshotPath,
-          amount: ROUND_2_TEAM_FEE,
+          amount,
           payment_status: "under_review",
         })
         .select("id")
@@ -145,7 +145,7 @@ async function handle(req: Request): Promise<Response> {
     ok: true,
     teamId: team.team_id,
     round,
-    amount: round === 2 ? ROUND_2_TEAM_FEE : computeTeamFee(team.team_size),
+    amount,
     paymentStatus: "under_review",
   });
 }

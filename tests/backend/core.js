@@ -726,8 +726,8 @@ const reg = (o = {}) => {
   );
   let rows = await q1(T.code);
   ok(
-    "Round 2 fee is ₹800 for 6 members, separate from Round 1",
-    rows.length === 2 && rows[1].a === 800 && rows[0].a === 300,
+    "Round 2 fee is ₹4,800 for 6 members, separate from Round 1",
+    rows.length === 2 && rows[1].a === 4800 && rows[0].a === 300,
     rows,
   );
   const st8 = async () => {
@@ -789,8 +789,8 @@ const reg = (o = {}) => {
   ok("cannot undo shortlist once paid", r.s === 409, r);
   const rev1 = await st8();
   ok(
-    "revenue: Round 2 +800, Round 1 unchanged",
-    rev1.round2Revenue - rev0.round2Revenue === 800 &&
+    "revenue: Round 2 +4800, Round 1 unchanged",
+    rev1.round2Revenue - rev0.round2Revenue === 4800 &&
       rev1.round1Revenue === rev0.round1Revenue &&
       rev1.totalRevenue === rev1.round1Revenue + rev1.round2Revenue,
     [rev0, rev1],
@@ -853,8 +853,8 @@ const reg = (o = {}) => {
       "alter table payments enable trigger payments_round2_eligible",
     );
     ok(
-      "database refuses a Round 2 amount other than ₹800",
-      /round2_amount/.test(e?.message),
+      "database refuses a Round 2 amount other than ₹800 per member",
+      /round2_amount/i.test(e?.message),
       e?.message,
     );
   }

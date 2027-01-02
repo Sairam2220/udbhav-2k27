@@ -17,8 +17,7 @@ import {
 import {
   FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
-  ROUND_2_TEAM_FEE,
-  TRANSACTION_ID_HINT,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
   isValidEmail,
   isValidTransactionId,
@@ -31,7 +30,7 @@ const buttonClass =
 
 /**
  * Round 2 payment for shortlisted teams: find the team by Team ID and leader
- * email, then submit the fixed team fee. The server checks the shortlist and
+ * email, then submit the fee for all its members. The server checks the shortlist and
  * sets the amount. A team that lost its Team ID finds it here with the
  * transaction ID of its payment (?find=utr).
  */
@@ -120,10 +119,8 @@ export function Round2Page() {
   const canPay =
     round === 1 ||
     (team?.team.round2Open && (!payment || needsResend(payment.paymentStatus)));
-  const fee =
-    round === 1 && team
-      ? FEE_PER_MEMBER * team.team.teamSize
-      : ROUND_2_TEAM_FEE;
+  const perMember = round === 1 ? FEE_PER_MEMBER : ROUND_2_FEE_PER_MEMBER;
+  const fee = perMember * (team?.team.teamSize ?? 0);
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
@@ -137,9 +134,9 @@ export function Round2Page() {
           <>
             For teams shortlisted after Round 1. The fee is{" "}
             <strong className="font-semibold text-white">
-              {formatInr(ROUND_2_TEAM_FEE)} per team
+              {formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger
             </strong>
-            , whatever your team size.
+            .
           </>
         )}
       </p>
@@ -160,7 +157,6 @@ export function Round2Page() {
                 value={paidUtr}
                 onChange={setPaidUtr}
                 error={errors.paidUtr}
-                hint={TRANSACTION_ID_HINT}
                 required
               />
             ) : (
@@ -262,7 +258,7 @@ export function Round2Page() {
                 className="mt-6 space-y-5"
               >
                 <div className="flex flex-wrap items-center gap-6">
-                  <PaymentQr />
+                  <PaymentQr amount={fee} note={team.team.teamId} />
                   <p className="text-base text-sage-bright/90">
                     Amount to pay
                     <span
@@ -271,9 +267,7 @@ export function Round2Page() {
                     >
                       {formatInr(fee)}
                     </span>
-                    {round === 1
-                      ? `₹${FEE_PER_MEMBER} × ${team.team.teamSize} Avengers`
-                      : "Fixed fee per team"}
+                    {`₹${perMember} × ${team.team.teamSize} Avengers`}
                   </p>
                 </div>
                 <TextField
@@ -282,7 +276,6 @@ export function Round2Page() {
                   value={transactionId}
                   onChange={setTransactionId}
                   error={errors.transactionId}
-                  hint={TRANSACTION_ID_HINT}
                   placeholder="Enter the UTR of your payment"
                   required
                 />

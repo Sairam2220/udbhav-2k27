@@ -20,7 +20,7 @@ import {
 } from "@/lib/adminApi";
 import {
   FEE_PER_MEMBER,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
 } from "@/lib/registration/data";
 
@@ -280,9 +280,7 @@ export function PaymentsSection({
                     <td className="px-3 py-3 whitespace-nowrap text-white tabular-nums">
                       {formatInr(p.expected_amount)}
                       <p className="text-xs text-slate-400">
-                        {p.round === 2
-                          ? `₹${ROUND_2_TEAM_FEE} per team, ${p.member_count} Avengers`
-                          : `₹${FEE_PER_MEMBER} × ${p.member_count} Avengers`}
+                        {`₹${p.round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER} × ${p.member_count} Avengers`}
                       </p>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
