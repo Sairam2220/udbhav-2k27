@@ -700,7 +700,7 @@ const reg = (o = {}) => {
     "lookup: shortlisted, no member data",
     r.j.team?.shortlisted === true &&
       r.j.round2Payment === null &&
-      !/@example|98765/.test(JSON.stringify(r.j)),
+      !/@example\.com|98765/.test(JSON.stringify(r.j)),
     r,
   );
   ok(

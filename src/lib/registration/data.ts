@@ -161,7 +161,7 @@ export function formatInr(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-/** Configurable payment QR image path (placed in /public/images). */
+/** The organisers' picture of the Round 1 QR code, in /public/images. */
 export function getPaymentQrSrc(): string | null {
   const raw = import.meta.env.VITE_PAYMENT_QR_IMAGE as string | undefined;
   return raw && raw.trim() !== "" ? raw : null;

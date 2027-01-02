@@ -46,6 +46,10 @@ import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
 import { publishPrivacyPolicy } from "../_shared/privacyPolicy.ts";
 import { saveWhatsAppLinks } from "../_shared/whatsappLinks.ts";
 import {
+  readRound2Settings,
+  saveRound2Settings,
+} from "../_shared/round2Settings.ts";
+import {
   authFailure,
   errorResponse,
   forbidden,
@@ -270,6 +274,12 @@ async function handle(req: Request): Promise<Response> {
 
       case "home_button_visibility":
         return await setHomeButton(admin, actor, body.button, body.visible);
+
+      case "round2_settings":
+        return await readRound2Settings(admin);
+
+      case "round2_settings_save":
+        return await saveRound2Settings(admin, actor, body);
 
       case "whatsapp_links_save":
         return await saveWhatsAppLinks(admin, actor, body);

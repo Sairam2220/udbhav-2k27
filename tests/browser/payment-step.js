@@ -97,6 +97,7 @@ const drawing = (amount, teamId) => {
     ok(
       "fees shown, removed texts and account details are not",
       /Round 2: ₹800 per Avenger/.test(first) &&
+        /Round 1 Payment QR/.test(text) &&
         !GONE.test(first + text) &&
         !/test-only@|Test Only/.test(text),
       text.match(GONE),

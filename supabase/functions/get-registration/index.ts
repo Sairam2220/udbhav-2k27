@@ -16,6 +16,7 @@ import {
   round2Open,
   teamCodeByTransaction,
 } from "../_shared/db.ts";
+import { round2Settings } from "../_shared/round2Settings.ts";
 import { monitored } from "../_shared/events.ts";
 import {
   publicTeam,
@@ -97,6 +98,10 @@ async function handle(req: Request): Promise<Response> {
       : null;
   };
 
+  // Until an admin opens Round 2 payments, a team learns nothing about them.
+  const settings = await round2Settings(supabase);
+  const open = settings?.open === true && (await round2Open(supabase, team));
+
   return jsonResponse({
     ok: true,
     team: {
@@ -105,10 +110,14 @@ async function handle(req: Request): Promise<Response> {
       teamSize: team.team_size,
       registrationStatus: team.registration_status,
       shortlisted: Boolean(team.shortlisted_at),
-      round2Open: await round2Open(supabase, team),
+      round2Open: open,
     },
     payment: forRound(1),
-    round2Payment: forRound(2),
+    round2Payment: settings?.open ? forRound(2) : null,
+    round2Payee:
+      open && settings.upiId && settings.upiName
+        ? { id: settings.upiId, name: settings.upiName }
+        : null,
   });
 }
 

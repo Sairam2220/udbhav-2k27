@@ -9,6 +9,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { errorResponse, handleOptions, jsonResponse } from "../_shared/cors.ts";
 import { findTeamByLeader, round2Open } from "../_shared/db.ts";
 import { expectedAmount } from "../_shared/payments.ts";
+import { round2PaymentsOpen } from "../_shared/round2Settings.ts";
 import {
   readScreenshot,
   removeScreenshot,
@@ -51,6 +52,8 @@ async function handle(req: Request): Promise<Response> {
     return errorResponse("Registration not found.", 404);
   }
   const round = body.round === 1 ? 1 : 2;
+  if (round === 2 && !(await round2PaymentsOpen(supabase)))
+    return errorResponse("Round 2 payments are not open.", 403);
   if (round === 2 && !team.shortlisted_at) {
     return errorResponse(
       "This team has not been shortlisted for Round 2.",

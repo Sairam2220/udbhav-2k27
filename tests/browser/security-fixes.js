@@ -216,7 +216,7 @@ const ok = (n, c, x) => {
     "confirmed and shortlisted: ₹3,200 form opens",
     (await p.getByTestId("round2-total").innerText()) === "₹3,200" &&
       (await p.getByTestId("payment-qr").getAttribute("aria-label")) ===
-        "UDBHAV 2K27 payment QR code for ₹3200",
+        "UDBHAV 2K27 Round 2 payment QR code for ₹3200",
   );
   await p.fill("#transactionId", "SBIN3221" + k + "1");
   await p.setInputFiles("#payment-screenshot", S + "/px.png");

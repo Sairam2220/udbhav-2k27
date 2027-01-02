@@ -61,6 +61,9 @@ export PGOPTIONS="-c client_min_messages=warning"
 $SQL -c 'create database udb' && $SQL -d udb -f "$TESTS/support/prelude.sql" || exit 2
 for file in "$ROOT"/supabase/migrations/*.sql; do $SQL -d udb -1 -f "$file" || { echo "Migration failed: $file"; exit 1; }; done
 
+# Round 2 payments are open for the suites; the two round2 suites also close them.
+$SQL -d udb -c "insert into homepage_feature(id,round2_payment_open,round2_upi_id,round2_upi_name) values(1,true,'round2-only@example','Round Two') on conflict(id) do update set round2_payment_open=true,round2_upi_id=excluded.round2_upi_id,round2_upi_name=excluded.round2_upi_name" || exit 2
+
 # ---- API, functions, fake Gmail, certificate worker, website
 PGRST_DB_URI=postgres://authenticator:x@127.0.0.1:55432/udb PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET=$SECRET \
   PGRST_SERVER_PORT=3001 PGRST_DB_MAX_ROWS=1000 "$CACHE/postgrest" > pgrst.log 2>&1 & PIDS+=($!)
@@ -96,7 +99,7 @@ suite() { local log=${1//\//-}.log
 export EXPECT=sent CERT=1 VE=verifier$(date +%s)@test.local
 suite backend/auth-access 31; suite backend/access-matrix 39
 (suite backend/migration-0013 38; suite backend/migration-0014 12; suite backend/migration-0015 14; suite backend/migration-0017 9) & MIG=$!
-suite backend/core 104; suite backend/operations 153; suite backend/roles 144; suite backend/task-board 92; suite backend/admin-content 27; suite backend/privacy-policy 24; suite backend/whatsapp-links 21; suite backend/unique-registration 32; suite backend/tshirts 20; suite backend/security-fixes 113; suite backend/ppt-submission 116
+suite backend/core 104; suite backend/operations 153; suite backend/roles 144; suite backend/task-board 92; suite backend/admin-content 27; suite backend/privacy-policy 24; suite backend/whatsapp-links 21; suite backend/round2-settings 17; suite backend/unique-registration 32; suite backend/tshirts 20; suite backend/security-fixes 113; suite backend/ppt-submission 116
 wait $MIG
 suite browser/downloads 3
 $SQL -d udb -c "update homepage_feature set task_board_visible=false,sample_ppt_visible=false" \
@@ -107,7 +110,7 @@ suite browser/registration-admin 59 & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
 (suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)
-(suite browser/payment-step 14; suite browser/whatsapp-links 9; suite browser/terminology 6; suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
+(suite browser/payment-step 14; suite browser/round2-qr 12; suite browser/whatsapp-links 9; suite browser/terminology 6; suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log
 if echo "$UNIT" | grep -q '| 0 failed'; then echo "ok      unit tests  $(echo "$UNIT" | grep -oE '[0-9]+ passed')"; else echo "FAILED  unit tests"; fi | tee -a results

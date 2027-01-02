@@ -5,6 +5,7 @@ import { HomepageFeatureSection } from "@/components/admin/HomepageFeatureSectio
 import { PrivacyPolicySection } from "@/components/admin/PrivacyPolicySection";
 import { SamplePptSection } from "@/components/admin/SamplePptSection";
 import { TaskManagementSection } from "@/components/admin/TaskManagementSection";
+import { Round2PaymentSection } from "@/components/admin/Round2PaymentSection";
 import { WhatsAppLinksSection } from "@/components/admin/WhatsAppLinksSection";
 import { LEAD_ROLE, VERIFIER_ROLE } from "@/lib/adminLabels";
 import {
@@ -21,6 +22,7 @@ const TABS = [
   ["ppt", "Sample PPT"],
   ["tasks", "Tasks"],
   ["homepage", "Homepage feature"],
+  ["round2", "Round 2 payment"],
   ["whatsapp", "WhatsApp groups"],
   ["privacy", "Privacy Policy"],
 ] as const;
@@ -61,6 +63,7 @@ export function SettingsSection({
       {tab === "ppt" ? <SamplePptSection /> : null}
       {tab === "tasks" ? <TaskManagementSection /> : null}
       {tab === "homepage" ? <HomepageFeatureSection /> : null}
+      {tab === "round2" ? <Round2PaymentSection /> : null}
       {tab === "whatsapp" ? <WhatsAppLinksSection /> : null}
       {tab === "privacy" ? <PrivacyPolicySection /> : null}
     </div>
@@ -100,6 +103,7 @@ const PERMISSIONS: [
   ["Reports and exports", "Yes", "No", "No"],
   ["Accounts and domain access", "Yes", "No", "No"],
   ["Certificates, settings and Privacy Policy", "Yes", "No", "No"],
+  ["Round 2 payment settings", "Yes", "No", "No"],
   ["WhatsApp group links", "Yes", "No", "No"],
 ];
 

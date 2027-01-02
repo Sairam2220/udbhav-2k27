@@ -835,6 +835,17 @@ export const paymentApi = {
 export const adminApi = {
   ...evaluationApi("admin-api"),
   ...teamTaskApi("admin-api"),
+  round2Settings: () =>
+    invoke<Round2Settings>("admin-api", { action: "round2_settings" }),
+  saveRound2Settings: (settings: {
+    open: boolean;
+    upiId: string;
+    upiName: string;
+  }) =>
+    invoke<Round2Settings>("admin-api", {
+      action: "round2_settings_save",
+      ...settings,
+    }),
   /** An empty text takes the link off the website. */
   saveWhatsAppLinks: (links: Record<"captains" | "avengers", string>) =>
     invoke<WhatsAppLinks>("admin-api", {
@@ -1331,10 +1342,19 @@ export interface PublishedPolicy {
   updatedAt: string | null;
 }
 
+/** Round 2 payments: the switch and the account they go to. */
+export interface Round2Settings {
+  open: boolean;
+  upiId: string | null;
+  upiName: string | null;
+}
+
 /** `savedAt` is null until an admin saves the links for the first time. */
 export type WhatsAppLinks = WhatsAppUrls & { savedAt: string | null };
 
 export const publicContentApi = {
+  round2Status: () =>
+    invoke<{ open: boolean }>("public-content", { action: "round2_status" }),
   whatsappLinks: () =>
     invoke<WhatsAppLinks>("public-content", { action: "whatsapp_links" }),
   privacyPolicy: () =>

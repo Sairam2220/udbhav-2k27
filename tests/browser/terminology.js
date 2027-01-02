@@ -74,7 +74,7 @@ const OLD = /\b(team leaders?|leaders?|members?)\b/i;
     ...["overview", "registrations", "payments", "verifiers", "teams", "leads"],
     ...["taskboard", "evaluation", "submissions", "analytics", "operations"],
     ...["reports", "settings", "emails", "certificates", "ppt", "tasks"],
-    ...["homepage", "whatsapp", "privacy"],
+    ...["homepage", "whatsapp", "round2", "privacy"],
   ]);
   ok("Admin Panel", !admin.wrong.length, admin.wrong);
   await admin.p.goto(U + "/admin#payments");

@@ -7,7 +7,7 @@ removes it again:
 sudo bash tests/run.sh
 ```
 
-It uses the real migrations (0001 to 0018), the real Edge Functions, the real
+It uses the real migrations (0001 to 0019), the real Edge Functions, the real
 certificate worker and a production build of the website. PostgreSQL, PostgREST,
 Gmail, Cloudflare Turnstile and Google Drive run or are imitated on this computer.
 
@@ -58,6 +58,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/ppt-submission`      |     50 | Status search, PPT page, admin section                                                                        |
 | `browser/payment-step`        |     14 | QR code with the amount, WhatsApp groups, screen after submitting                                             |
 | `backend/whatsapp-links`      |     21 | Only an admin saves the links, only invite links, undo                                                        |
+| `browser/round2-qr`           |      9 | Round 2 QR code: own account, exact fee, same amount on the server                                            |
 | `browser/whatsapp-links`      |      9 | Editor in the Admin Panel, each button opens its own group                                                    |
 | `browser/terminology`         |      6 | Team Captain and Avengers on all pages, in emails and reports                                                 |
 | `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                                        |

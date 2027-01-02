@@ -20,17 +20,47 @@ export function checkScreenshot(file: File): string | null {
 
 /**
  * The payment QR code. It is made for this team: scanning it opens the UPI app
- * with the amount and the Team ID filled in. Without a UPI ID the organisers'
- * own picture is shown, where the payer types the amount.
+ * with the amount and the Team ID filled in. Each round has its own code. The
+ * organisers' own picture, without an amount, can stand in for Round 1 only.
  */
-export function PaymentQr({ amount, note }: { amount: number; note: string }) {
-  const payee = getUpiPayee();
+export function PaymentQr(props: {
+  round: 1 | 2;
+  amount: number;
+  reference: string;
+  /** The Round 2 account. Round 1 has its own in the build settings. */
+  payee?: { id: string; name: string } | null;
+}) {
+  return (
+    <figure className="flex w-60 shrink-0 flex-col items-center gap-2">
+      <figcaption className="text-center text-base font-semibold text-emerald-100">
+        {`Round ${props.round} Payment QR`}
+      </figcaption>
+      <QrPicture {...props} />
+    </figure>
+  );
+}
+
+function QrPicture({
+  round,
+  amount,
+  reference,
+  payee: round2Payee = null,
+}: {
+  round: 1 | 2;
+  amount: number;
+  reference: string;
+  /** The Round 2 account. Round 1 has its own in the build settings. */
+  payee?: { id: string; name: string } | null;
+}) {
+  const payee = round === 1 ? getUpiPayee() : round2Payee;
+  // The bank statement shows which round a payment belongs to.
+  const note = round === 1 ? reference : `${reference} Round 2`;
   const link = payee && upiLink(payee, amount, note);
   const qr = useMemo(() => (link ? qrPath(link) : null), [link]);
-  const src = getPaymentQrSrc();
+  const src = round === 1 ? getPaymentQrSrc() : null;
   const frame =
     "h-60 w-60 shrink-0 rounded-2xl bg-white shadow-[0_0_28px_-8px_rgba(52,211,153,0.8)]";
-  const label = `UDBHAV 2K27 payment QR code for ₹${amount}`;
+  const label = `UDBHAV 2K27 Round ${round} payment QR code for ₹${amount}`;
   if (qr)
     return (
       <svg
@@ -48,7 +78,7 @@ export function PaymentQr({ amount, note }: { amount: number; note: string }) {
     <img src={src} alt={label} className={`${frame} object-contain p-2`} />
   ) : (
     <div className="flex h-60 w-60 shrink-0 items-center justify-center rounded-2xl border border-dashed border-emerald-400/30 bg-[#052419]/60 p-4 text-center text-sm leading-snug text-sage-muted">
-      QR code will be configured by the organisers
+      {`Round ${round} QR code will be configured by the organisers`}
     </div>
   );
 }

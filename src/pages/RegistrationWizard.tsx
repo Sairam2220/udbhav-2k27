@@ -1709,7 +1709,11 @@ function StepPayment({
 
           {/* QR + prominent amount */}
           <div className="flex flex-col items-center gap-3">
-            <PaymentQr amount={fee} note={teamId ?? "UDBHAV 2K27"} />
+            <PaymentQr
+              round={1}
+              amount={fee}
+              reference={teamId ?? "UDBHAV 2K27"}
+            />
             <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-3 w-full text-center shadow-[0_0_28px_-8px_rgba(16,185,129,0.9)] sm:px-5">
               <p className="font-mono text-[10px] tracking-[0.16em] text-emerald-200/90 uppercase">
                 Total Amount

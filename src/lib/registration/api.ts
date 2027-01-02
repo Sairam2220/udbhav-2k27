@@ -50,12 +50,14 @@ export interface RegistrationLookup {
     registrationStatus: string;
     /** Set by the organisers after the Round 1 evaluation. */
     shortlisted: boolean;
-    /** Round 1 is verified and evaluated, and the team is selected. */
+    /** An admin opened Round 2 payments and this team is selected for them. */
     round2Open: boolean;
   };
   /** Round 1 payment. */
   payment: PaymentLookup | null;
   round2Payment: PaymentLookup | null;
+  /** The UPI account for Round 2, only for a team that can pay it now. */
+  round2Payee: { id: string; name: string } | null;
 }
 
 /** Convert a File to a base64 string (without the data: prefix). */
