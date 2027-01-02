@@ -1,0 +1,415 @@
+/* ============================================================
+   Stained Glass Cube (from src/assets/doom-loader.html)
+   Based on a Uiverse.io loader by Nawsome (sour-fly-72)
+   ============================================================ */
+.doom-cube-stage {
+  --cube-scale: 0.17;
+  position: relative;
+  width: 51px;
+  height: 51px;
+  perspective: 900px;
+}
+
+@media (min-width: 640px) {
+  .doom-cube-stage {
+    --cube-scale: 0.23;
+    width: 69px;
+    height: 69px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .doom-cube-stage {
+    --cube-scale: 0.27;
+    width: 81px;
+    height: 81px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .doom-cube-stage {
+    --cube-scale: 0.3;
+    width: 90px;
+    height: 90px;
+  }
+}
+
+.doom-cube-scaler {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 300px;
+  height: 300px;
+  transform: translate(-50%, -50%) scale(var(--cube-scale));
+  transform-style: preserve-3d;
+}
+
+.doom-loader {
+  --doom-glow: #7dff99;
+  --doom-heart: #eaffef;
+  --doom-edge: 5px;
+  --doom-side: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Cg stroke=%22%2303150b%22 stroke-width=%222.2%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M0,0H36L18,24L0,30Z%22 fill=%22%230b5c38%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M36,0H60V8L38,22L18,24Z%22 fill=%22%236d3bb8%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M60,0H84L102,24L82,22L60,8Z%22 fill=%22%236d3bb8%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M84,0H120V30L102,24Z%22 fill=%22%230b5c38%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M0,30L18,24L12,62L0,70Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.21%22/%3E%3Cpath d=%22M120,30L102,24L108,62L120,70Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.21%22/%3E%3Cpath d=%22M0,70L12,62V120H0Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M120,70L108,62V120H120Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M18,24L38,22Q18,38 12,62Z%22 fill=%22%2313a35a%22 fill-opacity=%220.24%22/%3E%3Cpath d=%22M102,24L82,22Q102,38 108,62Z%22 fill=%22%2313a35a%22 fill-opacity=%220.24%22/%3E%3Cpath d=%22M12,120V62Q14,28 60,8Q106,28 108,62V120Z%22 fill=%22%230b5c38%22 fill-opacity=%220.21%22/%3E%3Cpath d=%22M16,120V80Q18,66 37,56Q56,66 58,80V120Z%22 fill=%22%2313a35a%22 fill-opacity=%220.21%22/%3E%3Cpath d=%22M37,62L52,82L37,100L22,82Z%22 fill=%22%237dff99%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M16,100L37,100L16,120Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M58,100L37,100L58,120Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M37,100V120%22 fill=%22%230b5c38%22 fill-opacity=%220.00%22/%3E%3Cpath d=%22M16,82H22M52,82H58%22 fill=%22%230b5c38%22 fill-opacity=%220.00%22/%3E%3Cpath d=%22M62,120V80Q64,66 83,56Q102,66 104,80V120Z%22 fill=%22%2313a35a%22 fill-opacity=%220.21%22/%3E%3Cpath d=%22M83,62L98,82L83,100L68,82Z%22 fill=%22%237dff99%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M62,100L83,100L62,120Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M104,100L83,100L104,120Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M83,100V120%22 fill=%22%230b5c38%22 fill-opacity=%220.00%22/%3E%3Cpath d=%22M62,82H68M98,82H104%22 fill=%22%230b5c38%22 fill-opacity=%220.00%22/%3E%3Ccircle cx=%2260%22 cy=%2240%22 r=%2221%22 fill=%22%230b5c38%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M57.7,34.5 Q53.0,23.0 60.0,20.0 Q67.0,23.0 62.3,34.5Z%22 fill=%22%237dff99%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M62.3,34.5 Q67.0,23.0 74.1,25.9 Q77.0,33.0 65.5,37.7Z%22 fill=%22%2313a35a%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M65.5,37.7 Q77.0,33.0 80.0,40.0 Q77.0,47.0 65.5,42.3Z%22 fill=%22%237dff99%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M65.5,42.3 Q77.0,47.0 74.1,54.1 Q67.0,57.0 62.3,45.5Z%22 fill=%22%2313a35a%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M62.3,45.5 Q67.0,57.0 60.0,60.0 Q53.0,57.0 57.7,45.5Z%22 fill=%22%237dff99%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M57.7,45.5 Q53.0,57.0 45.9,54.1 Q43.0,47.0 54.5,42.3Z%22 fill=%22%2313a35a%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M54.5,42.3 Q43.0,47.0 40.0,40.0 Q43.0,33.0 54.5,37.7Z%22 fill=%22%237dff99%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M54.5,37.7 Q43.0,33.0 45.9,25.9 Q53.0,23.0 57.7,34.5Z%22 fill=%22%2313a35a%22 fill-opacity=%220.39%22/%3E%3Ccircle cx=%2260%22 cy=%2240%22 r=%226%22 fill=%22%236d3bb8%22 fill-opacity=%220.56%22/%3E%3C/g%3E%3C/svg%3E");
+  --doom-rose: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Cg stroke=%22%2303150b%22 stroke-width=%222.2%22 stroke-linejoin=%22round%22%3E%3Cpath d=%22M0,0L60,0L26,26Z%22 fill=%22%230b5c38%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M0,0L0,60L26,26Z%22 fill=%22%236d3bb8%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M120,0L60,0L94,26Z%22 fill=%22%230b5c38%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M120,0L120,60L94,26Z%22 fill=%22%236d3bb8%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M120,120L60,120L94,94Z%22 fill=%22%230b5c38%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M120,120L120,60L94,94Z%22 fill=%22%236d3bb8%22 fill-opacity=%220.32%22/%3E%3Cpath d=%22M0,120L60,120L26,94Z%22 fill=%22%230b5c38%22 fill-opacity=%220.39%22/%3E%3Cpath d=%22M0,120L0,60L26,94Z%22 fill=%22%236d3bb8%22 fill-opacity=%220.32%22/%3E%3Ccircle cx=%2260%22 cy=%2260%22 r=%2256%22 fill=%22%230b5c38%22 fill-opacity=%220.17%22/%3E%3Cpath d=%22M50.7,25.2 Q46.9,11.1 60.0,5.0 Q73.1,11.1 69.3,25.2Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M69.3,25.2 Q73.1,11.1 87.5,12.4 Q95.8,24.2 85.5,34.5Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M85.5,34.5 Q95.8,24.2 107.6,32.5 Q108.9,46.9 94.8,50.7Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M94.8,50.7 Q108.9,46.9 115.0,60.0 Q108.9,73.1 94.8,69.3Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M94.8,69.3 Q108.9,73.1 107.6,87.5 Q95.8,95.8 85.5,85.5Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M85.5,85.5 Q95.8,95.8 87.5,107.6 Q73.1,108.9 69.3,94.8Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M69.3,94.8 Q73.1,108.9 60.0,115.0 Q46.9,108.9 50.7,94.8Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M50.7,94.8 Q46.9,108.9 32.5,107.6 Q24.2,95.8 34.5,85.5Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M34.5,85.5 Q24.2,95.8 12.4,87.5 Q11.1,73.1 25.2,69.3Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M25.2,69.3 Q11.1,73.1 5.0,60.0 Q11.1,46.9 25.2,50.7Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M25.2,50.7 Q11.1,46.9 12.4,32.5 Q24.2,24.2 34.5,34.5Z%22 fill=%22%2313a35a%22 fill-opacity=%220.28%22/%3E%3Cpath d=%22M34.5,34.5 Q24.2,24.2 32.5,12.4 Q46.9,11.1 50.7,25.2Z%22 fill=%22%231fc9a0%22 fill-opacity=%220.28%22/%3E%3Ccircle cx=%2260%22 cy=%2260%22 r=%2236%22 fill=%22%230b5c38%22 fill-opacity=%220.24%22/%3E%3Cpath d=%22M55.0,48.0 Q47.7,30.3 60.0,25.0 Q72.3,30.3 65.0,48.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M65.0,48.0 Q72.3,30.3 84.7,35.3 Q89.7,47.7 72.0,55.0Z%22 fill=%22%2313a35a%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M72.0,55.0 Q89.7,47.7 95.0,60.0 Q89.7,72.3 72.0,65.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M72.0,65.0 Q89.7,72.3 84.7,84.7 Q72.3,89.7 65.0,72.0Z%22 fill=%22%2313a35a%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M65.0,72.0 Q72.3,89.7 60.0,95.0 Q47.7,89.7 55.0,72.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M55.0,72.0 Q47.7,89.7 35.3,84.7 Q30.3,72.3 48.0,65.0Z%22 fill=%22%2313a35a%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M48.0,65.0 Q30.3,72.3 25.0,60.0 Q30.3,47.7 48.0,55.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.35%22/%3E%3Cpath d=%22M48.0,55.0 Q30.3,47.7 35.3,35.3 Q47.7,30.3 55.0,48.0Z%22 fill=%22%2313a35a%22 fill-opacity=%220.35%22/%3E%3Ccircle cx=%2260%22 cy=%2260%22 r=%2213%22 fill=%22%236d3bb8%22 fill-opacity=%220.52%22/%3E%3Cpath d=%22M60.0,60.0 Q52.8,52.8 60.0,49.0 Q67.2,52.8 60.0,60.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.56%22/%3E%3Cpath d=%22M60.0,60.0 Q67.2,52.8 71.0,60.0 Q67.2,67.2 60.0,60.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.56%22/%3E%3Cpath d=%22M60.0,60.0 Q67.2,67.2 60.0,71.0 Q52.8,67.2 60.0,60.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.56%22/%3E%3Cpath d=%22M60.0,60.0 Q52.8,67.2 49.0,60.0 Q52.8,52.8 60.0,60.0Z%22 fill=%22%237dff99%22 fill-opacity=%220.56%22/%3E%3C/g%3E%3C/svg%3E");
+  position: relative;
+  width: 300px;
+  height: 300px;
+  transform-style: preserve-3d;
+  animation: doom-spin 8s linear infinite;
+}
+
+.doom-loader div {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.doom-loader__shell {
+  inset: 0;
+  animation: doom-tumble 5s ease-out infinite alternate;
+}
+
+/* Offset so the 130.75px cube spins precisely on Doom's palm centre (150, 150) */
+.doom-loader__glass,
+.doom-loader__orbit {
+  top: 45.625px;
+  left: 45.625px;
+  width: 208.75px;
+  height: 208.75px;
+}
+
+.doom-loader__glass span {
+  position: absolute;
+  box-sizing: border-box;
+  top: 39px;
+  left: 39px;
+  width: 130.75px;
+  height: 130.75px;
+  border: var(--doom-edge) solid var(--doom-glow);
+  background: var(--doom-side) center / 100% 100%;
+  box-shadow:
+    0 0 10px var(--doom-glow),
+    inset 0 0 7px var(--doom-glow),
+    inset 0 0 0 2px #03150b;
+  transform: rotateY(calc(90deg * var(--i))) translateZ(65.375px);
+}
+
+.doom-loader__glass span.doom-loader__cap {
+  background-image: var(--doom-rose);
+  transform: rotateX(calc(90deg * var(--i))) translateZ(65.375px);
+}
+
+/* Solid core centred inside the glass cube */
+.doom-loader__orbit {
+  animation: doom-core 1s ease-in-out infinite alternate;
+}
+
+.doom-loader__core {
+  top: 89.75px;
+  left: 89.75px;
+  width: 29.25px;
+  height: 29.25px;
+}
+
+.doom-loader__core span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 33.25px;
+  height: 33.25px;
+  background: var(--doom-heart);
+  box-shadow:
+    0 0 8px var(--doom-heart),
+    0 0 20px var(--doom-glow),
+    0 0 40px var(--doom-glow);
+  transform: rotateY(calc(90deg * var(--i))) translateZ(14px);
+}
+
+.doom-loader__core span.doom-loader__lid {
+  width: 29.25px;
+  height: 29.25px;
+  transform: rotateX(90deg) translateZ(14px);
+}
+
+@keyframes doom-spin {
+  from {
+    transform: rotateX(-15deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(-15deg) rotateY(-360deg);
+  }
+}
+
+@keyframes doom-tumble {
+  from {
+    transform: rotateX(0deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(180deg) rotateY(-360deg);
+  }
+}
+
+@keyframes doom-core {
+  from {
+    transform: rotateX(-90deg) rotateY(0deg);
+  }
+  to {
+    transform: rotateX(90deg) rotateY(45deg);
+  }
+}
+
+/* ============================================================
+   Stained Glass Seal (from src/assets/doom-loader-orb.html)
+   From Uiverse.io by elijahgummer — MIT License
+   Seal size (202px), rings, and animations kept intact.
+   ============================================================ */
+.doom-seal-scale {
+  --seal-scale: 0.34;
+  position: relative;
+  width: calc(202px * var(--seal-scale));
+  height: calc(202px * var(--seal-scale));
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (min-width: 640px) {
+  .doom-seal-scale {
+    --seal-scale: 0.44;
+  }
+}
+
+@media (min-width: 1024px) {
+  .doom-seal-scale {
+    --seal-scale: 0.52;
+  }
+}
+
+@media (min-width: 1280px) {
+  .doom-seal-scale {
+    --seal-scale: 0.58;
+  }
+}
+
+.group:hover .doom-seal-scale,
+.group:focus-visible .doom-seal-scale {
+  transform: scale(1.1);
+}
+
+.doom-seal-scaler {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 202px;
+  height: 202px;
+  transform: translate(-50%, -50%) scale(var(--seal-scale));
+}
+
+.doom-seal {
+  --glow: #7dff99;
+  --iron: #46554d;
+  --slot: 100px; /* symbol box */
+  --speed: 1; /* smaller is faster, e.g. 0.6 */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  perspective: 1000px;
+}
+
+.doom-seal *,
+.doom-seal *::before,
+.doom-seal *::after {
+  box-sizing: border-box;
+}
+
+.doom-seal *::before,
+.doom-seal *::after {
+  content: "";
+  position: absolute;
+}
+
+.doom-seal__wrap {
+  position: relative;
+}
+
+/* iron outer rim: spins the whole seal */
+.doom-seal__c1 {
+  position: relative;
+  width: 202px;
+  height: 202px;
+  border: 7px solid var(--iron);
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  box-shadow:
+    0 0 0 1px var(--glow),
+    0 0 14px var(--glow);
+  animation:
+    seal-spin calc(3s * var(--speed)) linear infinite,
+    seal-in 0.3s both;
+}
+
+.doom-seal__c1::after {
+  inset: -7px;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-101 -101 202 202'><g stroke='%2303150b' stroke-width='1.6' stroke-linejoin='round'><circle cx='0.0' cy='-98.0' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='37.5' cy='-90.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='69.3' cy='-69.3' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='90.5' cy='-37.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='98.0' cy='0.0' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='90.5' cy='37.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='69.3' cy='69.3' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='37.5' cy='90.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='0.0' cy='98.0' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-37.5' cy='90.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-69.3' cy='69.3' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-90.5' cy='37.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-98.0' cy='0.0' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-90.5' cy='-37.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-69.3' cy='-69.3' r='2.3' fill='%23b7c4bd' stroke-width='.8'/><circle cx='-37.5' cy='-90.5' r='2.3' fill='%23b7c4bd' stroke-width='.8'/></g></svg>")
+    center / 100% 100%;
+}
+
+.doom-seal__c2,
+.doom-seal__c3,
+.doom-seal__rect1,
+.doom-seal__c4,
+.doom-seal__c5,
+.doom-seal__c6 {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotateX(10deg) rotateY(10deg);
+}
+
+.doom-seal__c2 {
+  width: 188px;
+  height: 188px;
+  border: 1px dashed var(--glow);
+}
+
+.doom-seal__c3 {
+  width: 182px;
+  height: 182px;
+  border: 1px solid var(--glow);
+  animation: seal-pulse calc(1.2s * var(--speed)) ease-out infinite;
+}
+
+/* stained-glass window ring, turns against the rim */
+.doom-seal__c3::before {
+  inset: 0;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-90 -90 180 180'><g stroke='%2303150b' stroke-width='1.6' stroke-linejoin='round'><defs><g id='w'><path d='M-19.8,-74.3L-23.0,-86.0A89 89 0 0 1 0.0,-89.0L0.0,-88.1Q-16.3,-84.3 -15.7,-80.7L-14.7,-75.9Z' fill='%236d3bb8' fill-opacity='0.55'/><path d='M19.8,-74.3L23.0,-86.0A89 89 0 0 0 0.0,-89.0L0.0,-88.1Q16.3,-84.3 15.7,-80.7L14.7,-75.9Z' fill='%230b5c38' fill-opacity='0.8'/><path d='M-14.7,-75.9L-15.7,-80.7Q-16.3,-84.3 0.0,-88.1Q16.3,-84.3 15.7,-80.7L14.7,-75.9Z' fill='%2313a35a' fill-opacity='0.6'/><path d='M0.0,-77.8L-10.0,-81.2L0.0,-86.8L10.0,-81.2Z' fill='%237dff99' fill-opacity='0.7'/><path d='M0.0,-77.3L0.0,-88.1M-15.6,-80.3L15.6,-80.3' fill='none'/></g></defs><use href='%23w' transform='rotate(0)'/><use href='%23w' transform='rotate(30)'/><use href='%23w' transform='rotate(60)'/><use href='%23w' transform='rotate(90)'/><use href='%23w' transform='rotate(120)'/><use href='%23w' transform='rotate(150)'/><use href='%23w' transform='rotate(180)'/><use href='%23w' transform='rotate(210)'/><use href='%23w' transform='rotate(240)'/><use href='%23w' transform='rotate(270)'/><use href='%23w' transform='rotate(300)'/><use href='%23w' transform='rotate(330)'/></g></svg>")
+    center / 100% 100%;
+  animation: seal-spin calc(2s * var(--speed)) linear infinite reverse;
+}
+
+.doom-seal__rect1 {
+  width: 128px;
+  height: 128px;
+  border: 2px solid #d5ffe2;
+  border-radius: 0;
+  box-shadow:
+    0 0 10px var(--glow),
+    inset 0 0 8px var(--glow);
+}
+
+/* bright dots on the four corners */
+.doom-seal__rect1::before {
+  inset: -6px;
+  --d: radial-gradient(
+    circle,
+    #fff 0 2px,
+    var(--glow) 3px 4px,
+    transparent 5px
+  );
+  background:
+    var(--d) 0 0,
+    var(--d) 100% 0,
+    var(--d) 0 100%,
+    var(--d) 100% 100%;
+  background-size: 10px 10px;
+  background-repeat: no-repeat;
+}
+
+.doom-seal__c4 {
+  width: 128px;
+  height: 128px;
+  border: 2px solid var(--iron);
+  box-shadow: 0 0 8px var(--glow);
+}
+
+/* small glass points, kept to the edge so the middle stays clear */
+.doom-seal__points {
+  position: absolute;
+  inset: -15px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-77 -77 154 154'%3E%3Cg stroke='%2303150b' stroke-width='1.2'%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%237dff99' transform='rotate(0)'/%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%2313a35a' transform='rotate(45)'/%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%237dff99' transform='rotate(90)'/%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%2313a35a' transform='rotate(135)'/%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%237dff99' transform='rotate(180)'/%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%2313a35a' transform='rotate(225)'/%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%237dff99' transform='rotate(270)'/%3E%3Cpath d='M-7,-64L0,-75L7,-64Z' fill='%2313a35a' transform='rotate(315)'/%3E%3C/g%3E%3C/svg%3E")
+    center / 100% 100%;
+  filter: drop-shadow(0 0 4px var(--glow));
+  animation: seal-spin-back calc(4s * var(--speed)) linear infinite;
+}
+
+/* Symbol slot: stays still while the seal spins, solid dark circle backing */
+.doom-seal__slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: var(--slot);
+  height: var(--slot);
+  border-radius: 50%;
+  background: #03150b;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  pointer-events: none;
+}
+
+.doom-seal__slot > svg {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+  color: var(--symbol-color, #eafff2);
+  filter: drop-shadow(0 0 7px var(--symbol-glow, rgba(125, 255, 153, 0.78)));
+}
+
+.doom-seal__c1:hover,
+.doom-seal__c2:hover,
+.doom-seal__c3:hover,
+.group:hover .doom-seal__c1,
+.group:hover .doom-seal__c2,
+.group:hover .doom-seal__c3 {
+  box-shadow: 0 0 22px var(--glow);
+  transition:
+    transform 0.5s ease-in-out,
+    box-shadow 0.5s ease-in-out;
+}
+
+@keyframes seal-spin {
+  from {
+    transform: rotate(-360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes seal-spin-back {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes seal-pulse {
+  0% {
+    box-shadow: 0 0 35px var(--glow);
+    border-color: var(--glow);
+  }
+}
+
+@keyframes seal-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doom-loader,
+  .doom-loader__shell,
+  .doom-loader__orbit,
+  .doom-seal__c1,
+  .doom-seal__c3,
+  .doom-seal__c3::before,
+  .doom-seal__points {
+    animation: none !important;
+  }
+}

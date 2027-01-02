@@ -2,7 +2,8 @@
 // Read-only. Reports whether a secret is set, never its value.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
-import { smtpConfigured, SITE_URL } from "./email.ts";
+import { smtpConfigured } from "./email.ts";
+import { SITE_URL } from "./site.ts";
 import { captchaConfigured } from "./captcha.ts";
 import { driveConfigured } from "./drive.ts";
 import { redact } from "./events.ts";

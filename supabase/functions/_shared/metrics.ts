@@ -12,7 +12,6 @@ import { fetchAll } from "./db.ts";
 import { REGISTRATION_DEADLINE } from "./validation.ts";
 
 export type Stage =
-  | "DRAFT"
   | "INCOMPLETE"
   | "PENDING_PAYMENT"
   | "PAYMENT_SUBMITTED"
@@ -20,17 +19,8 @@ export type Stage =
   | "PAYMENT_VERIFIED"
   | "PAYMENT_REJECTED"
   | "CORRECTION_REQUIRED"
-  | "EXPIRED"
   | "CONFIRMED";
 
-export interface ReservationRow {
-  team_id: string;
-  team_name: string;
-  team_size: number;
-  created_at: string;
-  expires_at: string;
-  used_at: string | null;
-}
 export interface TeamRow {
   id: string;
   team_id: string;
@@ -92,7 +82,6 @@ export interface IncidentRow {
 }
 
 export interface Dataset {
-  reservations: ReservationRow[];
   teams: TeamRow[];
   members: MemberRow[];
   payments: PaymentRow[];
@@ -120,7 +109,6 @@ const DAY = 24 * HOUR;
 export function istDay(iso: string): string {
   return new Date(Date.parse(iso) + 5.5 * HOUR).toISOString().slice(0, 10);
 }
-const nameKey = (name: string) => name.trim().toLowerCase();
 const studentKey = (m: MemberRow) =>
   `${m.college_type === "Other" ? (m.college_name ?? "").trim().toLowerCase() : "srkr"}|${m.registration_number.trim().toLowerCase()}`;
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
@@ -192,37 +180,9 @@ export function classifyTeams(data: Dataset): ClassifiedTeam[] {
   });
 }
 
-/**
- * Started but never submitted. A visitor who reserved several IDs under one
- * team name is one draft, and a team that did submit is not a draft.
- */
-export function openDrafts(
-  data: {
-    reservations: ReservationRow[];
-    teams: Pick<TeamRow, "team_name">[];
-  },
-  now = Date.now(),
-): (ReservationRow & { stage: "DRAFT" | "EXPIRED" })[] {
-  const submitted = new Set(data.teams.map((t) => nameKey(t.team_name)));
-  const latest = new Map<string, ReservationRow>();
-  for (const r of data.reservations) {
-    const key = nameKey(r.team_name);
-    if (r.used_at || submitted.has(key)) continue;
-    const seen = latest.get(key);
-    if (!seen || seen.created_at < r.created_at) latest.set(key, r);
-  }
-  return [...latest.values()].map((r) => ({
-    ...r,
-    stage: Date.parse(r.expires_at) > now ? "DRAFT" : "EXPIRED",
-  }));
-}
-
-export function buildMetrics(data: Dataset, now = Date.now()) {
+export function buildMetrics(data: Dataset) {
   const teams = classifyTeams(data);
-  const drafts = openDrafts(data, now);
   const confirmed = teams.filter((t) => t.stage === "CONFIRMED");
-  const active = drafts.filter((d) => d.stage === "DRAFT").length;
-  const expired = drafts.length - active;
   const complete = teams.filter((t) => t.complete).length;
   const byStatus = (...statuses: string[]) =>
     data.payments.filter((p) => statuses.includes(p.payment_status));
@@ -250,21 +210,17 @@ export function buildMetrics(data: Dataset, now = Date.now()) {
 
   return {
     registration: {
-      // Only a final submission counts. Teams that only entered their details
-      // are drafts (stages.DRAFT) and never part of these numbers.
+      // Only a final submission counts. A form that was never submitted is not
+      // shown or counted anywhere.
       started: teams.length,
       complete,
       incomplete: teams.length - complete,
       confirmed: confirmed.length,
       confirmedParticipants: new Set(confirmedMembers.map(studentKey)).size,
-      expired,
       averageTeamSize: confirmed.length
         ? Math.round((confirmedMembers.length / confirmed.length) * 10) / 10
         : null,
-      stages: { DRAFT: active, EXPIRED: expired, ...stages } as Record<
-        Stage,
-        number
-      >,
+      stages: stages as Record<Stage, number>,
     },
     payments: {
       submitted: data.payments.filter((p) => p.payment_status !== "pending")
@@ -371,19 +327,6 @@ export function buildAnalytics(
   });
   const teams = scoped.filter((t) => inRange(t.created_at));
   const scopedIds = new Set(scoped.map((t) => t.id));
-  // Drafts have no domain, payment or round yet.
-  const drafts =
-    filters.domain ||
-    filters.paymentStatus ||
-    filters.verifier ||
-    filters.round === 2 ||
-    (filters.stage && !["DRAFT", "EXPIRED"].includes(filters.stage))
-      ? []
-      : openDrafts(data, now).filter(
-          (d) =>
-            inRange(d.created_at) &&
-            (!filters.stage || d.stage === filters.stage),
-        );
   const roundOk = (round: number) => !filters.round || filters.round === round;
   const allPayments = data.payments.filter(
     (p) =>
@@ -603,24 +546,8 @@ export function buildAnalytics(
     ],
     incomplete: [
       {
-        label: "Draft, started in the last 24 hours",
-        count: drafts.filter(
-          (d) => d.stage === "DRAFT" && now - Date.parse(d.created_at) < DAY,
-        ).length,
-      },
-      {
-        label: "Draft, older than 24 hours",
-        count: drafts.filter(
-          (d) => d.stage === "DRAFT" && now - Date.parse(d.created_at) >= DAY,
-        ).length,
-      },
-      {
         label: "Submitted with Avenger details missing",
         count: teams.filter((t) => !t.complete).length,
-      },
-      {
-        label: "Expired without submitting",
-        count: drafts.filter((d) => d.stage === "EXPIRED").length,
       },
     ],
     deadline: {
@@ -751,66 +678,50 @@ export async function loadDataset(
     if (error) throw new Error(`${table}: ${error.message}`);
     return data;
   };
-  const [
-    reservations,
-    teams,
-    members,
-    payments,
-    submissions,
-    activity,
-    incidents,
-    emails,
-  ] = await Promise.all([
-    domains
-      ? Promise.resolve([])
-      : read<ReservationRow>(
-          "team_id_reservations",
-          "team_id, team_name, team_size, created_at, expires_at, used_at",
-          "team_id",
-        ),
-    read<TeamRow>(
-      "teams",
-      "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
-      "id",
-      (q) => (domains ? q.in("domain_id", domains) : q),
-    ),
-    read<MemberRow>(
-      "team_members",
-      "team_id, member_number, registration_number, college_type, college_name",
-      "id",
-    ),
-    read<PaymentRow>(
-      "payments",
-      "id, team_id, round, amount, payment_status, submitted_at, verification_started_at, verification_started_email, reviewed_at, reviewed_by_email, created_at",
-      "id",
-    ),
-    read<SubmissionRow>(
-      "ppt_submissions",
-      "team_id, submitted_at, evaluation_status, recommended, evaluated_at",
-      "team_id",
-    ),
-    domains
-      ? Promise.resolve([])
-      : read<ActivityRow>(
-          "audit_log",
-          "action, actor_email, actor_role, entity_id, team_ref, details, created_at",
-          "id",
-          (q) => q.or(`actor_role.eq.lab_tech_lead,action.in.(${DECISIONS})`),
-        ),
-    domains
-      ? Promise.resolve([])
-      : read<IncidentRow>("system_events", "level, created_at", "id"),
-    domains
-      ? Promise.resolve([])
-      : read<EmailRow>(
-          "email_logs",
-          "email_type, status, sent_by_email, created_at",
-          "id",
-        ),
-  ]);
+  const [teams, members, payments, submissions, activity, incidents, emails] =
+    await Promise.all([
+      read<TeamRow>(
+        "teams",
+        "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
+        "id",
+        (q) => (domains ? q.in("domain_id", domains) : q),
+      ),
+      read<MemberRow>(
+        "team_members",
+        "team_id, member_number, registration_number, college_type, college_name",
+        "id",
+      ),
+      read<PaymentRow>(
+        "payments",
+        "id, team_id, round, amount, payment_status, submitted_at, verification_started_at, verification_started_email, reviewed_at, reviewed_by_email, created_at",
+        "id",
+      ),
+      read<SubmissionRow>(
+        "ppt_submissions",
+        "team_id, submitted_at, evaluation_status, recommended, evaluated_at",
+        "team_id",
+      ),
+      domains
+        ? Promise.resolve([])
+        : read<ActivityRow>(
+            "audit_log",
+            "action, actor_email, actor_role, entity_id, team_ref, details, created_at",
+            "id",
+            (q) => q.or(`actor_role.eq.lab_tech_lead,action.in.(${DECISIONS})`),
+          ),
+      domains
+        ? Promise.resolve([])
+        : read<IncidentRow>("system_events", "level, created_at", "id"),
+      domains
+        ? Promise.resolve([])
+        : read<EmailRow>(
+            "email_logs",
+            "email_type, status, sent_by_email, created_at",
+            "id",
+          ),
+    ]);
   if (!domains)
     return {
-      reservations,
       teams,
       members,
       payments,
@@ -823,7 +734,6 @@ export async function loadDataset(
   const own = <T extends { team_id: string }>(rows: T[]) =>
     rows.filter((row) => ids.has(row.team_id));
   return {
-    reservations,
     teams,
     members: own(members),
     payments: own(payments),

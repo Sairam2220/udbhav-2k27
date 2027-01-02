@@ -1,0 +1,267 @@
+/* ============================================================
+   Hexagonal Magic CTA Button
+   Adapted from src/assets/magic-register-button.html
+   Scoped as .magic-btn with "full" and "simple" variants.
+   ============================================================ */
+.magic-btn {
+  --magic-glow: #2df58a;
+  --magic-mint: #a8f5c4;
+  --magic-deep: #062416;
+  --magic-w: 252px;
+  --magic-fs: 17px;
+  position: relative;
+  display: inline-block;
+  width: var(--magic-w);
+  max-width: 100%;
+  aspect-ratio: 356 / 88;
+  filter: drop-shadow(0 0 8px rgba(45, 245, 138, 0.34));
+  transition:
+    filter 0.3s ease,
+    scale 0.15s ease;
+}
+
+.magic-btn:hover,
+.magic-btn:focus-within {
+  filter: drop-shadow(0 0 18px rgba(45, 245, 138, 0.65));
+}
+
+.magic-btn:active {
+  scale: 0.96;
+}
+
+.magic-btn svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  z-index: 1;
+}
+
+.magic-btn__line {
+  stroke: var(--magic-mint);
+  stroke-width: 1.5;
+  stroke-dasharray: 100;
+}
+
+.magic-btn__tile {
+  stroke-width: 8;
+}
+
+.magic-btn__glint {
+  stroke: #eafff2;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 10 90;
+  animation: magic-btn-run 3.5s linear infinite;
+}
+
+.magic-btn__gem {
+  fill: var(--magic-glow);
+  stroke: var(--magic-mint);
+  stroke-width: 1.5;
+}
+
+.magic-btn__link {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-inline: 14%;
+  outline: 0;
+  text-decoration: none;
+  text-align: center;
+  color: #eafff2;
+  font-family: var(--font-display, "Space Grotesk", sans-serif);
+  font-size: var(--magic-fs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  clip-path: polygon(
+    13.48% 18.18%,
+    86.52% 18.18%,
+    92.42% 50%,
+    86.52% 81.82%,
+    13.48% 81.82%,
+    7.58% 50%
+  );
+}
+
+.magic-btn__link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 100%,
+    #17a75a,
+    var(--magic-deep) 65%
+  );
+  transition: filter 0.3s ease;
+}
+
+.magic-btn__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 38%,
+    rgba(201, 255, 223, 0.5) 50%,
+    transparent 62%
+  );
+  translate: -100% 0;
+}
+
+.magic-btn__text {
+  position: relative;
+  z-index: 1;
+  transform: skewX(-6deg);
+  text-shadow: 0 0 12px var(--magic-glow);
+}
+
+.magic-btn__link:hover::before,
+.magic-btn__link:focus-visible::before {
+  filter: brightness(1.3);
+}
+
+.magic-btn__link:hover::after,
+.magic-btn__link:focus-visible::after {
+  translate: 100% 0;
+  transition: translate 0.7s ease;
+}
+
+.magic-btn__link:focus-visible .magic-btn__text {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+/* Crisp, unmistakable hexagonal button variant for secondary Home CTAs */
+.magic-btn--simple {
+  --magic-w: 320px;
+  --magic-fs: 14.5px;
+  aspect-ratio: 356 / 72;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.5))
+    drop-shadow(0 0 10px rgba(45, 245, 138, 0.32));
+  transition:
+    filter 0.25s ease,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    scale 0.15s ease;
+}
+
+.magic-btn--simple:hover,
+.magic-btn--simple:focus-within {
+  transform: translateY(-2px);
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.55))
+    drop-shadow(0 0 18px rgba(45, 245, 138, 0.6));
+}
+
+.magic-btn--simple .magic-btn__line {
+  stroke: #9df7c1;
+  stroke-width: 2;
+}
+
+.magic-btn--simple .magic-btn__line-inner {
+  stroke: rgba(167, 243, 208, 0.35);
+  stroke-width: 1;
+}
+
+.magic-btn--simple .magic-btn__link {
+  clip-path: polygon(
+    13.48% 12%,
+    86.52% 12%,
+    93.2% 50%,
+    86.52% 88%,
+    13.48% 88%,
+    6.8% 50%
+  );
+}
+
+.magic-btn--simple .magic-btn__link::before {
+  background: linear-gradient(
+    180deg,
+    #1cc772 0%,
+    #0f8249 48%,
+    #084a2c 100%
+  );
+  box-shadow:
+    inset 0 2px 0 rgba(236, 255, 244, 0.48),
+    inset 0 -3px 8px rgba(2, 20, 12, 0.65);
+}
+
+.magic-btn--simple .magic-btn__text {
+  transform: none;
+  color: #f6fffa;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+/* Scroll reveal animation (full variant only) */
+.magic-btn--hidden {
+  opacity: 0;
+}
+
+.magic-btn--cast .magic-btn__line {
+  animation: magic-btn-draw 1s ease-in-out both;
+}
+
+.magic-btn--cast .magic-btn__tile,
+.magic-btn--cast .magic-btn__gem {
+  animation: magic-btn-fade 0.6s 0.7s both;
+}
+
+.magic-btn--cast .magic-btn__glint {
+  animation:
+    magic-btn-fade 0.4s 1.4s both,
+    magic-btn-run 3.5s linear infinite;
+}
+
+.magic-btn--cast .magic-btn__link {
+  animation: magic-btn-open 0.7s 0.9s cubic-bezier(0.7, 0, 0.2, 1) both;
+}
+
+@keyframes magic-btn-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes magic-btn-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes magic-btn-run {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes magic-btn-open {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 400px) {
+  .magic-btn--simple {
+    --magic-w: 290px;
+    --magic-fs: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .magic-btn *,
+  .magic-btn *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

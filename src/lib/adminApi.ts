@@ -1,9 +1,16 @@
+import { FunctionsFetchError, isAuthApiError } from "@supabase/supabase-js";
+import type { PolicySection } from "@/data/privacyPolicy";
+import type { WhatsAppUrls } from "@/lib/registration/data";
 import { buildXlsx } from "@/lib/xlsx";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
 
 export type ApiResult<T> =
   { ok: true; data: T } | { ok: false; errors: string[] };
+
+/** The server no longer accepts this sign-in (it was ended elsewhere). */
+const signInRefused = (error: unknown) =>
+  (error as { context?: Response } | null)?.context?.status === 401;
 
 export async function invoke<T>(
   fn: string,
@@ -20,7 +27,20 @@ export async function invoke<T>(
     };
   }
   try {
-    const { data, error } = await supabase.functions.invoke(fn, { body });
+    let res = await supabase.functions.invoke(fn, { body });
+    if (signInRefused(res.error)) {
+      const renewed = await supabase.auth.refreshSession();
+      if (renewed.data.session)
+        res = await supabase.functions.invoke(fn, { body });
+      else if (
+        isAuthApiError(renewed.error) &&
+        (renewed.error.status ?? 500) < 429
+      )
+        // Its session is gone: clear it here, so the page asks to sign in. Not
+        // for a network problem or a rate limit, which pass.
+        await supabase.auth.signOut({ scope: "local" });
+    }
+    const { data, error } = res;
     if (error) {
       const ctx = (error as { context?: Response }).context;
       if (ctx && typeof ctx.json === "function") {
@@ -39,7 +59,14 @@ export async function invoke<T>(
           // ignore
         }
       }
-      return { ok: false, errors: [error.message || "Request failed."] };
+      return {
+        ok: false,
+        errors: [
+          error instanceof FunctionsFetchError
+            ? "Could not reach the server. Check your internet connection and try again."
+            : error.message || "Request failed.",
+        ],
+      };
     }
     const payload = data as { ok?: boolean; error?: string; details?: unknown };
     if (payload && payload.ok === false) {
@@ -63,7 +90,6 @@ export async function invoke<T>(
 
 /** Registration lifecycle, worked out on the server from the stored statuses. */
 export type Stage =
-  | "DRAFT"
   | "INCOMPLETE"
   | "PENDING_PAYMENT"
   | "PAYMENT_SUBMITTED"
@@ -71,7 +97,6 @@ export type Stage =
   | "PAYMENT_VERIFIED"
   | "PAYMENT_REJECTED"
   | "CORRECTION_REQUIRED"
-  | "EXPIRED"
   | "CONFIRMED";
 
 /** Dashboard numbers; the counting rules are in _shared/metrics.ts. */
@@ -82,7 +107,6 @@ export interface AdminMetrics {
     incomplete: number;
     confirmed: number;
     confirmedParticipants: number;
-    expired: number;
     averageTeamSize: number | null;
     stages: Record<Stage, number>;
   };
@@ -197,16 +221,6 @@ export interface AdminTeamRow {
   stage: Stage;
 }
 
-/** Started on the website but never submitted. */
-export interface DraftRow {
-  team_id: string;
-  team_name: string;
-  team_size: number;
-  created_at: string;
-  expires_at: string;
-  stage: "DRAFT" | "EXPIRED";
-}
-
 export interface AdminMemberRow {
   id: string;
   team_id: string;
@@ -269,7 +283,6 @@ export interface AdminData {
   members: AdminMemberRow[];
   payments: AdminPaymentRow[];
   submissions: SubmissionRow[];
-  drafts: DraftRow[];
 }
 
 /** Whether the team was emailed about the payment's current decision. */
@@ -294,6 +307,8 @@ export interface QueueRow
     Omit<AdminPaymentRow, "screenshot_path" | "submitted_at">,
     ReviewerColumns {
   submitted_at: string;
+  /** The team corrected this payment after a reviewer sent it back. */
+  resubmitted_at: string | null;
   team_code: string | null;
   team_name: string | null;
   leader_name: string | null;
@@ -301,6 +316,13 @@ export interface QueueRow
   member_count: number;
   expected_amount: number;
   email: EmailState;
+}
+
+/** What a decision answers. `email` is null when none is sent by itself. */
+export interface DecisionResult {
+  paymentStatus: string;
+  registrationStatus: string;
+  email: { sentTo: string | null; error: string | null } | null;
 }
 
 export interface PaymentEmail {
@@ -335,6 +357,7 @@ export interface PaymentDetails {
   payment: Omit<AdminPaymentRow, "warnings" | "screenshot_path"> &
     ReviewerColumns & {
       receipt_confirmed_at: string | null;
+      resubmitted_at: string | null;
     };
   team: AdminTeamRow & {
     member_count: number;
@@ -781,17 +804,14 @@ export const paymentApi = {
     receivedOn: string,
     overrideReason?: string,
   ) =>
-    invoke<{ paymentStatus: string; registrationStatus: string }>(
-      "admin-payment",
-      {
-        action: "approve",
-        paymentId,
-        receiptConfirmed: true,
-        receivedAmount,
-        receivedOn,
-        overrideReason,
-      },
-    ),
+    invoke<DecisionResult>("admin-payment", {
+      action: "approve",
+      paymentId,
+      receiptConfirmed: true,
+      receivedAmount,
+      receivedOn,
+      overrideReason,
+    }),
   decline: (
     action: "reject" | "request_correction",
     paymentId: string,
@@ -799,15 +819,42 @@ export const paymentApi = {
     reasonCode: string,
     overrideReason?: string,
   ) =>
-    invoke<{ paymentStatus: string; registrationStatus: string }>(
-      "admin-payment",
-      { action, paymentId, reason, reasonCode, overrideReason },
-    ),
+    invoke<DecisionResult>("admin-payment", {
+      action,
+      paymentId,
+      reason,
+      reasonCode,
+      overrideReason,
+    }),
 };
 
 export const adminApi = {
   ...evaluationApi("admin-api"),
   ...teamTaskApi("admin-api"),
+  round2Settings: () =>
+    invoke<Round2Settings>("admin-api", { action: "round2_settings" }),
+  saveRound2Settings: (settings: {
+    open: boolean;
+    upiId: string;
+    upiName: string;
+  }) =>
+    invoke<Round2Settings>("admin-api", {
+      action: "round2_settings_save",
+      ...settings,
+    }),
+  correctionPhones: () =>
+    invoke<{ phones: string[] }>("admin-api", { action: "correction_phones" }),
+  saveCorrectionPhones: (phones: string[]) =>
+    invoke<{ phones: string[] }>("admin-api", {
+      action: "correction_phones_save",
+      phones,
+    }),
+  /** An empty text takes the link off the website. */
+  saveWhatsAppLinks: (links: Record<"captains" | "avengers", string>) =>
+    invoke<WhatsAppLinks>("admin-api", {
+      action: "whatsapp_links_save",
+      ...links,
+    }),
   homeButtonVisibility: (button: keyof HomeButtons, visible: boolean) =>
     invoke<HomeButtons>("admin-api", {
       action: "home_button_visibility",
@@ -836,6 +883,13 @@ export const adminApi = {
     }),
   pptVersionFile: (versionId: string) =>
     invoke<Blob>("admin-api", { action: "ppt_version_file", versionId }),
+  /** `version` is the one that was edited; a newer one is not overwritten. */
+  publishPrivacyPolicy: (version: number, sections: PolicySection[]) =>
+    invoke<PublishedPolicy>("admin-api", {
+      action: "privacy_policy_publish",
+      version,
+      sections,
+    }),
   overview: () =>
     invoke<{ metrics: AdminMetrics }>("admin-api", { action: "overview" }),
   analytics: (filters: AnalyticsFilters) =>
@@ -1020,6 +1074,7 @@ export type EmailType =
   | "payment_approved"
   | "payment_rejected"
   | "payment_correction_requested"
+  | "resubmission_notice"
   | "verifier_invitation"
   | "verifier_access_reset"
   | "test";
@@ -1284,7 +1339,30 @@ export function saveBlob(blob: Blob, fileName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Version 0 without sections: nothing is published, use the built-in text. */
+export interface PublishedPolicy {
+  version: number;
+  sections: PolicySection[] | null;
+  updatedAt: string | null;
+}
+
+/** Round 2 payments: the switch and the account they go to. */
+export interface Round2Settings {
+  open: boolean;
+  upiId: string | null;
+  upiName: string | null;
+}
+
+/** `savedAt` is null until an admin saves the links for the first time. */
+export type WhatsAppLinks = WhatsAppUrls & { savedAt: string | null };
+
 export const publicContentApi = {
+  round2Status: () =>
+    invoke<{ open: boolean }>("public-content", { action: "round2_status" }),
+  whatsappLinks: () =>
+    invoke<WhatsAppLinks>("public-content", { action: "whatsapp_links" }),
+  privacyPolicy: () =>
+    invoke<PublishedPolicy>("public-content", { action: "privacy_policy" }),
   homeButtons: () =>
     invoke<HomeButtons>("public-content", { action: "home_buttons" }),
   taskBoard: () =>

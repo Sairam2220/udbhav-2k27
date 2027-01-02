@@ -1,7 +1,10 @@
 import { useEffect } from "react";
 import { useLocation, createBrowserRouter, Outlet } from "react-router-dom";
 import { RootLayout } from "@/components/layout/RootLayout";
+import { SmokeBackground } from "@/components/ui/SmokeBackground";
+import { usePageMeta } from "@/hooks/usePageMeta";
 import { ROUTES } from "@/constants/routes";
+import { DoomSealLoader } from "@/components/ui/DoomSealLoader";
 import { HomePage } from "@/pages/HomePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
@@ -29,6 +32,9 @@ const importantDatesPage = async () => ({
 });
 const registerPage = async () => ({
   Component: (await import("@/pages/RegisterPage")).RegisterPage,
+});
+const correctPaymentPage = async () => ({
+  Component: (await import("@/pages/CorrectPaymentPage")).CorrectPaymentPage,
 });
 const round2Page = async () => ({
   Component: (await import("@/pages/Round2Page")).Round2Page,
@@ -70,6 +76,9 @@ const paymentStatusPage = async () => ({
 const pptSubmissionPage = async () => ({
   Component: (await import("@/pages/PptSubmissionPage")).PptSubmissionPage,
 });
+const privacyPolicyPage = async () => ({
+  Component: (await import("@/pages/PrivacyPolicyPage")).PrivacyPolicyPage,
+});
 const tasksPage = async () => ({
   Component: (await import("@/pages/TasksPage")).TasksPage,
 });
@@ -94,22 +103,50 @@ function ScrollToTop() {
   return null;
 }
 
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-[60vh] w-full flex-col items-center justify-center gap-4 text-sm text-sage-muted">
+      <DoomSealLoader size={120} label="Loading page" />
+      <span>Loading…</span>
+    </div>
+  );
+}
+
+function StaffLayout() {
+  usePageMeta();
+  return (
+    // Its own layer, or the page colour would cover the background.
+    <div className="isolate">
+      <ScrollToTop />
+      <SmokeBackground />
+      <Outlet />
+    </div>
+  );
+}
+
+/** Performs a full-page redirect from "/" to the static intro landing page. */
+function IntroRedirect() {
+  useEffect(() => {
+    window.location.replace("/intro/index.html");
+  }, []);
+  return null;
+}
+
 /**
  * Route groups:
+ *  - Root ("/") redirects to the static intro landing page (/intro/index.html)
  *  - Public site (RootLayout: navbar, footer, register pill)
  *  - Admin console (/admin, /admin/login) — full-screen, independent chrome
  *  - Lab Lead / Tech Lead (/task_adder, /task_adder/login) — independent chrome
  *  - Payment Verifier (/verifier, /verifier/login) — independent chrome
  */
 export const router = createBrowserRouter([
+  { path: "/", element: <IntroRedirect /> },
+  { path: "/intro", element: <IntroRedirect /> },
+
   /* ---------- Admin console (independent of the public site) ---------- */
   {
-    element: (
-      <>
-        <ScrollToTop />
-        <Outlet />
-      </>
-    ),
+    element: <StaffLayout />,
     children: [
       { path: ROUTES.ADMIN_LOGIN, lazy: adminLoginPage },
       { path: ROUTES.ADMIN_DASHBOARD, lazy: adminDashboardPage },
@@ -123,6 +160,7 @@ export const router = createBrowserRouter([
 
   /* ---------- Public website ---------- */
   {
+    HydrateFallback: RouteLoadingFallback,
     element: (
       <>
         <ScrollToTop />
@@ -145,11 +183,13 @@ export const router = createBrowserRouter([
       { path: ROUTES.IMPORTANT_DATES, lazy: importantDatesPage },
       { path: ROUTES.REGISTER, lazy: registerPage },
       { path: ROUTES.ROUND_2, lazy: round2Page },
+      { path: ROUTES.CORRECT_PAYMENT, lazy: correctPaymentPage },
       { path: ROUTES.SAMPLE_PPT, lazy: samplePptPage },
       { path: ROUTES.TASKS, lazy: tasksPage },
       { path: ROUTES.TASK_BOARD, lazy: taskBoardPage },
       { path: ROUTES.PPT_SUBMISSION, lazy: pptSubmissionPage },
       { path: ROUTES.PAYMENT_STATUS, lazy: paymentStatusPage },
+      { path: ROUTES.PRIVACY_POLICY, lazy: privacyPolicyPage },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

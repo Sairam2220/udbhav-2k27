@@ -2,13 +2,11 @@
 // Public registration helper that reserves a unique, collision-safe Team ID the
 // moment the team enters its Team Details (before final submission).
 //
-// - The ID format is the existing UDB27-T-#### sequence (backed by the
-//   team_id_seq sequence and the UNIQUE constraint on teams.team_id).
-// - A reserved ID is stored in team_id_reservations with a random claim token.
-//   The token is required later when the registration is created, so nobody can
-//   hijack (or reuse) an ID they did not reserve. Same version of ID is never
-//   handed to a second team: the sequence + unique key make collisions
-//   impossible, and the INSERT + retry loop handles any race safely.
+// - reserve_team_id() in the database chooses the lowest free UDB27-T-#### from
+//   1000 and stores it in team_id_reservations in one locked step, so two teams
+//   can never get the same ID.
+// - The ID is stored with a random claim token. The token is required later when
+//   the registration is created, so nobody can take an ID they did not reserve.
 // - The response exposes ONLY the human-readable Team ID + claim token. Internal
 //   row ids (uuid) and raw sequences are never returned.
 
@@ -23,10 +21,8 @@ import { failedCaptcha } from "../_shared/captcha.ts";
 import { overTotalLimit, overVisitorLimit } from "../_shared/rateLimit.ts";
 
 const MAX_TEAM_NAME = 60;
-/** Reservation lifetime in hours. Unclaimed reservations cannot be reused. */
+/** A form that is not submitted within this time gives its ID back. */
 const RESERVATION_HOURS = 24 * 7;
-/** Team ID format shared with the database CHECK constraint. */
-const TEAM_ID_RE = /^UDB27-T-[0-9]{4,}$/;
 
 function randomToken(): string {
   const bytes = new Uint8Array(24);
@@ -74,60 +70,30 @@ async function handle(req: Request): Promise<Response> {
   if (refused) return refused;
 
   const claimToken = randomToken();
-  const expiresAt = new Date(
-    Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
-  ).toISOString();
-
-  let teamCode: string | null = null;
-  let lastError: unknown = null;
-
-  // Collision-safe allocation: sequence + UNIQUE(team_id) + retry.
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const { data: seqData, error: seqError } =
-      await supabase.rpc("next_team_id");
-    if (seqError || !seqData) {
-      lastError = seqError;
-      break;
-    }
-    const candidate = String(seqData).toUpperCase();
-    if (!TEAM_ID_RE.test(candidate)) {
-      lastError = new Error("Malformed sequence value");
-      continue;
-    }
-
-    const { error: insertError } = await supabase
-      .from("team_id_reservations")
-      .insert({
-        team_id: candidate,
-        claim_token: claimToken,
-        team_name: teamName,
-        team_size: teamSize,
-        expires_at: expiresAt,
-      });
-
-    if (!insertError) {
-      teamCode = candidate;
-      break;
-    }
-    // Unique violation on team_id (reservation exists) → try the next sequence
-    // value. Any other error is unexpected; stop and report it.
-    const message = insertError.message ?? "";
-    if (!message.toLowerCase().includes("duplicate key")) {
-      lastError = insertError;
-      break;
-    }
-  }
+  const { data: teamCode, error } = await supabase.rpc("reserve_team_id", {
+    p_claim_token: claimToken,
+    p_team_name: teamName,
+    p_team_size: teamSize,
+    p_hours: RESERVATION_HOURS,
+  });
 
   if (!teamCode) {
-    console.error("team id allocation failed", lastError);
+    console.error("team id allocation failed", error);
     return errorResponse(
       "Could not generate a Team ID right now. Please try again.",
       500,
     );
   }
 
-  // Expired, never-used reservations are kept: they are how the admin panel
-  // counts registrations that were started but never submitted.
+  // A form that was never submitted leaves nothing behind once its reserved ID
+  // has expired. A failure here must not cost this visitor the new ID.
+  const { error: cleanupError } = await supabase
+    .from("team_id_reservations")
+    .delete()
+    .is("used_at", null)
+    .lt("expires_at", new Date().toISOString());
+  if (cleanupError) console.error("expired team ids", cleanupError.message);
+
   return jsonResponse({ ok: true, teamId: teamCode, claimToken });
 }
 

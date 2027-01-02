@@ -72,7 +72,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
           ),
       );
   const home = async (p) => {
-    await p.goto(U + "/");
+    await p.goto(U + "/home");
     await p.waitForTimeout(1500);
   };
   /** Opens the status page: the left tab, or the menu on a phone. */
@@ -162,7 +162,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
         n + ": approved team shown",
         r.includes("Iron Hackers") &&
           !r.includes(paid) &&
-          r.includes("Approved"),
+          r.includes("Payment Verified"),
         r,
       );
       await shot(p, "status-" + n);
@@ -172,7 +172,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
       r = await out.innerText();
       ok(
         n + ": the older answer is gone",
-        r.includes("Pending") && !r.includes("Iron"),
+        r.includes("Payment Under Review") && !r.includes("Iron"),
         r,
       );
       // The server that is live before this version answers like this.
@@ -270,12 +270,12 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     await m.fill("#ppt-team-id", waiting);
     await m.getByRole("button", { name: "Continue" }).click();
     const asked = await m
-      .getByText("Enter the team leader's email.")
+      .getByText("Enter the Team Captain's email.")
       .isVisible();
     await m.fill("#ppt-email", leader[paid]);
     await m.getByRole("button", { name: "Continue" }).click();
     await m
-      .getByText("This Team ID and team leader email do not match.")
+      .getByText("This Team ID and Team Captain email do not match.")
       .waitFor();
     ok(
       "email is required and must be this team's leader's",

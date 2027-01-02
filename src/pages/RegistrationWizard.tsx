@@ -1,9 +1,12 @@
-import { siteConfig } from "@/config/site";
+import { SHOW_ROUND_2, siteConfig } from "@/config/site";
+import { CorrectionNotice } from "@/components/registration/CorrectionNotice";
+import { TeamIdCard } from "@/components/registration/TeamIdCard";
 import {
   PaymentQr,
   ScreenshotField,
   checkScreenshot,
 } from "@/components/registration/PaymentFields";
+import { WhatsAppGroups } from "@/components/registration/WhatsAppGroups";
 import {
   useCallback,
   useEffect,
@@ -22,11 +25,9 @@ import {
   CalendarClock,
   Check,
   Clock3,
-  Copy,
   Fingerprint,
   Hourglass,
   LoaderCircle,
-  MessageCircle,
   RefreshCw,
   ShieldCheck,
   TriangleAlert,
@@ -39,6 +40,7 @@ import {
 import { ROUTES } from "@/constants/routes";
 import { useNow } from "@/hooks/useNow";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { DoomSealLoader } from "@/components/ui/DoomSealLoader";
 import { EnergySparks } from "@/components/ui/EnergyField";
 import {
   FieldShell,
@@ -47,7 +49,6 @@ import {
 } from "@/components/registration/FormField";
 import { MemberFormSection } from "@/components/registration/MemberFormSection";
 import {
-  TRANSACTION_ID_HINT,
   FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
   TEAM_SIZES,
@@ -57,10 +58,9 @@ import {
   getPaymentInstructions,
   REGISTRATION_DEADLINE,
   REGISTRATION_DEADLINE_LABEL,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   isRegistrationClosed,
   getTeamFee,
-  getWhatsAppGroupUrl,
   getYearOptionsForLeader,
   isFirstYearTeam,
   memberHeading,
@@ -80,6 +80,7 @@ import {
   findProblemStatement,
 } from "@/data/heroDomains";
 import {
+  checkRegistration,
   fileToBase64,
   generateTeamId,
   getRegistration,
@@ -92,7 +93,7 @@ import {
 
 const STEPS = [
   { id: 1, label: "Team Details" },
-  { id: 2, label: "Team Leader" },
+  { id: 2, label: "Team Captain" },
   { id: 3, label: "Avengers" },
   { id: 4, label: "Domain & Problem" },
   { id: 5, label: "Payment" },
@@ -255,6 +256,7 @@ interface SubmittedStatus {
   paymentStatus: PaymentStatus;
   registrationStatus: string;
   rejectionReason: string | null;
+  correctionPhones: string[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -267,9 +269,9 @@ export function RegisterPage() {
   const [errors, setErrors] = useState<ErrorMap>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitErrors, setSubmitErrors] = useState<string[]>([]);
+  const [checking, setChecking] = useState(false);
   const [teamId, setTeamId] = useState<TeamIdState>(INITIAL_TEAM_ID);
   const [submitted, setSubmitted] = useState<SubmittedStatus | null>(null);
-  const [copiedTeamId, setCopiedTeamId] = useState(false);
   const submitLock = useRef(false);
   const teamIdLock = useRef(false);
   const restoredRef = useRef(false);
@@ -347,6 +349,7 @@ export function RegisterPage() {
         paymentStatus: "under_review",
         registrationStatus: "pending_payment",
         rejectionReason: null,
+        correctionPhones: [],
       });
       setStep(6);
       return;
@@ -473,7 +476,6 @@ export function RegisterPage() {
 
   const fee = getTeamFee(state.teamSize);
   const paymentInstructions = getPaymentInstructions();
-  const whatsappUrl = getWhatsAppGroupUrl();
   const leaderYearOfStudy = state.members[0]?.yearOfStudy ?? "";
   const isFirstYear = isFirstYearTeam(leaderYearOfStudy);
   // Members (AVENGER-2..6) only get the year options allowed by the leader's year.
@@ -558,25 +560,67 @@ export function RegisterPage() {
     return e;
   }
 
-  function goNext() {
+  /**
+   * True when the team name and the students are not in another team yet.
+   * Asked when leaving those steps, so nobody pays first and is refused later.
+   * If the check itself fails the team may go on: the server decides again
+   * when the registration is sent.
+   */
+  async function isFree(target: number): Promise<boolean> {
+    const leavesName = step === 1;
+    const leavesStudents = step <= 3 && target > 3;
+    if (!leavesName && !leavesStudents) return true;
+    setChecking(true);
+    const res = await checkRegistration(
+      teamNameTrimmed,
+      leavesStudents ? state.members : [],
+    );
+    setChecking(false);
+    if (!res.ok) return true;
+    const e: ErrorMap = {};
+    if (res.data.teamNameTaken)
+      e.teamName =
+        "This team name already exists. Please choose another team name.";
+    for (const m of res.data.members)
+      e[`m${m.memberNumber}.${m.field}`] =
+        m.field === "email"
+          ? "This email address is already registered in another team."
+          : "This registration number is already registered in another team.";
+    if (Object.keys(e).length === 0) return true;
+    setErrors(e);
+    setStep(
+      e.teamName
+        ? 1
+        : res.data.members.some((m) => m.memberNumber === 1)
+          ? 2
+          : 3,
+    );
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return false;
+  }
+
+  async function goNext() {
+    if (checking) return;
     const e = validateStep(step);
     if (Object.keys(e).length > 0) {
       setErrors(e);
       return;
     }
+    if (!(await isFree(step + 1))) return;
     setErrors({});
     setStep((s) => Math.min(s + 1, STEPS.length));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function goBack() {
+    if (checking) return;
     setErrors({});
     setStep((s) => Math.max(s - 1, 1));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function goToStep(target: number) {
-    if (target === step) return;
+  async function goToStep(target: number) {
+    if (target === step || checking) return;
     if (target < step) {
       setErrors({});
       setStep(target);
@@ -592,6 +636,7 @@ export function RegisterPage() {
         return;
       }
     }
+    if (!(await isFree(target))) return;
     setErrors({});
     setStep(target);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -724,14 +769,23 @@ export function RegisterPage() {
           "under_review") as PaymentStatus,
         registrationStatus: result.data.registrationStatus,
         rejectionReason: null,
+        correctionPhones: [],
       });
       setStep(6);
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      justSubmitted.current = true;
     } finally {
       setSubmitting(false);
       submitLock.current = false;
     }
   }
+
+  // The form was long, so bring the message at its top into view.
+  const justSubmitted = useRef(false);
+  useEffect(() => {
+    if (!submitted || !justSubmitted.current) return;
+    justSubmitted.current = false;
+    document.getElementById("submitted")?.scrollIntoView({ block: "start" });
+  }, [submitted]);
 
   /* ---------------- live payment status (after submission) ---------------- */
 
@@ -739,7 +793,10 @@ export function RegisterPage() {
   const currentTeamId = submitted?.teamId ?? null;
   const refreshStatus = useCallback(async () => {
     if (!currentTeamId) return;
-    const res = await getRegistration({ teamId: currentTeamId }, leaderEmail);
+    const res = await getRegistration({
+      teamId: currentTeamId,
+      email: leaderEmail,
+    });
     if (!res.ok) return;
     const payment = res.data.payment;
     setSubmitted((prev) =>
@@ -751,6 +808,7 @@ export function RegisterPage() {
             registrationStatus:
               res.data.team.registrationStatus ?? prev.registrationStatus,
             rejectionReason: payment?.rejectionReason ?? null,
+            correctionPhones: res.data.correctionPhones ?? [],
           }
         : prev,
     );
@@ -778,16 +836,6 @@ export function RegisterPage() {
   const isSubmitted = submitted !== null;
   // Re-checked regularly, so a page left open closes at the deadline too.
   const isClosed = isRegistrationClosed(useNow(5000));
-  const copyTeamId = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedTeamId(true);
-      window.setTimeout(() => setCopiedTeamId(false), 2000);
-    } catch {
-      // clipboard unavailable — ignore
-    }
-  };
-
   /* ---------------- render ---------------- */
 
   return (
@@ -806,14 +854,11 @@ export function RegisterPage() {
               </strong>
               .
             </p>
-            <p className="mt-2 text-sm text-sage-bright/90">
-              Already registered?{" "}
-              <Link
-                to={`${ROUTES.ROUND_2}?find=utr`}
-                className="font-semibold text-emerald-300 underline underline-offset-4 hover:text-white"
-              >
-                Find your Team ID
-              </Link>
+            <p className="mt-2 text-sm font-semibold text-emerald-300">
+              Round 1: {formatInr(FEE_PER_MEMBER)} per Avenger
+              {SHOW_ROUND_2
+                ? ` · Round 2: ${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted`
+                : ""}
             </p>
           </div>
         </section>
@@ -972,7 +1017,6 @@ export function RegisterPage() {
                             fee={fee}
                             instructions={paymentInstructions}
                             teamId={teamId.teamId}
-                            whatsappUrl={whatsappUrl}
                             onTransactionId={(v) => patch({ transactionId: v })}
                             onFile={handleFile}
                           />
@@ -989,9 +1033,6 @@ export function RegisterPage() {
                             onSubmit={handleSubmit}
                             onEdit={goToStep}
                             onRefreshStatus={refreshStatus}
-                            whatsappUrl={whatsappUrl}
-                            onCopyTeamId={copyTeamId}
-                            copiedTeamId={copiedTeamId}
                           />
                         ) : null}
                       </div>
@@ -1010,7 +1051,8 @@ export function RegisterPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={goNext}
+                            onClick={() => void goNext()}
+                            disabled={checking}
                             className="cta-energy group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-2.5 text-sm font-bold tracking-wide text-emerald-950 uppercase shadow-[0_0_24px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_32px_-4px_rgba(52,211,153,1)] active:scale-[0.97]"
                           >
                             Continue
@@ -1064,10 +1106,14 @@ function TeamSummary({
       label: "Round 1 fee",
       value: `${formatInr(fee)} (${teamSize} × ${formatInr(FEE_PER_MEMBER)})`,
     },
-    {
-      label: "Round 2 fee",
-      value: `${formatInr(ROUND_2_TEAM_FEE)} per team, if shortlisted`,
-    },
+    ...(SHOW_ROUND_2
+      ? [
+          {
+            label: "Round 2 fee",
+            value: `${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted`,
+          },
+        ]
+      : []),
     { label: "Event dates", value: siteConfig.event.dates },
   ];
   return (
@@ -1365,10 +1411,7 @@ function StepTeam({
             </div>
           </div>
           {teamId.loading ? (
-            <LoaderCircle
-              className="h-6 w-6 animate-spin text-emerald-300"
-              aria-hidden="true"
-            />
+            <DoomSealLoader size={42} label="Generating Team ID" />
           ) : teamId.teamId ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-200">
               <Check className="h-4 w-4" aria-hidden="true" />
@@ -1424,8 +1467,8 @@ function StepLeader({
   return (
     <div className="space-y-5">
       <StepHeading
-        title="Team Leader Details"
-        subtitle="The team leader is the primary contact for UDBHAV 2K27."
+        title="Team Captain Details"
+        subtitle="The Team Captain is the primary contact for UDBHAV 2K27."
       />
       <MemberFormSection
         member={state.members[0]!}
@@ -1536,7 +1579,7 @@ function StepDomain({
                   </span>
                   <span className="block text-xs text-sage-muted">
                     {locked
-                      ? "For teams with a 1st Year leader"
+                      ? "For teams with a 1st Year Team Captain"
                       : `${d.problemStatements.length} problem statements`}
                   </span>
                 </span>
@@ -1608,7 +1651,6 @@ function StepPayment({
   fee,
   instructions,
   teamId,
-  whatsappUrl,
   onTransactionId,
   onFile,
 }: {
@@ -1617,7 +1659,6 @@ function StepPayment({
   fee: number;
   instructions: string | null;
   teamId: string | null;
-  whatsappUrl: string | null;
   onTransactionId: (v: string) => void;
   onFile: (f: File | null) => void;
 }) {
@@ -1668,9 +1709,13 @@ function StepPayment({
           </div>
 
           {/* QR + prominent amount */}
-          <div className="flex items-center gap-4 sm:flex-col sm:items-end sm:gap-3">
-            <PaymentQr />
-            <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-3 text-center shadow-[0_0_28px_-8px_rgba(16,185,129,0.9)] sm:w-full sm:px-5">
+          <div className="flex flex-col items-center gap-3">
+            <PaymentQr
+              round={1}
+              amount={fee}
+              reference={teamId ?? "UDBHAV 2K27"}
+            />
+            <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/12 px-4 py-3 w-full text-center shadow-[0_0_28px_-8px_rgba(16,185,129,0.9)] sm:px-5">
               <p className="font-mono text-[10px] tracking-[0.16em] text-emerald-200/90 uppercase">
                 Total Amount
               </p>
@@ -1692,7 +1737,7 @@ function StepPayment({
           </p>
         ) : (
           <p className="relative mt-5 border-t border-emerald-400/10 pt-4 text-xs text-sage-dim">
-            Scan the QR code and pay the exact total amount shown.
+            Scan the QR code with any UPI app and pay the total amount shown.
           </p>
         )}
       </div>
@@ -1703,7 +1748,6 @@ function StepPayment({
         value={state.transactionId}
         onChange={onTransactionId}
         error={errors.transactionId}
-        hint={TRANSACTION_ID_HINT}
         placeholder="Enter the UTR of your payment"
         required
       />
@@ -1714,56 +1758,7 @@ function StepPayment({
         onFile={onFile}
       />
 
-      {/* Join UDBHAV 2K27 WhatsApp Group — shown once the payment details are
-          entered (directly after the payment section) */}
-      <div
-        className="relative overflow-hidden rounded-2xl border border-emerald-400/25 bg-[linear-gradient(150deg,rgba(6,32,22,0.85)_0%,rgba(2,12,8,0.9)_100%)] p-5 sm:p-6"
-        data-testid="whatsapp-card"
-      >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-emerald-300/70 to-transparent"
-        />
-        <div className="relative flex items-start gap-3">
-          <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-400/35 bg-emerald-500/10 text-emerald-300 shadow-[0_0_20px_-6px_rgba(52,211,153,0.9)]"
-            aria-hidden="true"
-          >
-            <MessageCircle className="h-6 w-6" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="font-display text-base font-bold tracking-[0.04em] text-sage-bright uppercase sm:text-lg">
-              Join UDBHAV 2K27 WhatsApp Group
-            </h3>
-            <p className="mt-1 text-xs leading-relaxed text-sage-muted">
-              After your payment is verified, join the official group for event
-              updates and announcements.
-            </p>
-          </div>
-        </div>
-        {whatsappUrl ? (
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            data-testid="whatsapp-join-payment"
-            className="cta-energy relative mt-4 inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-3 text-sm font-bold tracking-[0.06em] text-emerald-950 uppercase shadow-[0_0_28px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_36px_-4px_rgba(52,211,153,1)] active:scale-[0.98]"
-          >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
-            Join UDBHAV 2K27 WhatsApp Group
-          </a>
-        ) : (
-          <div className="relative mt-4 rounded-full border border-emerald-400/20 bg-emerald-950/30 px-6 py-3 text-center text-xs text-sage-dim">
-            WhatsApp group link will be shared by the organisers.
-          </div>
-        )}
-      </div>
-
-      <p className="rounded-xl border border-emerald-400/15 bg-emerald-950/25 px-4 py-3 text-xs leading-relaxed text-sage-muted">
-        Uploading a screenshot does not confirm your registration. Your payment
-        is reviewed by the organisers and your registration is confirmed only
-        after payment approval.
-      </p>
+      <WhatsAppGroups paymentNotice />
     </div>
   );
 }
@@ -1813,9 +1808,6 @@ function StepReview({
   onSubmit,
   onEdit,
   onRefreshStatus,
-  whatsappUrl,
-  onCopyTeamId,
-  copiedTeamId,
 }: {
   state: WizardState;
   fee: number;
@@ -1826,9 +1818,6 @@ function StepReview({
   onSubmit: () => void;
   onEdit: (step: number) => void;
   onRefreshStatus: () => void;
-  whatsappUrl: string | null;
-  onCopyTeamId: (value: string) => void;
-  copiedTeamId: boolean;
 }) {
   const domain = findDomain(state.domainId);
   const ps = findProblemStatement(state.problemStatementId);
@@ -1837,34 +1826,34 @@ function StepReview({
   const statusStyle = PAYMENT_STATUS_STYLES[paymentStatus];
   const StatusIcon = statusStyle.icon;
   const isApproved = isSubmitted && paymentStatus === "approved";
-  // Both let the team send the payment details again on the payment page.
-  const isRejected =
-    isSubmitted &&
-    (paymentStatus === "rejected" || paymentStatus === "correction_requested");
-  const isAwaitingReview = isSubmitted && !isApproved && !isRejected;
+  const needsCorrection =
+    isSubmitted && paymentStatus === "correction_requested";
+  // Final: decided by an admin. Everything else can be corrected.
+  const isRejected = isSubmitted && paymentStatus === "rejected";
   // After a reload only the team itself is known here, not the whole form.
   const hasDetails = state.transactionId !== "";
 
   return (
     <div className="space-y-6">
-      <StepHeading
-        title="Final Review"
-        subtitle={
-          isSubmitted
-            ? "Your registration has been submitted. Payment status updates automatically."
-            : "Check your details before confirming your registration."
-        }
-      />
+      {isSubmitted ? null : (
+        <StepHeading
+          title="Final Review"
+          subtitle="Check your details before confirming your registration."
+        />
+      )}
 
       {/* Submitted banner with live payment status */}
       {submitted ? (
         <div
-          className={`relative overflow-hidden rounded-2xl border p-5 ${
+          id="submitted"
+          className={`relative scroll-mt-28 overflow-hidden rounded-2xl border p-5 ${
             isApproved
               ? "border-emerald-300/60 bg-emerald-400/12"
               : isRejected
                 ? "border-rose-400/45 bg-rose-500/10"
-                : "border-emerald-400/40 bg-emerald-500/10"
+                : needsCorrection
+                  ? "border-amber-400/50 bg-amber-500/10"
+                  : "border-emerald-400/40 bg-emerald-500/10"
           }`}
           aria-live="polite"
         >
@@ -1872,14 +1861,22 @@ function StepReview({
             <div className="flex items-center gap-2 text-sage-bright">
               {isApproved ? (
                 <BadgeCheck
-                  className="h-6 w-6 text-emerald-200"
+                  className="h-6 w-6 text-emerald-200 shrink-0"
                   aria-hidden="true"
                 />
               ) : isRejected ? (
-                <XCircle className="h-6 w-6 text-rose-200" aria-hidden="true" />
+                <XCircle
+                  className="h-6 w-6 text-rose-200 shrink-0"
+                  aria-hidden="true"
+                />
+              ) : needsCorrection ? (
+                <TriangleAlert
+                  className="h-6 w-6 text-amber-200 shrink-0"
+                  aria-hidden="true"
+                />
               ) : (
                 <ShieldCheck
-                  className="h-6 w-6 text-emerald-200"
+                  className="h-6 w-6 text-emerald-200 shrink-0"
                   aria-hidden="true"
                 />
               )}
@@ -1887,8 +1884,10 @@ function StepReview({
                 {isApproved
                   ? "Payment Approved — Registration Confirmed"
                   : isRejected
-                    ? `Payment ${PAYMENT_STATUS_LABELS[paymentStatus]}`
-                    : "Registration Submitted"}
+                    ? "Payment Not Approved"
+                    : needsCorrection
+                      ? "Corrections Required – Action Needed"
+                      : "Registration submitted successfully!"}
               </p>
             </div>
             <span
@@ -1900,64 +1899,56 @@ function StepReview({
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <p className="font-mono text-lg font-bold tracking-wide text-emerald-100">
-              Team ID: {submitted.teamId}
-            </p>
-            <button
-              type="button"
-              onClick={() => onCopyTeamId(submitted.teamId)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
-            >
-              {copiedTeamId ? (
-                <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copy
-                </>
-              )}
-            </button>
+          <div className="mt-4">
+            <TeamIdCard teamId={submitted.teamId} teamName={state.teamName}>
+              Save it for future use.
+            </TeamIdCard>
           </div>
 
           {isApproved ? (
-            <p className="mt-2 text-sm leading-relaxed text-sage-muted">
-              Your payment has been verified and your team is confirmed for
-              UDBHAV 2K27.
+            <p className="mt-2 text-sm text-sage-muted">
+              Your team is confirmed.
             </p>
           ) : isRejected ? (
-            <p className="mt-2 text-sm leading-relaxed text-rose-200/90">
+            <p className="mt-3 text-sm leading-relaxed text-rose-200/90">
               {submitted.rejectionReason
-                ? `Reason: ${submitted.rejectionReason}. `
-                : ""}
-              <a
-                href={ROUTES.ROUND_2}
-                className="font-semibold text-white underline underline-offset-4"
-              >
-                Submit your payment details again
-              </a>{" "}
-              with your Team ID and leader email.
+                ? `Reason: ${submitted.rejectionReason}`
+                : "Your payment was not approved."}
             </p>
+          ) : needsCorrection ? (
+            <CorrectionNotice
+              teamId={submitted.teamId}
+              reason={submitted.rejectionReason}
+              phones={submitted.correctionPhones}
+            />
           ) : (
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              <p className="text-sm leading-relaxed text-sage-muted">
-                Payment is awaiting verification by the organisers. Your
-                registration is confirmed only after payment approval.
-              </p>
-              <button
-                type="button"
-                onClick={onRefreshStatus}
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                Refresh status
-              </button>
+            <div className="mt-3">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Link
+                  to={ROUTES.PAYMENT_STATUS}
+                  className="cta-energy relative inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-5 py-2.5 text-sm font-bold text-emerald-950"
+                >
+                  Know Your Status
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={onRefreshStatus}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Refresh status
+                </button>
+              </div>
             </div>
           )}
         </div>
+      ) : null}
+
+      {!isSubmitted && teamId ? (
+        <TeamIdCard teamId={teamId} teamName={state.teamName}>
+          Save it for future use. It will not change.
+        </TeamIdCard>
       ) : null}
 
       {/* Team summary */}
@@ -2073,42 +2064,12 @@ function StepReview({
               "Confirm & Submit Registration"
             )}
           </button>
-          <p className="text-center text-xs text-sage-dim">
-            Payment will be verified by the organisers. Your registration is
-            confirmed only after payment approval.
-          </p>
         </>
       ) : (
         <div className="space-y-4">
-          {isApproved ? (
-            <>
-              <p className="rounded-2xl border border-emerald-400/25 bg-emerald-950/25 p-5 text-sm leading-relaxed text-sage-muted">
-                Your payment is approved. Join the official UDBHAV 2K27 WhatsApp
-                group for event updates, schedules and announcements.
-              </p>
-              {whatsappUrl ? (
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  data-testid="whatsapp-join"
-                  className="cta-energy inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-3.5 text-sm font-bold tracking-[0.06em] text-emerald-950 uppercase shadow-[0_0_28px_-6px_rgba(16,185,129,0.9)] transition-all duration-200 hover:shadow-[0_0_36px_-4px_rgba(52,211,153,1)] active:scale-[0.98]"
-                >
-                  <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                  Join UDBHAV 2K27 WhatsApp Group
-                </a>
-              ) : (
-                <div className="rounded-2xl border border-emerald-400/25 bg-emerald-950/30 px-6 py-4 text-center text-sm text-sage-muted">
-                  The WhatsApp group invitation link will be shared by the
-                  organisers shortly.
-                </div>
-              )}
-            </>
-          ) : isRejected ? (
+          {needsCorrection ? null : isRejected ? (
             <p className="rounded-2xl border border-rose-400/25 bg-rose-500/8 p-5 text-sm leading-relaxed text-sage-muted">
-              Your payment was not approved. The WhatsApp group invite is only
-              shared after payment approval. Please contact the UDBHAV 2K27 team
-              at{" "}
+              For help, write to{" "}
               <a
                 href={`mailto:${siteConfig.contact.email}`}
                 className="font-medium text-emerald-300 underline-offset-4 hover:underline"
@@ -2118,23 +2079,7 @@ function StepReview({
               .
             </p>
           ) : (
-            <div className="space-y-3">
-              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-950/25 p-5 text-sm leading-relaxed text-sage-muted">
-                Keep your{" "}
-                <span className="font-semibold text-sage-bright">Team ID</span>{" "}
-                safe — you will need it for all correspondence with the UDBHAV
-                2K27 team. The WhatsApp group invitation unlocks once your
-                payment is approved.
-              </div>
-              {isAwaitingReview ? (
-                <div className="flex items-center justify-center gap-2 rounded-full border border-emerald-400/20 bg-emerald-950/30 px-6 py-3 text-xs text-sage-dim">
-                  <Hourglass className="h-4 w-4" aria-hidden="true" />
-                  Payment is{" "}
-                  {PAYMENT_STATUS_LABELS[paymentStatus].toLowerCase()} — not yet
-                  approved.
-                </div>
-              ) : null}
-            </div>
+            <WhatsAppGroups />
           )}
 
           {isSubmitted ? (

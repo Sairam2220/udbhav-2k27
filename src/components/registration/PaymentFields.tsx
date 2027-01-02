@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { Upload, X } from "lucide-react";
 import { FieldShell } from "@/components/registration/FormField";
 import {
@@ -6,6 +6,7 @@ import {
   MAX_SCREENSHOT_BYTES,
   getPaymentQrSrc,
 } from "@/lib/registration/data";
+import { getUpiPayee, qrPath, upiLink } from "@/lib/registration/upi";
 
 /** Payment fields shared by the Round 1 wizard and the Round 2 page. */
 
@@ -17,17 +18,67 @@ export function checkScreenshot(file: File): string | null {
   return null;
 }
 
-export function PaymentQr() {
-  const src = getPaymentQrSrc();
+/**
+ * The payment QR code. It is made for this team: scanning it opens the UPI app
+ * with the amount and the Team ID filled in. Each round has its own code. The
+ * organisers' own picture, without an amount, can stand in for Round 1 only.
+ */
+export function PaymentQr(props: {
+  round: 1 | 2;
+  amount: number;
+  reference: string;
+  /** The Round 2 account. Round 1 has its own in the build settings. */
+  payee?: { id: string; name: string } | null;
+}) {
+  return (
+    <figure className="flex w-60 shrink-0 flex-col items-center gap-2">
+      <figcaption className="text-center text-base font-semibold text-emerald-100">
+        {`Round ${props.round} Payment QR`}
+      </figcaption>
+      <QrPicture {...props} />
+    </figure>
+  );
+}
+
+function QrPicture({
+  round,
+  amount,
+  reference,
+  payee: round2Payee = null,
+}: {
+  round: 1 | 2;
+  amount: number;
+  reference: string;
+  /** The Round 2 account. Round 1 has its own in the build settings. */
+  payee?: { id: string; name: string } | null;
+}) {
+  const payee = round === 1 ? getUpiPayee() : round2Payee;
+  // The bank statement shows which round a payment belongs to.
+  const note = round === 1 ? reference : `${reference} Round 2`;
+  const link = payee && upiLink(payee, amount, note);
+  const qr = useMemo(() => (link ? qrPath(link) : null), [link]);
+  const src = round === 1 ? getPaymentQrSrc() : null;
+  const frame =
+    "h-60 w-60 shrink-0 rounded-2xl bg-white shadow-[0_0_28px_-8px_rgba(52,211,153,0.8)]";
+  const label = `UDBHAV 2K27 Round ${round} payment QR code for ₹${amount}`;
+  if (qr)
+    return (
+      <svg
+        role="img"
+        aria-label={label}
+        data-testid="payment-qr"
+        viewBox={`0 0 ${qr.size} ${qr.size}`}
+        shapeRendering="crispEdges"
+        className={frame}
+      >
+        <path d={qr.path} fill="#000" />
+      </svg>
+    );
   return src ? (
-    <img
-      src={src}
-      alt="UDBHAV 2K27 payment QR code"
-      className="h-36 w-36 shrink-0 rounded-xl border border-emerald-400/30 bg-white object-contain p-1.5 shadow-[0_0_28px_-8px_rgba(52,211,153,0.8)] sm:h-40 sm:w-40"
-    />
+    <img src={src} alt={label} className={`${frame} object-contain p-2`} />
   ) : (
-    <div className="flex h-36 w-36 shrink-0 items-center justify-center rounded-xl border border-dashed border-emerald-400/30 bg-[#052419]/60 p-2 text-center text-xs leading-snug text-sage-muted sm:h-40 sm:w-40">
-      QR code will be configured by the organisers
+    <div className="flex h-60 w-60 shrink-0 items-center justify-center rounded-2xl border border-dashed border-emerald-400/30 bg-[#052419]/60 p-4 text-center text-sm leading-snug text-sage-muted">
+      {`Round ${round} QR code will be configured by the organisers`}
     </div>
   );
 }
@@ -35,20 +86,23 @@ export function PaymentQr() {
 export function ScreenshotField({
   file,
   error,
+  label = "Payment Screenshot",
+  required = true,
   onFile,
 }: {
   file: File | null;
   error?: string;
+  label?: string;
+  required?: boolean;
   onFile: (file: File | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <FieldShell
-      label="Payment Screenshot"
+      label={label}
       htmlFor="payment-screenshot"
       error={error}
-      hint="PNG, JPEG or WebP — max 5 MB. Screenshot is stored privately."
-      required
+      required={required}
     >
       <input
         ref={inputRef}

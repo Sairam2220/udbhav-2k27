@@ -37,8 +37,9 @@ let k = (Date.now() + 5e7) % 1e8;
   );
   const V = await login(ve),
     L2 = await login(o2);
+  let made = 0;
   const mk = async (d, ps, ok = true) => {
-    const b = reg({ d, ps, name: d + " team " + k });
+    const b = reg({ d, ps, name: `${d} team ${k} ${++made}` });
     const x = await fn("submit-registration", b);
     const t = (
       await q("select id,team_id,team_name from teams where team_id=$1", [

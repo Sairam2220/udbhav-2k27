@@ -40,7 +40,7 @@ const U = "http://localhost:5174";
     a = await open(),
     v = await open();
   try {
-    await v.goto(U + "/");
+    await v.goto(U + "/home");
     await v.waitForTimeout(1500);
     ok(
       "home: board hidden by default",
@@ -148,7 +148,7 @@ const U = "http://localhost:5174";
     await a.getByText("is now on the Home Page").first().waitFor();
     await a.waitForTimeout(600);
     await shot(a, "b-admin");
-    await v.goto(U + "/");
+    await v.goto(U + "/home");
     const link = v.getByRole("link", { name: "Hackathon Task Board" });
     await link.waitFor();
     await link.scrollIntoViewIfNeeded();
@@ -258,7 +258,7 @@ const U = "http://localhost:5174";
       );
       ok("public layout " + w, o <= 0, o);
       await shot(p, "b-m" + w);
-      await p.goto(U + "/");
+      await p.goto(U + "/home");
       await p.getByRole("link", { name: "Hackathon Task Board" }).waitFor();
       ok(
         "home layout " + w,
@@ -300,7 +300,7 @@ const U = "http://localhost:5174";
       "open public page closes by itself",
       !(await body(v)).includes("Threat dashboard"),
     );
-    await v.goto(U + "/");
+    await v.goto(U + "/home");
     await v.waitForTimeout(1500);
     ok(
       "home button gone",

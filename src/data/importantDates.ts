@@ -1,3 +1,5 @@
+import { SHOW_ROUND_2 } from "@/config/site";
+
 export interface ImportantDate {
   event: string;
   date: string;
@@ -25,13 +27,17 @@ export const IMPORTANT_DATES: readonly ImportantDate[] = [
     event: "Round 1 – PPT Evaluation & Shortlisting",
     date: "After 10 February 2027",
     description:
-      "Submitted presentations will be evaluated based on innovation, feasibility and problem-solving approach. Shortlisted teams will qualify for Round 2.",
+      "Submitted presentations will be evaluated based on innovation, feasibility and problem-solving approach.",
   },
-  {
-    event: "Round 2 – Prototype Development & Final Showcase",
-    date: "19–20 February 2027",
-    description:
-      "Shortlisted teams will develop their prototypes and present their solutions to the evaluation panel.",
-    highlight: true,
-  },
+  ...(SHOW_ROUND_2
+    ? [
+        {
+          event: "Round 2 – Prototype Development & Final Showcase",
+          date: "19–20 February 2027",
+          description:
+            "Shortlisted teams will develop their prototypes and present their solutions to the evaluation panel.",
+          highlight: true,
+        },
+      ]
+    : []),
 ];

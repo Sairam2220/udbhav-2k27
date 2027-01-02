@@ -7,8 +7,9 @@
 // in one database transaction (decide_payment), which repeats every rule,
 // locks the payment and writes the audit entry.
 //
-// A decision never sends an email. The reviewer previews the email and sends
-// it with a separate action.
+// "Approve" and "request_correction" email the team at once. When that fails the
+// decision stays, and the reviewer sends the email again with send_email. The
+// email about a rejection is always previewed and sent by hand.
 //
 // Actions (POST JSON):
 //   { action: "me" }
@@ -18,13 +19,15 @@
 //   { action: "details" | "screenshot_url" | "email_preview", paymentId }
 //   { action: "add_note", paymentId, note }
 //   { action: "approve", paymentId, receiptConfirmed: true, receivedAmount, receivedOn }
-//   { action: "reject" | "request_correction", paymentId, reason, reasonCode }
+//   { action: "request_correction", paymentId, reason, reasonCode }
 //   { action: "send_email", paymentId, emailType, recipient, resend }
 // Admin only:
+//   { action: "reject", paymentId, reason, reasonCode }   final for the team
 //   { action: "reopen", paymentId, overrideReason }
 //   any decision with overrideReason        replaces the existing decision
 
 import {
+  authFailure,
   errorResponse,
   forbidden,
   handleOptions,
@@ -41,6 +44,7 @@ import {
   EMAIL_LOG_COLUMNS,
   emailState,
   PAYMENT_EMAIL_TYPES,
+  sendDecisionEmail,
   sendPaymentEmail,
   type PaymentEmailLog,
 } from "../_shared/paymentEmails.ts";
@@ -102,6 +106,7 @@ const DECISION_ERRORS: [string, string, number][] = [
     409,
   ],
   ["REVIEWER_REQUIRED", "Payment Verifier access required.", 403],
+  ["REJECT_ADMIN_ONLY", "Only an admin can reject a payment.", 403],
   ["ADMIN_REQUIRED", "Only an admin can change a decision.", 403],
   ["OVERRIDE_REASON_REQUIRED", "Write why the decision changes.", 422],
   ["SAME_DECISION", "The payment already has this decision.", 409],
@@ -118,9 +123,9 @@ async function handle(req: Request): Promise<Response> {
   let caller: Awaited<ReturnType<typeof requirePaymentReviewer>>;
   try {
     caller = await requirePaymentReviewer(req, admin);
-  } catch {
-    // A backend failure must not look like "no access".
-    return errorResponse("Could not verify your access.", 500);
+  } catch (err) {
+    // Neither may look like "no access".
+    return authFailure("admin-payment", err, "Could not verify your access.");
   }
   if (!caller) return forbidden("Payment Verifier access required.");
   const actor: Actor = {
@@ -213,7 +218,7 @@ async function handle(req: Request): Promise<Response> {
   const { data: payment, error: payError } = await admin
     .from("payments")
     .select(
-      "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, submitted_at, verification_started_at, verification_started_email, reviewed_by_email, reviewed_by_role, received_amount, received_on, receipt_confirmed_at, created_at",
+      "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, submitted_at, verification_started_at, verification_started_email, reviewed_by_email, reviewed_by_role, received_amount, received_on, receipt_confirmed_at, resubmitted_at, created_at",
     )
     .eq("id", paymentId)
     .maybeSingle();
@@ -353,7 +358,7 @@ async function handle(req: Request): Promise<Response> {
   }
 
   if (action === "email_preview") {
-    const built = await buildPaymentEmail(admin, payment.id);
+    const built = await buildPaymentEmail(admin, payment.id, true);
     if (!built?.email)
       return errorResponse("Decide the payment before sending an email.", 409);
     const { type, recipient, recipientName, subject, html } = built.email;
@@ -400,6 +405,10 @@ async function handle(req: Request): Promise<Response> {
 
   const decision = DECISIONS[action];
   if (!decision) return errorResponse("Unknown action.", 400);
+  if (decision === "rejected" && caller.role !== "admin")
+    return forbidden(
+      "Only an admin can reject a payment. Request a correction instead.",
+    );
 
   const reason = s(body.reason).slice(0, 500);
   const reasonCode = s(body.reasonCode);
@@ -445,6 +454,11 @@ async function handle(req: Request): Promise<Response> {
     ok: true,
     paymentStatus: decided[0].payment_status,
     registrationStatus: decided[0].registration_status,
+    /** Null: this decision sends no email by itself. */
+    email:
+      decision === "rejected"
+        ? null
+        : await sendDecisionEmail(admin, actor, payment.id),
   });
 }
 

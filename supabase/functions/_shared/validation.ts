@@ -107,8 +107,8 @@ export const REGISTRATION_DOMAIN_IDS: readonly string[] = [
 
 /** Round 1 (online PPT submission): per registered member, in INR. */
 export const FEE_PER_MEMBER = 50;
-/** Round 2 (prototype & showcase): fixed amount per team, in INR. */
-export const ROUND_2_TEAM_FEE = 800;
+/** Round 2 (prototype & showcase): per registered member, in INR. */
+export const ROUND_2_FEE_PER_MEMBER = 800;
 
 /** Registration closes 10 February 2027, 11:59 PM IST. */
 export const REGISTRATION_DEADLINE = "2027-02-10T23:59:59+05:30";
@@ -263,7 +263,7 @@ export function validateRegistration(input: unknown): ValidationResult {
         errors.push(
           isFirstYearLeader
             ? `AVENGER-${i}: 1st Year team requires every Avenger to be in 1st Year.`
-            : `AVENGER-${i}: Avengers must be in 2nd, 3rd or 4th Year (team leader is in ${leaderYearOfStudy}).`,
+            : `AVENGER-${i}: Avengers must be in 2nd, 3rd or 4th Year (the Team Captain is in ${leaderYearOfStudy}).`,
         );
       }
       if (!(BRANCH_OPTIONS as readonly string[]).includes(branch)) {
@@ -336,7 +336,7 @@ export function validateRegistration(input: unknown): ValidationResult {
       return !Number.isInteger(n) || n < 1 || n > teamSize;
     });
     if (extras.length > 0) {
-      errors.push("members: contains Avengers beyond the selected team size.");
+      errors.push("There are more Avengers than the selected team size.");
     }
   }
 

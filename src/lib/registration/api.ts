@@ -42,6 +42,10 @@ export interface PaymentLookup {
 /** How a team is found: its Team ID, or a payment's transaction ID (UTR). */
 export type TeamKey = { teamId: string } | { transactionId: string };
 
+/** What opens one team's payment: its email's private link, or key and email. */
+export type TeamAccess =
+  (TeamKey & { email: string }) | { correctionToken: string };
+
 export interface RegistrationLookup {
   team: {
     teamId: string;
@@ -50,12 +54,16 @@ export interface RegistrationLookup {
     registrationStatus: string;
     /** Set by the organisers after the Round 1 evaluation. */
     shortlisted: boolean;
-    /** Round 1 is verified and evaluated, and the team is selected. */
+    /** An admin opened Round 2 payments and this team is selected for them. */
     round2Open: boolean;
   };
   /** Round 1 payment. */
   payment: PaymentLookup | null;
   round2Payment: PaymentLookup | null;
+  /** The UPI account for Round 2, only for a team that can pay it now. */
+  round2Payee: { id: string; name: string } | null;
+  /** Empty unless a payment needs a correction. */
+  correctionPhones?: string[];
 }
 
 /** Convert a File to a base64 string (without the data: prefix). */
@@ -152,31 +160,54 @@ export function generateTeamId(
   });
 }
 
+/**
+ * Whether the team name or one of the students is already registered, asked
+ * before the team pays. The server checks again when the team is saved.
+ */
+export function checkRegistration(
+  teamName: string,
+  members: readonly MemberInput[],
+) {
+  return callFunction<{
+    teamNameTaken: boolean;
+    members: { memberNumber: number; field: "registrationNumber" | "email" }[];
+  }>("submit-registration", {
+    action: "check",
+    teamName,
+    members: members.map((m) => ({
+      memberNumber: m.memberNumber,
+      registrationNumber: m.registrationNumber,
+      email: m.email,
+      collegeType: m.collegeType,
+      collegeName: m.collegeName,
+    })),
+  });
+}
+
 export function submitRegistration(args: SubmitRegistrationArgs) {
   return callFunction<SubmitRegistrationResult>("submit-registration", args);
 }
 
-export function getRegistration(key: TeamKey, email: string) {
-  return callFunction<RegistrationLookup>("get-registration", {
-    ...key,
-    email,
-  });
+export function getRegistration(access: TeamAccess) {
+  return callFunction<RegistrationLookup>("get-registration", access);
 }
 
 /**
  * Submit a shortlisted team's Round 2 payment, or replace a payment of either
- * round that was rejected or needs correction. The server sets the amount.
+ * round that needs a correction. The server sets the amount. Without a screenshot a
+ * correction keeps the one that was sent before.
  */
-export function submitRound2Payment(args: {
-  round: 1 | 2;
-  teamId: string;
-  email: string;
-  payment: {
-    transactionId: string;
-    screenshotBase64: string;
-    screenshotMime: string;
-  };
-}) {
+export function submitRound2Payment(
+  args: { round: 1 | 2 } & (
+    { teamId: string; email: string } | { correctionToken: string }
+  ) & {
+      payment: {
+        transactionId: string;
+        screenshotBase64?: string;
+        screenshotMime?: string;
+      };
+    },
+) {
   return callFunction<{ paymentStatus: string; amount: number }>(
     "submit-round2-payment",
     args,

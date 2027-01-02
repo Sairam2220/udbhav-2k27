@@ -35,21 +35,20 @@ const OPTIONS: {
     id: "sample_ppt",
     label: "Sample PPT",
     description:
-      "Show the Sample PPT button below Register Now whenever an approved PPT is published and within its date range.",
+      "Show the Sample PPT button below Know Your Payment Status whenever an approved PPT is published and within its date range.",
     icon: FileText,
   },
   {
     id: "tasks",
     label: "Tasks",
     description:
-      "Show the Tasks button below Register Now whenever approved tasks are active within their date range.",
+      "Show the Tasks button below Know Your Payment Status whenever approved tasks are active within their date range.",
     icon: CheckCircle2,
   },
   {
     id: "none",
     label: "Disable Feature Slot",
-    description:
-      "Hide the additional homepage button completely. Only Register Now remains.",
+    description: "Hide this additional homepage button.",
     icon: XCircle,
   },
 ];
@@ -102,7 +101,7 @@ export function HomepageFeatureSection() {
 
   const resolvedLabel =
     !config || config.resolved === "none"
-      ? "No button (Register Now only)"
+      ? "No button"
       : config.resolved === "sample_ppt"
         ? "Sample PPT"
         : "Tasks";
@@ -136,8 +135,8 @@ export function HomepageFeatureSection() {
       {error ? <Alert tone="error">{error}</Alert> : null}
 
       <AdminCard
-        title="Left Edge Tab"
-        subtitle="The tab below Register Now on the left edge of large screens. Sample PPT also needs its switch above to be on."
+        title="Additional Button"
+        subtitle="One more button, below the others: on the left edge of large screens, in the menu of smaller ones. Sample PPT also needs its switch above to be on."
         actions={
           <button
             type="button"
@@ -276,6 +275,9 @@ export function HomepageFeatureSection() {
                 <span className="inline-flex items-center gap-1.5 rounded-r-full border border-l-0 border-emerald-300/50 bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 py-2.5 pr-5 pl-4 text-[12px] font-bold tracking-[0.1em] text-emerald-950 uppercase">
                   Register Now
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span className="inline-flex items-center rounded-r-full border border-l-0 border-emerald-300/40 bg-slate-900 py-2.5 pr-5 pl-4 text-[12px] font-bold tracking-[0.1em] text-emerald-200 uppercase">
+                  Know Your Payment Status
                 </span>
                 {choice !== "none" ? (
                   <span className="inline-flex items-center gap-1.5 rounded-r-full border border-l-0 border-emerald-300/40 bg-slate-900 py-2.5 pr-5 pl-4 text-[12px] font-bold tracking-[0.1em] text-emerald-200 uppercase">

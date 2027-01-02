@@ -134,7 +134,7 @@ export function memberHeading(
 ): string {
   const base = MEMBER_LABELS[memberNumber - 1] ?? `AVENGER-${memberNumber}`;
   if (memberNumber === 1 && leaderName && leaderName.trim() !== "") {
-    // Format: AVENGER-1 (Team Leader Name) — with the leader's actual name.
+    // Format: AVENGER-1 (Team Captain Name) — with the captain's actual name.
     return `${base} (${leaderName.trim()})`;
   }
   return base;
@@ -144,15 +144,13 @@ export function memberHeading(
 /* Configurable payment / contact placeholders (filled via env later)  */
 /* ------------------------------------------------------------------ */
 
-const env = import.meta.env as Record<string, string | undefined>;
-
 /**
  * Round 1 (online PPT submission) fee per team member in INR. The total is
  * always team size × ₹50 (4 → ₹200, 5 → ₹250, 6 → ₹300).
  */
 export const FEE_PER_MEMBER = 50;
-/** Round 2 (prototype & showcase) fee per team in INR, whatever its size. */
-export const ROUND_2_TEAM_FEE = 800;
+/** Round 2 (prototype & showcase) fee per team member in INR. */
+export const ROUND_2_FEE_PER_MEMBER = 800;
 
 export function getTeamFee(teamSize: number): number {
   return teamSize * FEE_PER_MEMBER;
@@ -163,21 +161,39 @@ export function formatInr(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
-/** Configurable payment QR image path (placed in /public/images). */
+/** The organisers' picture of the Round 1 QR code, in /public/images. */
 export function getPaymentQrSrc(): string | null {
-  const raw = env["VITE_PAYMENT_QR_IMAGE"];
+  const raw = import.meta.env.VITE_PAYMENT_QR_IMAGE as string | undefined;
   return raw && raw.trim() !== "" ? raw : null;
 }
 
-/** Configurable WhatsApp group URL. Empty until organisers supply it. */
-export function getWhatsAppGroupUrl(): string | null {
-  const raw = env["VITE_WHATSAPP_GROUP_URL"];
-  return raw && raw.trim() !== "" ? raw : null;
+export const WHATSAPP_GROUPS = [
+  {
+    id: "captains",
+    title: "Avengers Command Center",
+    audience: "For Team Captains",
+  },
+  { id: "avengers", title: "Avengers Assemble", audience: "For all Avengers" },
+] as const;
+export type WhatsAppUrls = Record<"captains" | "avengers", string | null>;
+
+/** The links of the build settings, used until an admin saves them. */
+export function defaultWhatsAppUrls(): WhatsAppUrls {
+  const link = (raw: string | undefined) =>
+    raw?.trim().startsWith("https://chat.whatsapp.com/") ? raw.trim() : null;
+  return {
+    captains: link(
+      import.meta.env.VITE_WHATSAPP_LEADERS_URL as string | undefined,
+    ),
+    avengers: link(
+      import.meta.env.VITE_WHATSAPP_MEMBERS_URL as string | undefined,
+    ),
+  };
 }
 
 /** Configurable payment instructions shown on the Payment step. */
 export function getPaymentInstructions(): string | null {
-  const raw = env["VITE_PAYMENT_INSTRUCTIONS"];
+  const raw = import.meta.env.VITE_PAYMENT_INSTRUCTIONS as string | undefined;
   return raw && raw.trim() !== "" ? raw : null;
 }
 
@@ -237,9 +253,6 @@ export function isValidMobile(value: string): boolean {
 export function isValidRegistrationNumber(value: string): boolean {
   return REGNO_RE.test(value.trim());
 }
-
-export const TRANSACTION_ID_HINT =
-  "UPI: the 12-digit UTR or UPI reference number. NEFT or RTGS: the UTR from your bank.";
 
 export function isValidTransactionId(value: string): boolean {
   const reference = normalizeTransactionId(value);

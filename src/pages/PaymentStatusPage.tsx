@@ -1,6 +1,5 @@
 import { KnowYourStatus } from "@/components/sections/KnowYourStatus";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
-import { siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
 
 /** Know Your Payment Status. Always open: it depends on no admin setting. */
@@ -17,21 +16,11 @@ export function PaymentStatusPage() {
         Know Your Payment Status
       </h1>
       <p className="mt-3 max-w-2xl text-base leading-relaxed text-sage-bright/90">
-        Enter your Team ID to see your Round 1 payment status.
+        Enter your Team ID to see your payment status.
       </p>
       <div className="register-glass mt-7 rounded-3xl p-5 sm:p-8">
         <KnowYourStatus />
       </div>
-      <p className="mt-6 text-sm text-sage-bright/90">
-        Need help? Write to{" "}
-        <a
-          href={`mailto:${siteConfig.contact.email}`}
-          className="font-medium text-emerald-300 underline underline-offset-4"
-        >
-          {siteConfig.contact.email}
-        </a>
-        .
-      </p>
     </div>
   );
 }

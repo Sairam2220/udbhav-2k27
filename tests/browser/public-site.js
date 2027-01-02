@@ -39,7 +39,7 @@ const ok = (n, c, x) => {
     ]) {
       await pg.setViewportSize({ width: w, height: h });
       for (const p of [
-        "/",
+        "/home",
         "/domains",
         "/domains/web",
         "/first-year",
@@ -59,7 +59,7 @@ const ok = (n, c, x) => {
         ]);
         if (o[0] > o[1]) ok("no overflow " + p + " " + w, false, o);
       }
-      await pg.goto(U + "/");
+      await pg.goto(U + "/home");
       await pg.locator("h1").waitFor();
       const g = await pg.evaluate(() => {
         const p = document
@@ -97,7 +97,7 @@ const ok = (n, c, x) => {
       ok("reload opens at top " + w, (await pg.evaluate(() => scrollY)) === 0);
     }
     await pg.setViewportSize({ width: 1280, height: 900 });
-    await pg.goto(U + "/");
+    await pg.goto(U + "/home");
     const order = await pg.evaluate(() =>
       [...document.querySelectorAll("main section")].map((s) => s.id),
     );
@@ -112,7 +112,7 @@ const ok = (n, c, x) => {
     );
     {
       // One wheel notch moves a whole screen; below it the page scrolls freely.
-      await pg.goto(U + "/");
+      await pg.goto(U + "/home");
       await pg.locator("#hero-domains").waitFor();
       await pg.waitForTimeout(500);
       const at = () =>
@@ -149,7 +149,7 @@ const ok = (n, c, x) => {
       ["Web", "web"],
       ["First-Year", "first-year"],
     ]) {
-      await pg.goto(U + "/");
+      await pg.goto(U + "/home");
       await pg
         .locator('.hero-domain-link[aria-label^="' + p + '"]')
         .evaluate((e) => e.click());
@@ -264,9 +264,9 @@ const ok = (n, c, x) => {
     ok("link works again", /important-dates$/.test(pg.url()));
     const T = pg.getByRole("table", { name: "Important Dates" });
     ok(
-      "3 columns, 4 rows",
+      "3 columns, 3 rows",
       (await T.getByRole("columnheader").count()) === 3 &&
-        (await T.getByRole("row").count()) === 5,
+        (await T.getByRole("row").count()) === 4,
     );
     ok(
       "no buttons or links in the section",
@@ -286,12 +286,7 @@ const ok = (n, c, x) => {
       [
         "Round 1 – PPT Evaluation & Shortlisting",
         "After 10 February 2027",
-        "Submitted presentations will be evaluated based on innovation, feasibility and problem-solving approach. Shortlisted teams will qualify for Round 2.",
-      ],
-      [
-        "Round 2 – Prototype Development & Final Showcase",
-        "19–20 February 2027",
-        "Shortlisted teams will develop their prototypes and present their solutions to the evaluation panel.",
+        "Submitted presentations will be evaluated based on innovation, feasibility and problem-solving approach.",
       ],
     ];
     const got = await pg.evaluate(() =>
@@ -307,7 +302,7 @@ const ok = (n, c, x) => {
       (await pg.locator("main table").count()) === 1 &&
         /^Important Dates/.test(await pg.title()),
     );
-    await pg.goto(U + "/");
+    await pg.goto(U + "/home");
     await pg.waitForTimeout(800);
     ok(
       "home has no Important Dates section",
@@ -330,9 +325,9 @@ const ok = (n, c, x) => {
     await pg.locator("footer").screenshot({ path: S + "/shots/foot.png" });
     const ht = await pg.locator("body").innerText();
     ok(
-      "home: fees, deadline, contact",
+      "home: fee, deadline, contact, nothing about Round 2",
       /₹50 per Avenger/.test(ht) &&
-        /₹800 per team/.test(ht) &&
+        !/Round 2|₹800/.test(ht) &&
         /10 February 2027, 11:59 PM IST/.test(ht) &&
         ht.includes("srkreccsibody@gmail.com") &&
         !/srkrcsiofficial|csibodyevents/.test(ht),
@@ -341,9 +336,9 @@ const ok = (n, c, x) => {
     await pg.locator("#teamName").waitFor();
     const rt = await pg.locator("body").innerText();
     ok(
-      "register: deadline, both fees, contact",
+      "register: deadline, Round 1 fee only, contact",
       /10 February 2027, 11:59 PM IST/.test(rt) &&
-        /₹800 per team/.test(rt) &&
+        !/Round 2|₹800/.test(rt) &&
         /₹50/.test(rt) &&
         rt.includes("srkreccsibody@gmail.com"),
       rt.slice(0, 600),

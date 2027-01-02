@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
-import { siteConfig } from "@/config/site";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { ROUTES } from "@/constants/routes";
+import { useLoad } from "@/hooks/useLoad";
+import { publicContentApi } from "@/lib/adminApi";
 import { FormAlert } from "@/components/registration/FormAlert";
 import { TextField } from "@/components/registration/FormField";
 import {
@@ -17,8 +19,7 @@ import {
 import {
   FEE_PER_MEMBER,
   PAYMENT_STATUS_LABELS,
-  ROUND_2_TEAM_FEE,
-  TRANSACTION_ID_HINT,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
   isValidEmail,
   isValidTransactionId,
@@ -30,12 +31,15 @@ const buttonClass =
   "cta-energy inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-3 text-sm font-bold tracking-wide text-emerald-950 uppercase disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto";
 
 /**
- * Round 2 payment for shortlisted teams: find the team by Team ID and leader
- * email, then submit the fixed team fee. The server checks the shortlist and
- * sets the amount. A team that lost its Team ID finds it here with the
- * transaction ID of its payment (?find=utr).
+ * While an admin keeps Round 2 payments open, a selected team pays the Round 2
+ * fee here; the server sets the amount. A team finds itself by Team ID and Team
+ * Captain email, and can also correct a payment that was sent back. Until then
+ * nothing about Round 2 is shown: old links go to the correction page.
  */
 export function Round2Page() {
+  // Nothing about Round 2 payments is shown until an admin opens them.
+  const { data: status, loading } = useLoad(publicContentApi.round2Status);
+  const round2Shown = status?.open === true;
   const [teamId, setTeamId] = useState("");
   const [params, setParams] = useSearchParams();
   const byUtr = params.get("find") === "utr";
@@ -49,12 +53,12 @@ export function Round2Page() {
   const [busy, setBusy] = useState(false);
 
   const load = async (knownId?: string) => {
-    const res = await getRegistration(
-      byUtr && !knownId
+    const res = await getRegistration({
+      ...(byUtr && !knownId
         ? { transactionId: paidUtr }
-        : { teamId: knownId ?? teamId.trim() },
-      email.trim(),
-    );
+        : { teamId: knownId ?? teamId.trim() }),
+      email: email.trim(),
+    });
     if (res.ok) setTeam(res.data);
     else setFailure(res.errors[0] ?? "Could not find this team.");
   };
@@ -66,7 +70,7 @@ export function Round2Page() {
       if (!isValidTransactionId(paidUtr))
         e.paidUtr = "Enter the UTR of your payment.";
     } else if (!teamId.trim()) e.teamId = "Enter your Team ID.";
-    if (!isValidEmail(email)) e.email = "Enter the team leader's email.";
+    if (!isValidEmail(email)) e.email = "Enter the Team Captain's email.";
     setErrors(e);
     setFailure(null);
     if (Object.keys(e).length > 0) return;
@@ -112,34 +116,46 @@ export function Round2Page() {
   };
 
   const needsResend = (status: string | undefined) =>
-    status === "rejected" || status === "correction_requested";
+    status === "correction_requested";
   // A Round 1 payment the organisers sent back is fixed first, on this page.
   const round = needsResend(team?.payment?.paymentStatus) ? 1 : 2;
-  const payment = (round === 1 ? team?.payment : team?.round2Payment) ?? null;
+  const payment =
+    (round === 1 || !round2Shown ? team?.payment : team?.round2Payment) ?? null;
+  const paymentRound = round === 1 || !round2Shown ? 1 : 2;
   const isConfirmed = team?.team.registrationStatus === "confirmed";
   const canPay =
     round === 1 ||
     (team?.team.round2Open && (!payment || needsResend(payment.paymentStatus)));
-  const fee =
-    round === 1 && team
-      ? FEE_PER_MEMBER * team.team.teamSize
-      : ROUND_2_TEAM_FEE;
+  const round2 = round2Shown && !byUtr;
+  const perMember = round === 1 ? FEE_PER_MEMBER : ROUND_2_FEE_PER_MEMBER;
+  const fee = perMember * (team?.team.teamSize ?? 0);
+
+  if (!round2Shown)
+    return loading && !status ? null : (
+      <Navigate
+        to={{
+          pathname: ROUTES.CORRECT_PAYMENT,
+          search: byUtr ? "?find=utr" : "",
+        }}
+        replace
+      />
+    );
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
       <h1 className="font-display text-3xl leading-[1.08] font-bold tracking-[-0.02em] text-white sm:text-5xl">
-        {byUtr ? "Find Your Team" : "Round 2 Payment"}
+        {round2 ? "Round 2 Payment" : "Find Your Team"}
       </h1>
       <p className="mt-3 max-w-2xl text-base leading-relaxed text-sage-bright/90">
-        {byUtr ? (
+        {!round2 ? (
           "See your Team ID and payment status."
         ) : (
           <>
             For teams shortlisted after Round 1. The fee is{" "}
             <strong className="font-semibold text-white">
-              {formatInr(ROUND_2_TEAM_FEE)} per team
+              {formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger
             </strong>
-            , whatever your team size.
+            .
           </>
         )}
       </p>
@@ -160,7 +176,6 @@ export function Round2Page() {
                 value={paidUtr}
                 onChange={setPaidUtr}
                 error={errors.paidUtr}
-                hint={TRANSACTION_ID_HINT}
                 required
               />
             ) : (
@@ -176,7 +191,7 @@ export function Round2Page() {
             )}
             <TextField
               id="round2-email"
-              label="Team Leader Email"
+              label="Team Captain Email"
               type="email"
               value={email}
               onChange={setEmail}
@@ -228,7 +243,7 @@ export function Round2Page() {
                   Your Round 1 payment is not verified yet. Your registration is
                   confirmed after the organisers verify it.
                 </p>
-              ) : !team.team.round2Open && !payment && round === 2 ? (
+              ) : round2Shown && !team.team.round2Open && !payment ? (
                 <p className="mt-5 text-base leading-relaxed text-sage-bright/90">
                   This team is not on the Round 2 shortlist. Teams are
                   shortlisted after the Round 1 PPT evaluation.
@@ -236,8 +251,8 @@ export function Round2Page() {
               ) : null}
               {payment ? (
                 <p className="mt-5 text-base leading-relaxed text-sage-bright">
-                  Round {round} payment of {formatInr(Number(payment.amount))} (
-                  {payment.transactionId}):{" "}
+                  Round {paymentRound} payment of{" "}
+                  {formatInr(Number(payment.amount))} ({payment.transactionId}):{" "}
                   <strong className="font-semibold text-white">
                     {PAYMENT_STATUS_LABELS[
                       payment.paymentStatus as PaymentStatus
@@ -262,7 +277,12 @@ export function Round2Page() {
                 className="mt-6 space-y-5"
               >
                 <div className="flex flex-wrap items-center gap-6">
-                  <PaymentQr />
+                  <PaymentQr
+                    round={round}
+                    amount={fee}
+                    reference={team.team.teamId}
+                    payee={team.round2Payee}
+                  />
                   <p className="text-base text-sage-bright/90">
                     Amount to pay
                     <span
@@ -271,9 +291,7 @@ export function Round2Page() {
                     >
                       {formatInr(fee)}
                     </span>
-                    {round === 1
-                      ? `₹${FEE_PER_MEMBER} × ${team.team.teamSize} Avengers`
-                      : "Fixed fee per team"}
+                    {`₹${perMember} × ${team.team.teamSize} Avengers`}
                   </p>
                 </div>
                 <TextField
@@ -282,7 +300,6 @@ export function Round2Page() {
                   value={transactionId}
                   onChange={setTransactionId}
                   error={errors.transactionId}
-                  hint={TRANSACTION_ID_HINT}
                   placeholder="Enter the UTR of your payment"
                   required
                 />
@@ -299,17 +316,6 @@ export function Round2Page() {
           </>
         )}
       </div>
-
-      <p className="mt-6 text-sm text-sage-bright/90">
-        Need help? Write to{" "}
-        <a
-          href={`mailto:${siteConfig.contact.email}`}
-          className="font-medium text-emerald-300 underline underline-offset-4"
-        >
-          {siteConfig.contact.email}
-        </a>
-        .
-      </p>
     </div>
   );
 }

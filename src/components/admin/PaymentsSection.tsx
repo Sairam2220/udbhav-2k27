@@ -20,7 +20,7 @@ import {
 } from "@/lib/adminApi";
 import {
   FEE_PER_MEMBER,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
 } from "@/lib/registration/data";
 
@@ -108,8 +108,8 @@ export function PaymentsSection({
         [
           "Team ID",
           "Team Name",
-          "Team Leader",
-          "Leader Email",
+          "Team Captain",
+          "Captain Email",
           "Round",
           "Avengers",
           "Expected Amount (INR)",
@@ -189,7 +189,7 @@ export function PaymentsSection({
               id="pay-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Team ID, name, leader, email or transaction ID"
+              placeholder="Team ID, name, Team Captain, email or transaction ID"
               className={adminInputClass}
             />
           </div>
@@ -249,7 +249,7 @@ export function PaymentsSection({
               <thead className="text-xs text-slate-400">
                 <tr>
                   <th className="px-3 py-2 font-medium">Team</th>
-                  <th className="px-3 py-2 font-medium">Leader</th>
+                  <th className="px-3 py-2 font-medium">Team Captain</th>
                   <th className="px-3 py-2 font-medium">Expected</th>
                   <th className="px-3 py-2 font-medium">Submitted</th>
                   <th className="px-3 py-2 font-medium">Evidence</th>
@@ -280,9 +280,7 @@ export function PaymentsSection({
                     <td className="px-3 py-3 whitespace-nowrap text-white tabular-nums">
                       {formatInr(p.expected_amount)}
                       <p className="text-xs text-slate-400">
-                        {p.round === 2
-                          ? `₹${ROUND_2_TEAM_FEE} per team, ${p.member_count} Avengers`
-                          : `₹${FEE_PER_MEMBER} × ${p.member_count} Avengers`}
+                        {`₹${p.round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER} × ${p.member_count} Avengers`}
                       </p>
                     </td>
                     <td className="px-3 py-3 whitespace-nowrap">
@@ -306,6 +304,11 @@ export function PaymentsSection({
                     </td>
                     <td className="max-w-48 px-3 py-3">
                       <StatusBadge status={queueStatus(p)} />
+                      {undecided(p) && p.resubmitted_at ? (
+                        <p className="mt-1.5 text-xs font-semibold text-sky-200">
+                          Corrected by the team
+                        </p>
+                      ) : null}
                       {undecided(p) && p.warnings.length > 0 ? (
                         <p
                           className="mt-1.5 flex items-start gap-1 text-xs text-amber-200"

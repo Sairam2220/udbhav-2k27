@@ -1,4 +1,5 @@
 User-agent: *
 Disallow: /admin
 Disallow: /verifier
+Disallow: /task_adder
 Allow: /

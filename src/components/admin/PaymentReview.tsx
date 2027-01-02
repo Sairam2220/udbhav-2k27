@@ -23,7 +23,7 @@ import {
 } from "@/lib/adminApi";
 import {
   FEE_PER_MEMBER,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
 } from "@/lib/registration/data";
 import { roleLabel } from "@/lib/adminLabels";
@@ -40,14 +40,14 @@ const DECISIONS: Record<
     tone: "primary",
   },
   request_correction: {
-    tab: "Correction",
-    button: "Request Corrected Evidence",
+    tab: "Correction Required",
+    button: "Request Correction",
     done: "sent back for correction",
     tone: "primary",
   },
   reject: {
-    tab: "Rejected",
-    button: "Mark as Rejected",
+    tab: "Reject",
+    button: "Reject Permanently",
     done: "rejected",
     tone: "danger",
   },
@@ -135,7 +135,7 @@ function Review({
               <li key={m.member_number}>
                 <span className="font-medium text-white">
                   {m.member_number}. {m.full_name}
-                  {m.member_number === 1 ? " (leader)" : ""}
+                  {m.member_number === 1 ? " (Team Captain)" : ""}
                 </span>
                 <span className="block text-slate-400">
                   {m.year_of_study}, {m.branch},{" "}
@@ -159,9 +159,7 @@ function Review({
                 {formatInr(data.expectedAmount)}
               </strong>
               <span className="block text-xs text-slate-400">
-                {payment.round === 2
-                  ? `₹${ROUND_2_TEAM_FEE} per team`
-                  : `₹${FEE_PER_MEMBER} × ${team.member_count} registered Avengers`}
+                {`₹${payment.round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER} × ${team.member_count} registered Avengers`}
               </span>
             </Item>
             <Item label="Submitted amount">
@@ -174,7 +172,11 @@ function Review({
                 {payment.transaction_id}
               </span>
             </Item>
-            <Item label="Submitted">
+            <Item
+              label={
+                payment.resubmitted_at ? "Corrected by the team" : "Submitted"
+              }
+            >
               {formatDateTime(payment.submitted_at ?? payment.created_at)}
             </Item>
             <Item label="Transaction date">
@@ -211,7 +213,7 @@ function Review({
         </section>
 
         <section>
-          <Heading>Team leader</Heading>
+          <Heading>Team Captain</Heading>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <Item label="Name">{team.leader?.full_name ?? "—"}</Item>
             <Item label="Phone">{team.leader?.phone ?? "—"}</Item>
@@ -222,7 +224,7 @@ function Review({
         </section>
 
         {undecided ? (
-          <DecisionForm data={data} onSaved={onSaved} />
+          <DecisionForm data={data} isAdmin={isAdmin} onSaved={onSaved} />
         ) : (
           <PaymentEmailPanel
             paymentId={payment.id}
@@ -437,6 +439,7 @@ function AdminOverride({
           </button>
           <DecisionForm
             data={data}
+            isAdmin
             onSaved={onSaved}
             overrideReason={why.trim()}
           />
@@ -469,16 +472,21 @@ const DECIDED_AS: Record<string, Decision> = {
 
 function DecisionForm({
   data,
+  isAdmin,
   overrideReason,
   onSaved,
 }: {
   data: PaymentDetails;
+  /** Only an admin can reject. */
+  isAdmin: boolean;
   /** Set when an admin replaces an existing decision. */
   overrideReason?: string;
   onSaved: (message?: string) => void;
 }) {
   const options = (Object.keys(DECISIONS) as Decision[]).filter(
-    (d) => d !== DECIDED_AS[data.payment.payment_status],
+    (d) =>
+      d !== DECIDED_AS[data.payment.payment_status] &&
+      (isAdmin || d !== "reject"),
   );
   const { payment, team, expectedAmount } = data;
   const [decision, setDecision] = useState<Decision>(options[0]!);
@@ -501,7 +509,7 @@ function DecisionForm({
       ? !amount
         ? "Enter the amount you found in the bank or UPI records."
         : Number(amount) !== expectedAmount
-          ? `The amount received must be ${formatInr(expectedAmount)}. If less arrived, request a correction or reject the payment.`
+          ? `The amount received must be ${formatInr(expectedAmount)}. If less arrived, request a correction.`
           : !receivedOn || receivedOn > today
             ? "Enter the date the money was received."
             : !confirmed
@@ -532,11 +540,18 @@ function DecisionForm({
           );
     setBusy(false);
     setAsking(false);
-    if (res.ok)
+    if (res.ok) {
+      const { email } = res.data;
       onSaved(
-        `${team.team_id}: Round ${payment.round} payment ${chosen.done}. The team has not been emailed yet.`,
+        `${team.team_id}: Round ${payment.round} payment ${chosen.done}. ${
+          email?.sentTo
+            ? `The email was sent to ${email.sentTo}.`
+            : email
+              ? `The decision is saved, but the team was not emailed. ${email.error ?? ""} Use Try again below.`
+              : "The team has not been emailed yet."
+        }`,
       );
-    else setError(res.errors[0] ?? "Could not save the decision.");
+    } else setError(res.errors[0] ?? "Could not save the decision.");
   };
 
   return (
@@ -661,8 +676,9 @@ function DecisionForm({
               />
             </div>
             <p className="text-xs text-slate-400">
-              Saving does not email the team. You can preview and send the email
-              after this step.
+              {decision === "request_correction"
+                ? "The team gets this message by email at once, with a link to correct its payment. It is also shown to anyone who checks this Team ID on the website, so do not write private details."
+                : "Use this only in exceptional cases. The team cannot send its payment again. Saving does not email the team; you can preview and send the email after this step."}
             </p>
           </>
         )}
@@ -685,8 +701,12 @@ function DecisionForm({
         title={`${chosen.button}?`}
         message={
           decision === "approve"
-            ? `${team.team_name} (${team.team_id}), Round ${payment.round}: ${formatInr(expectedAmount)} will be counted as verified revenue${payment.round === 1 ? " and the team will be confirmed" : ""}. Only an admin can change this later.`
-            : `${team.team_name} (${team.team_id}), Round ${payment.round}. The team can submit the payment details again. No email is sent yet.`
+            ? `${team.team_name} (${team.team_id}), Round ${payment.round}: ${formatInr(expectedAmount)} will be counted as verified revenue${payment.round === 1 ? " and the team will be confirmed" : ""}. The team gets an email now. Only an admin can change this later.`
+            : `${team.team_name} (${team.team_id}), Round ${payment.round}. ${
+                decision === "reject"
+                  ? "This is final: the team cannot send its payment again. For a mistake the team can fix, request a correction instead."
+                  : "The team gets an email now and can correct its payment. It keeps its Team ID and registration."
+              }`
         }
         confirmLabel="Yes, continue"
         tone={chosen.tone}

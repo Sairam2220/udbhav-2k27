@@ -22,13 +22,21 @@
 import nodemailer from "npm:nodemailer@11.4.1";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import type { Actor } from "./audit.ts";
-import { FEE_PER_MEMBER, ROUND_2_TEAM_FEE } from "./validation.ts";
+import {
+  correctionPhones,
+  correctionToken,
+  correctionUrl,
+  LINK_DAYS,
+} from "./corrections.ts";
+import { SITE_URL } from "./site.ts";
+import { FEE_PER_MEMBER, ROUND_2_FEE_PER_MEMBER } from "./validation.ts";
 
 export type EmailType =
   | "registration_confirmation"
   | "payment_approved"
   | "payment_rejected"
   | "payment_correction_requested"
+  | "resubmission_notice"
   | "verifier_invitation"
   | "verifier_access_reset"
   | "test";
@@ -63,8 +71,8 @@ export interface SendNotificationArgs {
   text: string;
   /** Extra idempotency component (e.g. payment id). Defaults to "". */
   dedupeKey?: string;
-  /** The signed-in person who clicked Send. */
-  actor: Actor;
+  /** The signed-in person who caused it; null when a team did. */
+  actor: Actor | null;
   isResend?: boolean;
 }
 
@@ -256,10 +264,10 @@ async function finishAttempt(
   }
 }
 
-const senderColumns = (actor: Actor) => ({
-  sent_by: actor.id,
-  sent_by_email: actor.email,
-  sent_by_role: actor.role,
+const senderColumns = (actor: Actor | null) => ({
+  sent_by: actor?.id ?? null,
+  sent_by_email: actor?.email ?? null,
+  sent_by_role: actor?.role ?? null,
 });
 
 /** An attempt that never finished may be taken over after this long. */
@@ -269,7 +277,7 @@ const STALE_MS = 2 * 60_000;
 async function attemptSend(
   admin: SupabaseClient,
   logId: string,
-  actor: Actor,
+  actor: Actor | null,
   to: string,
   toName: string | null,
   subject: string,
@@ -390,13 +398,10 @@ export async function retryEmailLog(
 /* Templates                                                            */
 /* ------------------------------------------------------------------ */
 
-export const SITE_URL = "https://udbhav-2k27.vercel.app";
-
 const BRAND = {
   eventName: "UDBHAV 2K27",
   college: "SRKR Engineering College",
   club: "SRKR CSI Club",
-  site: SITE_URL,
   contact: "srkreccsibody@gmail.com",
 };
 
@@ -409,11 +414,6 @@ const DOMAIN_NAMES: Record<string, string> = {
   hma: "Healthcare, Medicine & Agriculture",
 };
 
-const ROUND_NAMES = {
-  1: "Round 1 – Online PPT Submission",
-  2: "Round 2 – Build Your Prototype & Showcase",
-} as const;
-
 /** The amount with how it is made up, so the two fees are never mixed up. */
 function feeText(
   round: 1 | 2,
@@ -421,12 +421,13 @@ function feeText(
   amount: number | null,
 ): string {
   if (amount == null) return "—";
-  return round === 2
-    ? `₹${amount} (₹${ROUND_2_TEAM_FEE} per team)`
-    : `₹${amount} (₹${FEE_PER_MEMBER} × ${teamSize} members)`;
+  const fee = round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER;
+  return `₹${amount} (₹${fee} × ${teamSize} Avengers)`;
 }
 
-function layout(title: string, bodyHtml: string): string {
+const DEFAULT_HELP = `Questions? Reply to this email or contact ${BRAND.contact}.`;
+
+function layout(title: string, bodyHtml: string, help = DEFAULT_HELP): string {
   return `<!doctype html>
 <html>
   <body style="margin:0;padding:0;background:#020c09;font-family:Arial,Helvetica,sans-serif;">
@@ -443,7 +444,7 @@ function layout(title: string, bodyHtml: string): string {
             ${bodyHtml}
             <tr>
               <td style="padding:20px 32px 28px 32px;color:#94a3b8;font-size:13px;line-height:1.6;border-top:1px solid #0f3d2e;">
-                <p style="margin:0 0 6px 0;">Questions? Reply to this email or contact ${escapeHtml(BRAND.contact)}.</p>
+                ${help ? `<p style="margin:0 0 6px 0;">${escapeHtml(help)}</p>` : ""}
                 <p style="margin:0;">Warm regards,<br /><strong style="color:#ecfdf5;">${escapeHtml(BRAND.club)}</strong><br />${escapeHtml(BRAND.college)}</p>
               </td>
             </tr>
@@ -470,6 +471,24 @@ function detailsTable(rows: [string, string][]): string {
   </td></tr>`;
 }
 
+const paragraph = (html: string) => `<p style="margin:0 0 12px 0;">${html}</p>`;
+const section = (html: string) =>
+  `<tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">${html}</td></tr>`;
+const heading = (text: string) =>
+  `<p style="margin:0 0 8px 0;color:#ecfdf5;font-weight:bold;">${escapeHtml(text)}</p>`;
+
+/** The Team ID, larger than anything else in the email. */
+const teamIdBox = (teamCode: string) =>
+  `<tr><td style="padding:8px 32px;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#06281d;border:2px solid #34d399;border-radius:12px;">
+      <tr><td align="center" style="padding:18px 12px;">
+        <p style="margin:0 0 6px 0;font-size:12px;letter-spacing:2px;color:#6ee7b7;text-transform:uppercase;">Your Team ID</p>
+        <p style="margin:0;font-family:'Courier New',Courier,monospace;font-size:28px;font-weight:bold;color:#ecfdf5;">${escapeHtml(teamCode)}</p>
+        <p style="margin:8px 0 0 0;font-size:13px;color:#cbd5e1;">Save it for future use.</p>
+      </td></tr>
+    </table>
+  </td></tr>`;
+
 export interface RegistrationEmailData {
   leaderName: string;
   teamName: string;
@@ -487,56 +506,32 @@ export function registrationConfirmationEmail(data: RegistrationEmailData): {
   text: string;
 } {
   const subject = `Registration received — ${data.teamCode} · ${BRAND.eventName}`;
-  const amountText = feeText(1, data.teamSize, data.amount);
-  const domainName = DOMAIN_NAMES[data.domainId] ?? data.domainId;
+  const rows: [string, string][] = [
+    ["Team Name", data.teamName],
+    ["Domain", DOMAIN_NAMES[data.domainId] ?? data.domainId],
+    ["Problem Statement", data.problemStatementId],
+    ["Transaction ID", data.transactionId],
+    ["Round 1 Fee", feeText(1, data.teamSize, data.amount)],
+  ];
   const html = layout(
     "Registration received",
     `<tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
       <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,</p>
-      <p style="margin:0 0 12px 0;">Thank you for registering for <strong>${escapeHtml(BRAND.eventName)}</strong> at ${escapeHtml(BRAND.college)}, organised by ${escapeHtml(BRAND.club)}. Your team registration has been <strong>saved successfully</strong> and is now awaiting payment verification.</p>
+      <p style="margin:0 0 12px 0;">Your registration is saved. Your payment is under review.</p>
     </td></tr>
-    ${detailsTable([
-      ["Team Leader", data.leaderName],
-      ["Team Name", data.teamName],
-      ["Team ID", data.teamCode],
-      ["Team Size", String(data.teamSize)],
-      ["Domain", domainName],
-      ["Problem Statement", data.problemStatementId],
-      ["Transaction ID", data.transactionId],
-      ["Round 1 Fee", amountText],
-    ])}
-    <tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
-      <p style="margin:0 0 8px 0;color:#ecfdf5;font-weight:bold;">What happens next</p>
-      <p style="margin:0 0 8px 0;">1. Our organisers will verify your payment screenshot and details.</p>
-      <p style="margin:0 0 8px 0;">2. Once approved, your registration is <strong>confirmed</strong> and you will receive another email.</p>
-      <p style="margin:0 0 8px 0;">3. Keep your <strong>Team ID (${escapeHtml(data.teamCode)})</strong> safe — you will need it for status lookups and event updates.</p>
-      <p style="margin:0 0 8px 0;">4. Teams shortlisted for Round 2 pay a fixed fee of <strong>₹${ROUND_2_TEAM_FEE} per team</strong>.</p>
-    </td></tr>`,
+    ${teamIdBox(data.teamCode)}
+    ${detailsTable(rows)}`,
   );
   const text = [
     `Hello ${data.leaderName},`,
     "",
-    `Thank you for registering for ${BRAND.eventName} at ${BRAND.college}.`,
-    "Your team registration has been saved and is awaiting payment verification.",
+    "Your registration is saved. Your payment is under review.",
     "",
-    `Team Leader: ${data.leaderName}`,
-    `Team Name: ${data.teamName}`,
-    `Team ID: ${data.teamCode}`,
-    `Team Size: ${data.teamSize}`,
-    `Domain: ${domainName}`,
-    `Problem Statement: ${data.problemStatementId}`,
-    `Transaction ID: ${data.transactionId}`,
-    `Round 1 Fee: ${amountText}`,
+    `YOUR TEAM ID: ${data.teamCode}`,
+    "Save it for future use.",
     "",
-    "What happens next:",
-    "1. Our organisers will verify your payment screenshot and details.",
-    "2. Once approved, your registration is confirmed and you will receive another email.",
-    `3. Keep your Team ID (${data.teamCode}) safe for status lookups and event updates.`,
-    `4. Teams shortlisted for Round 2 pay a fixed fee of ₹${ROUND_2_TEAM_FEE} per team.`,
-    "",
-    `Warm regards,`,
-    `${BRAND.club}`,
-    `${BRAND.college}`,
+    ...rows.map(([label, value]) => `${label}: ${value}`),
+    ...signature,
   ].join("\n");
   return { subject, html, text };
 }
@@ -552,130 +547,226 @@ export interface PaymentEmailData {
   rejectionReason?: string | null;
 }
 
-export function paymentApprovedEmail(data: PaymentEmailData): {
+interface EmailContent {
   subject: string;
   html: string;
   text: string;
-} {
-  const outcome =
-    data.round === 2
-      ? "Your team's place in Round 2 is now confirmed."
-      : "Your team's registration is now confirmed.";
-  const next =
-    data.round === 2
-      ? "The organisers will share the Round 2 schedule and instructions with your team."
-      : `The organisers will share the Round 1 PPT instructions with your team. Teams shortlisted after Round 1 pay ₹${ROUND_2_TEAM_FEE} per team for Round 2.`;
-  const subject =
-    data.round === 2
-      ? `Round 2 payment verified — ${data.teamCode} · ${BRAND.eventName}`
-      : `Payment verified — ${data.teamCode} is confirmed · ${BRAND.eventName}`;
-  const amountText = feeText(data.round, data.teamSize, data.amount);
-  const html = layout(
-    data.round === 2
-      ? "Round 2 payment verified"
-      : "Payment verified — registration confirmed",
-    `<tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
-      <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,</p>
-      <p style="margin:0 0 12px 0;">Great news! We have verified your payment for <strong>${escapeHtml(BRAND.eventName)}</strong>. ${escapeHtml(outcome)}</p>
-    </td></tr>
-    ${detailsTable([
-      ["Round", ROUND_NAMES[data.round]],
-      ["Team Name", data.teamName],
-      ["Team ID", data.teamCode],
-      ["Transaction ID", data.transactionId],
-      ["Verified Amount", amountText],
-      ["Payment Status", "Verified"],
-    ])}
-    <tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
-      <p style="margin:0 0 8px 0;color:#ecfdf5;font-weight:bold;">What happens next</p>
-      <p style="margin:0 0 8px 0;">${escapeHtml(next)}</p>
-      <p style="margin:0 0 8px 0;">Keep your <strong>Team ID (${escapeHtml(data.teamCode)})</strong> handy.</p>
-    </td></tr>`,
-  );
-  const text = [
-    `Hello ${data.leaderName},`,
-    "",
-    `Great news! Your payment for ${BRAND.eventName} has been verified. ${outcome}`,
-    "",
-    `Round: ${ROUND_NAMES[data.round]}`,
-    `Team Name: ${data.teamName}`,
-    `Team ID: ${data.teamCode}`,
-    `Transaction ID: ${data.transactionId}`,
-    `Verified Amount: ${amountText}`,
-    "Payment Status: Verified",
-    "",
-    `What happens next: ${next}`,
-    "",
-    "Warm regards,",
-    BRAND.club,
-    BRAND.college,
-  ].join("\n");
-  return { subject, html, text };
 }
 
-/** Rejected, or (with `correction`) corrected payment evidence is needed. */
-export function paymentRejectedEmail(
-  data: PaymentEmailData,
-  correction = false,
-): {
-  subject: string;
-  html: string;
-  text: string;
-} {
-  const problem = correction ? "needs a correction" : "could not be verified";
-  const status = correction ? "Correction required" : "Rejected";
-  const intro = correction
-    ? "we need corrected payment details before we can verify it."
-    : "but we could not verify it at this time.";
-  // The same page takes corrected Round 1 and Round 2 payments.
-  const resubmitUrl = `${SITE_URL}/round-2`;
-  const amountText = feeText(data.round, data.teamSize, data.amount);
-  const subject = `${data.round === 2 ? "Round 2 payment" : "Payment"} ${problem} — ${data.teamCode} · ${BRAND.eventName}`;
+const signature = ["", "Warm regards,", BRAND.club, BRAND.college];
+
+export function paymentApprovedEmail(data: PaymentEmailData): EmailContent {
+  const round2 = data.round === 2;
+  const title = `${round2 ? "Round 2 " : ""}Payment Verified Successfully`;
+  const intro = round2
+    ? "Your payment is verified. Your team's place in Round 2 is confirmed."
+    : "Your payment is verified. Your team is confirmed.";
+  const rows: [string, string][] = [
+    ["Team Name", data.teamName],
+    ["Payment Status", "Verified"],
+    ["Verified Amount", feeText(data.round, data.teamSize, data.amount)],
+  ];
+  return {
+    subject: `${title} — ${data.teamCode} · ${BRAND.eventName}`,
+    html: layout(
+      title,
+      section(
+        paragraph(
+          `Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,`,
+        ) + paragraph(escapeHtml(intro)),
+      ) +
+        teamIdBox(data.teamCode) +
+        detailsTable(rows),
+    ),
+    text: [
+      `Hello ${data.leaderName},`,
+      "",
+      intro,
+      "",
+      `YOUR TEAM ID: ${data.teamCode}`,
+      "Save it for future use.",
+      "",
+      ...rows.map(([label, value]) => `${label}: ${value}`),
+      ...signature,
+    ].join("\n"),
+  };
+}
+
+export interface CorrectionEmailData extends PaymentEmailData {
+  /** The team's own link to the correction page. */
+  url: string;
+  phones: string[];
+}
+
+export function paymentCorrectionEmail(
+  data: CorrectionEmailData,
+): EmailContent {
+  const title = `${data.round === 2 ? "Round 2 " : ""}Payment Correction Required`;
   const reason =
-    data.rejectionReason?.trim() ||
-    "The payment details could not be verified.";
-  const html = layout(
-    data.round === 2 ? `Round 2 payment ${problem}` : `Payment ${problem}`,
-    `<tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
-      <p style="margin:0 0 12px 0;">Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,</p>
-      <p style="margin:0 0 12px 0;">We reviewed the payment submitted for your team in <strong>${escapeHtml(BRAND.eventName)}</strong>, ${intro.replace(/^we/, "and we")}</p>
-    </td></tr>
-    ${detailsTable([
-      ["Round", ROUND_NAMES[data.round]],
-      ["Team Name", data.teamName],
-      ["Team ID", data.teamCode],
-      ["Transaction ID", data.transactionId],
-      ["Amount", amountText],
-      ["Payment Status", status],
-    ])}
-    <tr><td style="padding:16px 32px 8px 32px;color:#cbd5e1;font-size:15px;line-height:1.6;">
-      <p style="margin:0 0 8px 0;color:#ecfdf5;font-weight:bold;">Reason</p>
-      <p style="margin:0 0 12px 0;padding:12px 14px;background:#020c09;border:1px solid #7f1d1d;border-radius:10px;color:#fecaca;">${escapeHtml(reason)}</p>
-      <p style="margin:0 0 8px 0;">You can submit your payment details again at <a href="${resubmitUrl}" style="color:#6ee7b7;">${resubmitUrl}</a> with your Team ID <strong>${escapeHtml(data.teamCode)}</strong> and this email address. For help, write to ${escapeHtml(BRAND.contact)}.</p>
-    </td></tr>`,
-  );
-  const text = [
-    `Hello ${data.leaderName},`,
-    "",
-    `We reviewed the payment submitted for your team in ${BRAND.eventName}, ${intro.replace(/^we/, "and we")}`,
-    "",
-    `Round: ${ROUND_NAMES[data.round]}`,
-    `Team Name: ${data.teamName}`,
-    `Team ID: ${data.teamCode}`,
-    `Transaction ID: ${data.transactionId}`,
-    `Amount: ${amountText}`,
-    `Payment Status: ${status}`,
-    "",
-    "Reason:",
-    reason,
-    "",
-    `You can submit your payment details again at ${resubmitUrl} with your Team ID ${data.teamCode} and this email address. For help, write to ${BRAND.contact}.`,
-    "",
-    "Warm regards,",
-    BRAND.club,
-    BRAND.college,
-  ].join("\n");
-  return { subject, html, text };
+    data.rejectionReason?.trim() || "The payment details need a correction.";
+  const intro =
+    "Your payment needs a correction. Your Team ID stays the same, and you do not need to register again.";
+  const valid = `Only for your team. Works once, for ${LINK_DAYS} days.`;
+  const rows: [string, string][] = [
+    ["Team Name", data.teamName],
+    ["Payment Status", "Correction required"],
+    ["Transaction ID you sent", data.transactionId],
+  ];
+  const callLink = (phone: string) =>
+    `<a href="tel:${escapeHtml(phone)}" style="color:#6ee7b7;font-size:17px;font-weight:bold;text-decoration:none;">${escapeHtml(phone)}</a>`;
+  return {
+    subject: `${title} — ${data.teamCode} · ${BRAND.eventName}`,
+    html: layout(
+      title,
+      section(
+        paragraph(
+          `Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,`,
+        ) + paragraph(escapeHtml(intro)),
+      ) +
+        teamIdBox(data.teamCode) +
+        section(
+          heading("What you need to correct") +
+            `<p style="margin:0 0 4px 0;padding:12px 14px;background:#020c09;border:1px solid #b45309;border-radius:10px;color:#fde68a;white-space:pre-line;">${escapeHtml(reason)}</p>`,
+        ) +
+        `<tr><td align="center" style="padding:16px 32px;">
+          <a href="${escapeHtml(data.url)}" style="display:inline-block;padding:14px 28px;background:#34d399;border-radius:999px;color:#022c22;font-size:16px;font-weight:bold;text-decoration:none;">Correct &amp; Resubmit Payment</a>
+          <p style="margin:12px 0 0 0;font-size:12px;color:#94a3b8;">${escapeHtml(valid)}</p>
+        </td></tr>` +
+        detailsTable(rows) +
+        (data.phones.length
+          ? section(
+              heading("Need help? Call the organisers") +
+                paragraph(data.phones.map(callLink).join("<br />")),
+            )
+          : ""),
+      "",
+    ),
+    text: [
+      `Hello ${data.leaderName},`,
+      "",
+      intro,
+      "",
+      `YOUR TEAM ID: ${data.teamCode}`,
+      "",
+      "What you need to correct:",
+      reason,
+      "",
+      `Correct & Resubmit Payment: ${data.url}`,
+      valid,
+      "",
+      ...rows.map(([label, value]) => `${label}: ${value}`),
+      ...(data.phones.length
+        ? ["", `Need help? Call the organisers: ${data.phones.join(", ")}`]
+        : []),
+      ...signature,
+    ].join("\n"),
+  };
+}
+
+/** Final: only an admin rejects a payment, and the team cannot send it again. */
+export function paymentRejectedEmail(data: PaymentEmailData): EmailContent {
+  const title = `${data.round === 2 ? "Round 2 payment" : "Payment"} not approved`;
+  const reason =
+    data.rejectionReason?.trim() || "The payment could not be verified.";
+  const intro = "Your payment was not approved. This decision is final.";
+  const rows: [string, string][] = [
+    ["Team Name", data.teamName],
+    ["Payment Status", "Not approved"],
+    ["Transaction ID", data.transactionId],
+  ];
+  return {
+    subject: `${title} — ${data.teamCode} · ${BRAND.eventName}`,
+    html: layout(
+      title,
+      section(
+        paragraph(
+          `Hello <strong style="color:#ecfdf5;">${escapeHtml(data.leaderName)}</strong>,`,
+        ) + paragraph(escapeHtml(intro)),
+      ) +
+        teamIdBox(data.teamCode) +
+        detailsTable(rows) +
+        section(
+          heading("Reason") +
+            `<p style="margin:0 0 12px 0;padding:12px 14px;background:#020c09;border:1px solid #7f1d1d;border-radius:10px;color:#fecaca;white-space:pre-line;">${escapeHtml(reason)}</p>`,
+        ),
+    ),
+    text: [
+      `Hello ${data.leaderName},`,
+      "",
+      intro,
+      "",
+      `YOUR TEAM ID: ${data.teamCode}`,
+      ...rows.map(([label, value]) => `${label}: ${value}`),
+      "",
+      "Reason:",
+      reason,
+      "",
+      DEFAULT_HELP,
+      ...signature,
+    ].join("\n"),
+  };
+}
+
+/** To the reviewer who asked for the correction. */
+export function resubmissionNoticeEmail(data: {
+  round: number;
+  teamName: string;
+  teamCode: string;
+  transactionId: string;
+}): EmailContent {
+  const url = `${SITE_URL}/verifier`;
+  const title = "A corrected payment is waiting";
+  const intro = `${data.teamName} corrected its Round ${data.round} payment. It is in the Pending list again. Please check it in the bank or UPI records.`;
+  const rows: [string, string][] = [
+    ["Team ID", data.teamCode],
+    ["Team Name", data.teamName],
+    ["Round", String(data.round)],
+    ["Transaction ID", data.transactionId],
+  ];
+  return {
+    subject: `Corrected payment to verify — ${data.teamCode} · ${BRAND.eventName}`,
+    html: layout(
+      title,
+      section(paragraph(escapeHtml(intro))) +
+        detailsTable(rows) +
+        section(
+          paragraph(
+            `<a href="${url}" style="color:#6ee7b7;">Open the payment queue</a>`,
+          ),
+        ),
+      "",
+    ),
+    text: [
+      intro,
+      "",
+      ...rows.map(([label, value]) => `${label}: ${value}`),
+      "",
+      `Payment queue: ${url}`,
+    ].join("\n"),
+  };
+}
+
+/** The email for a payment's decision, or null while it has none. */
+export async function decisionEmail(
+  admin: SupabaseClient,
+  payment: { id: string; payment_status: string; reviewed_at: string | null },
+  data: PaymentEmailData,
+  /** Without the secret link, for a reviewer to look at. */
+  preview = false,
+): Promise<EmailContent | null> {
+  switch (payment.payment_status) {
+    case "approved":
+      return paymentApprovedEmail(data);
+    case "rejected":
+      return paymentRejectedEmail(data);
+    case "correction_requested":
+      return paymentCorrectionEmail({
+        ...data,
+        url: correctionUrl(preview ? "" : await correctionToken(payment)),
+        phones: await correctionPhones(admin),
+      });
+  }
+  return null;
 }
 
 interface LogRowForTemplate {
@@ -724,7 +815,7 @@ async function buildTemplateForRow(
         ? admin
             .from("payments")
             .select(
-              "amount, transaction_id, rejection_reason, round, payment_status, reviewed_at",
+              "id, amount, transaction_id, rejection_reason, round, payment_status, reviewed_at",
             )
             .eq("id", row.payment_id)
             .maybeSingle()
@@ -754,35 +845,29 @@ async function buildTemplateForRow(
       transactionId: payment?.transaction_id ?? "",
     });
   }
-  if (row.email_type === "payment_approved") {
-    return paymentApprovedEmail({
-      round: payment?.round === 2 ? 2 : 1,
+  if (!payment) return null;
+  if (row.email_type === "resubmission_notice") {
+    // Only while the corrected payment still waits for a decision.
+    return ["pending", "under_review"].includes(payment.payment_status)
+      ? resubmissionNoticeEmail({
+          round: payment.round,
+          teamName: team.team_name,
+          teamCode: team.team_id,
+          transactionId: payment.transaction_id,
+        })
+      : null;
+  }
+  if (row.email_type.startsWith("payment_"))
+    return await decisionEmail(admin, payment, {
+      round: payment.round === 2 ? 2 : 1,
       teamSize: Number(team.team_size),
       leaderName: leader.full_name,
       teamName: team.team_name,
       teamCode: team.team_id,
-      amount: payment?.amount != null ? Number(payment.amount) : null,
-      transactionId: payment?.transaction_id ?? "",
+      amount: payment.amount == null ? null : Number(payment.amount),
+      transactionId: payment.transaction_id,
+      rejectionReason: payment.rejection_reason,
     });
-  }
-  if (
-    row.email_type === "payment_rejected" ||
-    row.email_type === "payment_correction_requested"
-  ) {
-    return paymentRejectedEmail(
-      {
-        round: payment?.round === 2 ? 2 : 1,
-        teamSize: Number(team.team_size),
-        leaderName: leader.full_name,
-        teamName: team.team_name,
-        teamCode: team.team_id,
-        amount: payment?.amount != null ? Number(payment.amount) : null,
-        transactionId: payment?.transaction_id ?? "",
-        rejectionReason: payment?.rejection_reason ?? null,
-      },
-      row.email_type === "payment_correction_requested",
-    );
-  }
   return null;
 }
 

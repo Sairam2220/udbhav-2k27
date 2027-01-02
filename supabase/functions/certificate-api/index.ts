@@ -28,6 +28,7 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import {
+  authFailure,
   errorResponse,
   forbidden,
   handleOptions,
@@ -504,8 +505,11 @@ async function handle(req: Request): Promise<Response> {
   try {
     caller = await requireAdmin(req, admin);
   } catch (err) {
-    console.error("certificate-api auth error", err);
-    return errorResponse("Could not verify admin access.", 500);
+    return authFailure(
+      "certificate-api",
+      err,
+      "Could not verify admin access.",
+    );
   }
   if (!caller) return forbidden("Admin access required.");
   const actor = { ...caller, role: "admin" as const };

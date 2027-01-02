@@ -72,19 +72,6 @@ export function RegistrationsSection({
         stage: t.stage,
         createdAt: t.created_at,
       })),
-      ...data.drafts.map((d) => ({
-        key: `draft-${d.team_id}`,
-        teamId: null,
-        code: d.team_id,
-        name: d.team_name,
-        size: d.team_size,
-        domain: null,
-        psId: "",
-        leader: "",
-        email: "",
-        stage: d.stage,
-        createdAt: d.created_at,
-      })),
     ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [data]);
 
@@ -114,8 +101,8 @@ export function RegistrationsSection({
         "Team ID",
         "Team Name",
         "Avengers",
-        "Team Leader",
-        "Leader Email",
+        "Team Captain",
+        "Captain Email",
         "Domain",
         "PS ID",
         "Status",
@@ -233,7 +220,7 @@ export function RegistrationsSection({
             id="reg-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Team ID, name, leader or email"
+            placeholder="Team ID, name, Team Captain or email"
             className={adminInputClass}
           />
         </div>
@@ -307,7 +294,7 @@ export function RegistrationsSection({
             <thead className="text-xs text-slate-400">
               <tr>
                 <th className="px-3 py-2 font-medium">Team</th>
-                <th className="px-3 py-2 font-medium">Leader</th>
+                <th className="px-3 py-2 font-medium">Team Captain</th>
                 <th className="px-3 py-2 font-medium">Domain</th>
                 <th className="px-3 py-2 font-medium">Avengers</th>
                 <th className="px-3 py-2 font-medium">Started</th>

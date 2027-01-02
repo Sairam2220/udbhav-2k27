@@ -39,8 +39,13 @@ function metaFor(pathname: string): { title: string; description: string } {
       );
     case ROUTES.ROUND_2:
       return page(
-        "Round 2 Payment",
-        "Round 2 payment for teams shortlisted in UDBHAV 2K27: ₹800 per team.",
+        "Find Your Team",
+        "See your UDBHAV 2K27 Team ID and payment status.",
+      );
+    case ROUTES.CORRECT_PAYMENT:
+      return page(
+        "Correct Your Payment",
+        "Correct and resubmit your UDBHAV 2K27 payment.",
       );
     case ROUTES.SAMPLE_PPT:
       return page("Sample PPT");
@@ -50,6 +55,25 @@ function metaFor(pathname: string): { title: string; description: string } {
       return page("Know Your Payment Status");
     case ROUTES.PPT_SUBMISSION:
       return page("PPT Submission");
+    case ROUTES.ADMIN_LOGIN:
+      return page("Admin Sign In");
+    case ROUTES.ADMIN_DASHBOARD:
+      return page("Admin Panel");
+    case ROUTES.TASK_ADDER_LOGIN:
+      return page("Lab Lead / Tech Lead Sign In");
+    case ROUTES.TASK_ADDER:
+      return page("Lab Lead / Tech Lead");
+    case ROUTES.VERIFIER_LOGIN:
+      return page("Payment Verifier Sign In");
+    case ROUTES.VERIFIER_SET_PASSWORD:
+      return page("Set Your Password");
+    case ROUTES.VERIFIER:
+      return page("Payment Verifier");
+    case ROUTES.PRIVACY_POLICY:
+      return page(
+        "Privacy Policy",
+        "What UDBHAV 2K27 collects from teams, why, who can see it and how to ask for changes.",
+      );
     case ROUTES.TASKS:
       return page("Tasks");
   }
@@ -62,7 +86,7 @@ function metaFor(pathname: string): { title: string; description: string } {
   return page("Page not found");
 }
 
-/** Keeps the document title and description in step with the public route. */
+/** Keeps the document title and description in step with the route. */
 export function usePageMeta() {
   const { pathname } = useLocation();
   useEffect(() => {

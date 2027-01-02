@@ -11,7 +11,7 @@ export function AuthCard({
   children: ReactNode;
 }) {
   return (
-    <div className="admin-scope flex min-h-[100svh] items-center justify-center bg-slate-950 px-4 py-10">
+    <main className="admin-scope flex min-h-[100svh] items-center justify-center px-4 py-10">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-7 shadow-2xl sm:p-8">
         <div className="mb-6 flex items-center gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
@@ -32,6 +32,6 @@ export function AuthCard({
           </p>
         )}
       </div>
-    </div>
+    </main>
   );
 }

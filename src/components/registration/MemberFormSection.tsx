@@ -1,7 +1,6 @@
 import {
   BRANCH_OPTIONS,
   COLLEGE_TYPES,
-  MEMBER_LABELS,
   memberHeading,
   type ErrorMap,
   type MemberInput,
@@ -12,11 +11,11 @@ interface Props {
   member: MemberInput;
   onChange: (patch: Partial<MemberInput>) => void;
   errors: ErrorMap;
-  /** Allowed "Year of Study" options (derived from the team leader's year). */
+  /** Allowed "Year of Study" options (derived from the Team Captain's year). */
   yearOptions: readonly string[];
   /** Optional hint shown under the Year of Study dropdown. */
   yearHint?: string;
-  /** AVENGER-1 heading includes "(Team Leader Name)" */
+  /** AVENGER-1 heading includes "(Team Captain Name)" */
   isLeader?: boolean;
 }
 
@@ -45,12 +44,12 @@ export function MemberFormSection({
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-lg font-semibold tracking-tight text-sage-bright">
           {isLeader
-            ? memberHeading(1, member.fullName || "Team Leader Name")
-            : (MEMBER_LABELS[n - 1] ?? `AVENGER-${n}`)}
+            ? memberHeading(1, member.fullName || "Team Captain Name")
+            : `Avenger ${n} Details`}
         </h3>
         {isLeader ? (
           <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 font-mono text-[10px] tracking-[0.16em] text-emerald-200 uppercase">
-            Team Leader
+            Team Captain
           </span>
         ) : null}
       </div>

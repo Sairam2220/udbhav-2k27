@@ -43,7 +43,7 @@ import { overLimit } from "../_shared/rateLimit.ts";
 
 const HIDDEN = "PPT submission is not available right now.";
 const NO_MATCH =
-  "This Team ID and team leader email do not match. Please check both and try again.";
+  "This Team ID and Team Captain email do not match. Please check both and try again.";
 const ALREADY = "Your team has already submitted its PPT.";
 const IN_EVALUATION =
   "Your PPT is already being evaluated, so it can no longer be replaced.";

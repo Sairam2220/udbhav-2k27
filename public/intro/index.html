@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>DOOMSDAY | UDBHAV 2k27</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="stage">
+  <h1 class="sr-only">DOOMSDAY: UDBHAV 2k27, National Level Hackathon</h1>
+
+  <div id="camera" aria-hidden="true">
+    <video id="film" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1"></video>
+    <img id="poster" alt="">
+  </div>
+  <div id="fade" aria-hidden="true"></div>
+  <div id="shade" aria-hidden="true"></div>
+  <div id="glow" aria-hidden="true"></div>
+  <div id="flash" aria-hidden="true"></div>
+
+  <div id="title" aria-hidden="true">
+    <p class="title-fallback">UDBHAV 2k27<span>NATIONAL LEVEL HACKATHON</span></p>
+  </div>
+
+  <div id="cta" inert>
+    <div class="magic">
+      <a id="register" href="#register"><span>REGISTER NOW</span></a>
+      <svg class="base" viewBox="-8 0 356 88" aria-hidden="true">
+        <path class="tile" stroke="#0b5c33" d="M37 10H303L328.5 44L303 78H37L11.5 44Z"/>
+        <path class="tile" stroke="#1fbf6a" pathLength="120" stroke-dasharray="4 8" d="M37 10H303L328.5 44L303 78H37L11.5 44Z"/>
+        <path class="tile" stroke="#8ee8b4" pathLength="120" stroke-dasharray="4 8" stroke-dashoffset="-4" d="M37 10H303L328.5 44L303 78H37L11.5 44Z"/>
+        <path class="tile" stroke="#03140b" pathLength="120" stroke-dasharray=".6 3.4" d="M37 10H303L328.5 44L303 78H37L11.5 44Z"/>
+        <path class="line" pathLength="100" d="M34 4H306L336 44L306 84H34L4 44Z"/>
+        <path class="line" pathLength="100" d="M40 16H300L321 44L300 72H40L19 44Z"/>
+        <path class="gem" d="M4 34L13 44L4 54L-5 44Z M336 34L345 44L336 54L327 44Z"/>
+      </svg>
+      <svg viewBox="-8 0 356 88" aria-hidden="true">
+        <path class="glint" pathLength="100" d="M34 4H306L336 44L306 84H34L4 44Z"/>
+      </svg>
+    </div>
+  </div>
+
+  <button id="enter" type="button" hidden>ENTER</button>
+  <div id="portal-exit" aria-hidden="true">
+    <div id="portal-ring"></div>
+    <div id="portal-flash"></div>
+  </div>
+  <noscript><p class="noscript">UDBHAV 2k27, National Level Hackathon. Please enable JavaScript to register.</p></noscript>
+</main>
+
+<script src="config.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="title.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

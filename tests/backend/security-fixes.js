@@ -287,12 +287,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       transactionId: "3" + String(++k).padStart(11, "0"),
     },
   });
-  ok("H1 Round 1 can still be sent again", r.s === 200, r);
-  await pay(p1, "approve", yes(200));
+  ok("H1 a rejected Round 1 cannot be sent again", r.s === 409, r);
+  await pay(p1, "approve", { ...yes(200), overrideReason: "found it" });
   r = await R2();
   ok(
     "H1 verified again → Round 2 accepted",
-    r.s === 200 && r.j.amount === 800,
+    r.s === 200 && r.j.amount === 3200,
     r,
   );
   r = await fn("submit-round2-payment", {
@@ -308,7 +308,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   ok("Round 2 second payment refused", r.s === 409, r);
   const p2 = await pid(id, 2);
   await evalu("in_review");
-  r = await pay(p2, "approve", yes(800));
+  r = await pay(p2, "approve", yes(3200));
   ok(
     "H1 database refuses approval while not eligible",
     r.s === 422 &&
@@ -326,13 +326,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await evalu("completed");
   r = await R2();
   ok("H1 correction sent once eligible", r.s === 200, r);
-  r = await pay(p2, "approve", yes(800));
+  r = await pay(p2, "approve", yes(3200));
   ok("Round 2 approved", r.s === 200, r);
   const bare = await fn("submit-registration", reg());
   let dbe;
   try {
     await q(
-      "insert into payments(team_id,transaction_id,amount,round,payment_status) select id,'499999999999',800,2,'under_review' from teams where team_id=$1",
+      "insert into payments(team_id,transaction_id,amount,round,payment_status) select id,'499999999999',3200,2,'under_review' from teams where team_id=$1",
       [bare.j.teamId],
     );
   } catch (e) {

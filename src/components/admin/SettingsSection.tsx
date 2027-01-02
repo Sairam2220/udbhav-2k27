@@ -1,14 +1,18 @@
 import { AdminCard } from "@/components/admin/AdminShell";
 import { CertificateManagementSection } from "@/components/admin/CertificateManagementSection";
+import { CorrectionPhonesSection } from "@/components/admin/CorrectionPhonesSection";
 import { EmailManagementSection } from "@/components/admin/EmailManagementSection";
 import { HomepageFeatureSection } from "@/components/admin/HomepageFeatureSection";
+import { PrivacyPolicySection } from "@/components/admin/PrivacyPolicySection";
 import { SamplePptSection } from "@/components/admin/SamplePptSection";
 import { TaskManagementSection } from "@/components/admin/TaskManagementSection";
+import { Round2PaymentSection } from "@/components/admin/Round2PaymentSection";
+import { WhatsAppLinksSection } from "@/components/admin/WhatsAppLinksSection";
 import { LEAD_ROLE, VERIFIER_ROLE } from "@/lib/adminLabels";
 import {
   FEE_PER_MEMBER,
   REGISTRATION_DEADLINE_LABEL,
-  ROUND_2_TEAM_FEE,
+  ROUND_2_FEE_PER_MEMBER,
   formatInr,
 } from "@/lib/registration/data";
 
@@ -19,6 +23,10 @@ const TABS = [
   ["ppt", "Sample PPT"],
   ["tasks", "Tasks"],
   ["homepage", "Homepage feature"],
+  ["corrections", "Payment corrections"],
+  ["round2", "Round 2 payment"],
+  ["whatsapp", "WhatsApp groups"],
+  ["privacy", "Privacy Policy"],
 ] as const;
 export type SettingsTab = (typeof TABS)[number][0];
 export const SETTINGS_TABS = TABS.map(([id]) => id) as string[];
@@ -45,7 +53,7 @@ export function SettingsSection({
             role="tab"
             aria-selected={tab === id}
             onClick={() => onTabChange(id)}
-            className={`rounded-lg px-3.5 py-2 text-sm font-medium ${tab === id ? "bg-emerald-500/15 text-emerald-200" : "bg-slate-800/50 text-slate-300 hover:text-white"}`}
+            className={`rounded-lg px-3.5 py-2 text-sm font-medium ${tab === id ? "bg-[#0f3b2b] text-emerald-200" : "bg-slate-900/90 text-slate-300 hover:text-white"}`}
           >
             {label}
           </button>
@@ -57,6 +65,10 @@ export function SettingsSection({
       {tab === "ppt" ? <SamplePptSection /> : null}
       {tab === "tasks" ? <TaskManagementSection /> : null}
       {tab === "homepage" ? <HomepageFeatureSection /> : null}
+      {tab === "corrections" ? <CorrectionPhonesSection /> : null}
+      {tab === "round2" ? <Round2PaymentSection /> : null}
+      {tab === "whatsapp" ? <WhatsAppLinksSection /> : null}
+      {tab === "privacy" ? <PrivacyPolicySection /> : null}
     </div>
   );
 }
@@ -73,8 +85,9 @@ const PERMISSIONS: [
     "Teams in assigned domains",
     "Only with their payment",
   ],
-  ["Contact details", "Yes", "No", "Team leader only"],
-  ["Verify, reject or request a correction", "Yes", "No", "Yes"],
+  ["Contact details", "Yes", "No", "Team Captain only"],
+  ["Verify or request a correction", "Yes", "No", "Yes"],
+  ["Reject a payment for good", "Yes, with a reason", "No", "No"],
   ["Change or reopen a decision", "Yes, with a reason", "No", "No"],
   ["Preview and send payment emails", "Yes", "No", "Yes"],
   ["Revenue totals", "Yes", "No", "No"],
@@ -93,7 +106,10 @@ const PERMISSIONS: [
   ["Audit log", "Everything", "No", "Own activity"],
   ["Reports and exports", "Yes", "No", "No"],
   ["Accounts and domain access", "Yes", "No", "No"],
-  ["Certificates and settings", "Yes", "No", "No"],
+  ["Certificates, settings and Privacy Policy", "Yes", "No", "No"],
+  ["Round 2 payment settings", "Yes", "No", "No"],
+  ["WhatsApp group links", "Yes", "No", "No"],
+  ["Phone numbers for corrections", "Yes", "No", "No"],
 ];
 
 function EventRules() {
@@ -107,7 +123,7 @@ function EventRules() {
           {[
             ["Registration deadline", REGISTRATION_DEADLINE_LABEL],
             ["Round 1 fee", `${formatInr(FEE_PER_MEMBER)} per Avenger`],
-            ["Round 2 fee", `${formatInr(ROUND_2_TEAM_FEE)} per team`],
+            ["Round 2 fee", `${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger`],
           ].map(([label, value]) => (
             <div key={label}>
               <dt className="text-slate-400">{label}</dt>
@@ -120,7 +136,12 @@ function EventRules() {
         title="What each role can do"
         subtitle="Checked by the server on every request."
       >
-        <div className="overflow-x-auto">
+        <div
+          className="overflow-x-auto"
+          tabIndex={0}
+          role="region"
+          aria-label="What each role can do"
+        >
           <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="text-xs text-slate-400">
               <tr>

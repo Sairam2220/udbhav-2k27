@@ -6,6 +6,9 @@
 //   - public Tasks page (approved/published + in date range)
 //   - which optional buttons the home page shows below Register Now
 //   - Hackathon Task Board, only while an admin shows it on the home page
+//   - the published Privacy Policy text
+//   - the invite links of the two WhatsApp groups
+//   - whether Round 2 payments are open
 // Uses the service role internally so only approved, currently-active content
 // is ever returned. Files are sent by this function itself, never as a storage
 // link: a link would keep working after the content is hidden, and would show
@@ -21,7 +24,10 @@ import {
 } from "../_shared/auth.ts";
 import { monitored } from "../_shared/events.ts";
 import { homeButtons } from "../_shared/homeButtons.ts";
+import { readPrivacyPolicy } from "../_shared/privacyPolicy.ts";
 import { publicTaskBoard } from "../_shared/teamTasks.ts";
+import { readWhatsAppLinks } from "../_shared/whatsappLinks.ts";
+import { round2PaymentsOpen } from "../_shared/round2Settings.ts";
 
 const PPT_BUCKET = "sample-ppt";
 const TASK_BUCKET = "task-attachments";
@@ -94,6 +100,10 @@ async function handle(req: Request): Promise<Response> {
     if (action === "home_buttons")
       return jsonResponse({ ok: true, ...(await homeButtons(admin)) });
     if (action === "task_board") return await publicTaskBoard(admin);
+    if (action === "privacy_policy") return await readPrivacyPolicy(admin);
+    if (action === "round2_status")
+      return jsonResponse({ ok: true, open: await round2PaymentsOpen(admin) });
+    if (action === "whatsapp_links") return await readWhatsAppLinks(admin);
 
     if (action === "feature") {
       const { data: cfg } = await admin

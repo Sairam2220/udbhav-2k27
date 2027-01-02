@@ -86,9 +86,9 @@ export function AdminShell<T extends string>({
   );
 
   return (
-    <div className="admin-scope flex min-h-screen w-full bg-slate-950 text-slate-100">
+    <div className="admin-scope flex min-h-screen w-full text-slate-100">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-slate-800 bg-slate-900 lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-72 shrink-0 flex-col border-r border-slate-800 bg-slate-900/90 backdrop-blur-md lg:flex">
         <div className="border-b border-slate-800 px-6 py-5">{brand}</div>
         {sidebar}
       </aside>
@@ -167,7 +167,7 @@ export function AdminCard({
 }) {
   return (
     <section
-      className={`rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6 ${className}`}
+      className={`rounded-2xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6 ${className}`}
     >
       {title || actions ? (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -212,7 +212,7 @@ export function StatCard({
     problem: "text-rose-300",
   } as const;
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+    <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4 sm:p-5">
       <p className="text-sm text-slate-300">{label}</p>
       <p
         className={`mt-1.5 font-display font-bold tracking-tight tabular-nums ${large ? "text-3xl sm:text-4xl" : "text-2xl"} ${tones[tone]}`}
@@ -307,7 +307,7 @@ export function EmptyState({ children }: { children: ReactNode }) {
 }
 
 export const secondaryButtonClass =
-  "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 px-3.5 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-emerald-500/50 hover:text-emerald-200 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-emerald-500/50 hover:text-emerald-200 disabled:cursor-not-allowed disabled:opacity-50";
 export const primaryButtonClass =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-emerald-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50";
 

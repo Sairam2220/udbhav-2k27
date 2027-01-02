@@ -700,7 +700,7 @@ const reg = (o = {}) => {
     "lookup: shortlisted, no member data",
     r.j.team?.shortlisted === true &&
       r.j.round2Payment === null &&
-      !/@example|98765/.test(JSON.stringify(r.j)),
+      !/@example\.com|98765/.test(JSON.stringify(r.j)),
     r,
   );
   ok(
@@ -726,8 +726,8 @@ const reg = (o = {}) => {
   );
   let rows = await q1(T.code);
   ok(
-    "Round 2 fee is ₹800 for 6 members, separate from Round 1",
-    rows.length === 2 && rows[1].a === 800 && rows[0].a === 300,
+    "Round 2 fee is ₹4,800 for 6 members, separate from Round 1",
+    rows.length === 2 && rows[1].a === 4800 && rows[0].a === 300,
     rows,
   );
   const st8 = async () => {
@@ -745,7 +745,7 @@ const reg = (o = {}) => {
   r = await fn(
     "admin-payment",
     {
-      action: "reject",
+      action: "request_correction",
       paymentId: rows[1].id,
       reason: "Blurred screenshot",
       reasonCode: "Other",
@@ -754,20 +754,22 @@ const reg = (o = {}) => {
   );
   rows = await q1(T.code);
   ok(
-    "Round 2 reject keeps registration confirmed",
-    r.s === 200 && rows[0].rs === "confirmed" && rows[1].s === "rejected",
+    "Round 2 correction keeps registration confirmed",
+    r.s === 200 &&
+      rows[0].rs === "confirmed" &&
+      rows[1].s === "correction_requested",
     [r, rows],
   );
   r = await fn("get-registration", { teamId: T.code, email: T.email });
   ok(
-    "team sees the rejection reason",
+    "team sees what to correct",
     r.j.round2Payment?.rejectionReason === "Blurred screenshot",
     r,
   );
   r = await R2(T);
   rows = await q1(T.code);
   ok(
-    "rejected Round 2 payment can be resubmitted",
+    "corrected Round 2 payment can be resubmitted",
     r.s === 200 && rows.length === 2 && rows[1].s === "under_review",
     [r, rows],
   );
@@ -789,8 +791,8 @@ const reg = (o = {}) => {
   ok("cannot undo shortlist once paid", r.s === 409, r);
   const rev1 = await st8();
   ok(
-    "revenue: Round 2 +800, Round 1 unchanged",
-    rev1.round2Revenue - rev0.round2Revenue === 800 &&
+    "revenue: Round 2 +4800, Round 1 unchanged",
+    rev1.round2Revenue - rev0.round2Revenue === 4800 &&
       rev1.round1Revenue === rev0.round1Revenue &&
       rev1.totalRevenue === rev1.round1Revenue + rev1.round2Revenue,
     [rev0, rev1],
@@ -832,8 +834,13 @@ const reg = (o = {}) => {
     )
   ).rows;
   ok(
-    "no automatic email after registration, payments or decisions",
-    ml.length === 0,
+    "emails: one per verified or corrected payment, one to the reviewer",
+    ml
+      .map((x) => x.t)
+      .sort()
+      .join() ===
+      "payment_approved,payment_approved,payment_correction_requested,resubmission_notice" &&
+      ml.every((x) => x.s === "sent"),
     ml,
   );
   await pg.query(
@@ -853,8 +860,8 @@ const reg = (o = {}) => {
       "alter table payments enable trigger payments_round2_eligible",
     );
     ok(
-      "database refuses a Round 2 amount other than ₹800",
-      /round2_amount/.test(e?.message),
+      "database refuses a Round 2 amount other than ₹800 per member",
+      /round2_amount/i.test(e?.message),
       e?.message,
     );
   }

@@ -197,18 +197,23 @@ const U = "http://localhost:5174";
     await v.waitForTimeout(500);
     await shot(v, "v-review");
     await d.getByRole("button", { name: "Mark as Verified" }).click();
+    fs.writeFileSync(S + "/refuse", "1");
     await v.getByRole("button", { name: "Yes, continue" }).click();
-    await d.getByText("The team has not been told").waitFor();
-    ok("verified; nothing emailed", mails().length === n0);
+    await d.getByText(/The decision is saved, but the team was not/).waitFor();
+    fs.rmSync(S + "/refuse");
+    await d.getByText(/The last attempt failed/).waitFor();
+    ok(
+      "verified; a failed email is reported at once",
+      mails().length === n0 &&
+        /The last attempt failed/.test(await d.innerText()),
+    );
     ok(
       "verifier has no override",
       (await d
         .getByRole("button", { name: "Change this decision" })
         .count()) === 0,
     );
-    await d
-      .getByRole("button", { name: "Send Payment Verified Email" })
-      .click();
+    await d.getByRole("button", { name: "Try again" }).click();
     await d.locator("iframe").waitFor();
     await v.waitForTimeout(700);
     const f = await d.frameLocator("iframe").locator("body").innerText();
@@ -251,18 +256,20 @@ const U = "http://localhost:5174";
       .first()
       .getByRole("button", { name: /^Review:/ })
       .click();
-    await d.getByRole("tab", { name: "Rejected" }).click();
+    ok(
+      "a verifier cannot reject",
+      (await d.getByRole("tab", { name: /Reject/ }).count()) === 0,
+    );
+    await d.getByRole("tab", { name: "Correction Required" }).click();
     await d.locator("#reason-code").selectOption({ index: 1 });
     await d.locator("#reject-reason").fill("Transaction not found");
-    await d.getByRole("button", { name: "Mark as Rejected" }).click();
-    await v.getByRole("button", { name: "Yes, continue" }).click();
-    await d
-      .getByRole("button", { name: "Send Payment Rejected Email" })
-      .click();
+    await d.getByRole("button", { name: "Request Correction" }).click();
     fs.writeFileSync(S + "/refuse", "1");
+    await v.getByRole("button", { name: "Yes, continue" }).click();
+    await d.getByRole("button", { name: "Try again" }).click();
     await d.getByRole("button", { name: "Send Email", exact: true }).click();
     await d.getByText(/The email was not sent/).waitFor();
-    await d.getByText("The last attempt failed").waitFor();
+    await d.getByText(/The last attempt failed/).waitFor();
     ok(
       'failure shown, never "Sent"',
       /Failed/.test(await d.innerText()) && mails().length === n0 + 2,
@@ -289,7 +296,14 @@ const U = "http://localhost:5174";
     );
     await nav(v, "Verified Payments");
     ok("verified page", (await main(v)).includes(T.team_id));
+    for (const s of ["under_review", "rejected"])
+      await db.query("update payments set payment_status=$2 where id=$1", [
+        R.id,
+        s,
+      ]);
+    await v.reload();
     await nav(v, "Rejected Payments");
+    await v.getByText(R.team_id).first().waitFor();
     ok(
       "rejected page",
       (await main(v)).includes(R.team_id) &&
@@ -350,11 +364,10 @@ const U = "http://localhost:5174";
       (await ad.getByRole("tab", { name: "Verified" }).count()) === 0,
     );
     await ad.locator("#reject-reason").fill("Refunded by the bank");
-    await ad
-      .getByRole("button", { name: /Mark as Rejected|Request Corrected/ })
-      .click();
+    await ad.getByRole("button", { name: "Request Correction" }).click();
     await a.getByRole("button", { name: "Yes, continue" }).click();
-    await ad.getByText("The team has not been told").waitFor();
+    await ad.getByText(/sent back for correction/).waitFor();
+    await ad.getByText("Decision reopened by an admin").waitFor();
     const at = await ad.innerText();
     ok(
       "override saved with reason in history",

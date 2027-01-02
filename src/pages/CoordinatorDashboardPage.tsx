@@ -98,7 +98,7 @@ export function CoordinatorDashboardPage() {
 
   if (loading) {
     return (
-      <div className="admin-scope flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-400">
+      <div className="admin-scope flex min-h-screen items-center justify-center text-sm text-slate-400">
         Checking your session…
       </div>
     );
@@ -106,7 +106,7 @@ export function CoordinatorDashboardPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <div className="admin-scope flex min-h-screen items-center justify-center bg-slate-950 px-5">
+      <div className="admin-scope flex min-h-screen items-center justify-center px-5">
         <p className="max-w-md rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-amber-200">
           Supabase is not configured. Sign-in is unavailable.
         </p>
@@ -118,7 +118,7 @@ export function CoordinatorDashboardPage() {
     if (user && isAdmin) {
       // An admin who is not a lead as well: only a lead row opens this page.
       return (
-        <div className="admin-scope flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 px-5 text-center text-slate-100">
+        <div className="admin-scope flex min-h-screen flex-col items-center justify-center gap-4 px-5 text-center text-slate-100">
           <h1 className="font-display text-xl font-semibold text-white">
             Admin account detected
           </h1>

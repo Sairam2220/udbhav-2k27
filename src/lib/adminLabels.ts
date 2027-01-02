@@ -22,7 +22,6 @@ export const domainOptions = (used: readonly string[] = []) =>
   );
 
 export const STAGE_LABELS: Record<Stage, string> = {
-  DRAFT: "Draft",
   INCOMPLETE: "Incomplete",
   PENDING_PAYMENT: "Pending Payment",
   PAYMENT_SUBMITTED: "Payment Submitted",
@@ -30,7 +29,6 @@ export const STAGE_LABELS: Record<Stage, string> = {
   PAYMENT_VERIFIED: "Payment Verified",
   PAYMENT_REJECTED: "Payment Rejected",
   CORRECTION_REQUIRED: "Correction Required",
-  EXPIRED: "Expired",
   CONFIRMED: "Confirmed",
 };
 
@@ -57,6 +55,10 @@ const ACTIONS: Record<string, string> = {
   ppt_uploaded: "Sample PPT uploaded",
   ppt_file_replaced: "Sample PPT file replaced",
   ppt_deleted: "Sample PPT deleted",
+  privacy_policy_published: "Privacy Policy published",
+  round2_payment_settings_changed: "Round 2 payment settings changed",
+  whatsapp_links_changed: "WhatsApp group links changed",
+  correction_phones_changed: "Phone numbers for corrections changed",
 };
 export function actionLabel(action: string): string {
   if (ACTIONS[action]) return ACTIONS[action];
@@ -112,6 +114,7 @@ const EMAIL_TYPES: Record<string, string> = {
   payment_approved: "Payment verified",
   payment_rejected: "Payment rejected",
   payment_correction_requested: "Correction required",
+  resubmission_notice: "Corrected payment received",
   verifier_invitation: `${VERIFIER_ROLE} invitation`,
   verifier_access_reset: `${VERIFIER_ROLE} password link`,
   test: "Test",

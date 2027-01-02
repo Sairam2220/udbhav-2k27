@@ -88,7 +88,6 @@ const EMPTY: AdminData = {
   members: [],
   payments: [],
   submissions: [],
-  drafts: [],
 };
 /** Sections that show the shared team and payment data. */
 const DATA_SECTIONS: AdminSection[] = [
@@ -166,7 +165,7 @@ export function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <div className="admin-scope flex min-h-screen items-center justify-center bg-slate-950 px-5 text-sm text-slate-400">
+      <div className="admin-scope flex min-h-screen items-center justify-center px-5 text-sm text-slate-400">
         Checking admin session…
       </div>
     );
@@ -174,7 +173,7 @@ export function AdminDashboardPage() {
 
   if (!isSupabaseConfigured) {
     return (
-      <div className="admin-scope flex min-h-screen items-center justify-center bg-slate-950 px-5">
+      <div className="admin-scope flex min-h-screen items-center justify-center px-5">
         <p className="max-w-md rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm text-amber-200">
           Supabase is not configured. Set VITE_SUPABASE_URL and
           VITE_SUPABASE_ANON_KEY to use the admin dashboard.
@@ -189,7 +188,7 @@ export function AdminDashboardPage() {
 
   if (!isAdmin) {
     return (
-      <div className="admin-scope flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 px-5 text-center text-slate-100">
+      <div className="admin-scope flex min-h-screen flex-col items-center justify-center gap-4 px-5 text-center text-slate-100">
         <ShieldCheck className="h-10 w-10 text-rose-300" aria-hidden="true" />
         <h1 className="font-display text-xl font-semibold text-white">
           Admin access required

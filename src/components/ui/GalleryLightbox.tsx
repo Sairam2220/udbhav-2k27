@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import type { GalleryPhoto } from '@/data/gallery';
@@ -19,6 +19,15 @@ export function GalleryLightbox({
   const isOpen = activeIndex !== null && activeIndex >= 0 && activeIndex < items.length;
   const currentItem = isOpen ? items[activeIndex] : null;
   const canNavigate = items.length > 1;
+  const dialog = useRef<HTMLDivElement>(null);
+
+  // The keyboard moves into the photo while it is open, then back to the card.
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    dialog.current?.focus();
+    return () => previous?.focus({ preventScroll: true });
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || activeIndex === null) return;
@@ -29,6 +38,17 @@ export function GalleryLightbox({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         onClose();
+      } else if (event.key === 'Tab') {
+        // Stay on the buttons of the photo, not on the page behind it.
+        const buttons = [
+          ...(dialog.current?.querySelectorAll<HTMLElement>('button') ?? []),
+        ];
+        const at = buttons.indexOf(document.activeElement as HTMLElement);
+        const next = event.shiftKey
+          ? at <= 0 ? buttons.length - 1 : at - 1
+          : (at + 1) % buttons.length;
+        event.preventDefault();
+        buttons[next]?.focus();
       } else if (canNavigate && event.key === 'ArrowRight') {
         onNavigate((activeIndex + 1) % items.length);
       } else if (canNavigate && event.key === 'ArrowLeft') {
@@ -54,11 +74,13 @@ export function GalleryLightbox({
   // position and cut the overlay, and the navbar would cover it.
   return createPortal(
     <div
+      ref={dialog}
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-label={currentItem.alt}
       onClick={onClose}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-[#010503]/92 p-4 backdrop-blur-xl sm:p-6"
+      className="fixed inset-0 z-[70] flex outline-none items-center justify-center bg-[#010503]/92 p-4 backdrop-blur-xl sm:p-6"
     >
       <button
         type="button"

@@ -43,7 +43,18 @@
 //   audit_list            — audit log with filters
 
 import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
+import { publishPrivacyPolicy } from "../_shared/privacyPolicy.ts";
 import {
+  correctionPhones,
+  saveCorrectionPhones,
+} from "../_shared/corrections.ts";
+import { saveWhatsAppLinks } from "../_shared/whatsappLinks.ts";
+import {
+  readRound2Settings,
+  saveRound2Settings,
+} from "../_shared/round2Settings.ts";
+import {
+  authFailure,
   errorResponse,
   forbidden,
   handleOptions,
@@ -63,10 +74,8 @@ import {
   buildAnalytics,
   buildMetrics,
   loadDataset,
-  openDrafts,
   readFilters,
   registrationStage,
-  type ReservationRow,
 } from "../_shared/metrics.ts";
 import { loadOperations } from "../_shared/operations.ts";
 import { normalizeTransactionId, paymentChecks } from "../_shared/payments.ts";
@@ -205,8 +214,7 @@ async function handle(req: Request): Promise<Response> {
   try {
     caller = await requireAdmin(req, admin);
   } catch (err) {
-    console.error("admin-api auth error", err);
-    return errorResponse("Could not verify admin access.", 500);
+    return authFailure("admin-api", err, "Could not verify admin access.");
   }
   if (!caller) return forbidden("Admin access required.");
   const actor: Actor = { id: caller.id, email: caller.email, role: "admin" };
@@ -269,6 +277,27 @@ async function handle(req: Request): Promise<Response> {
       case "home_button_visibility":
         return await setHomeButton(admin, actor, body.button, body.visible);
 
+      case "round2_settings":
+        return await readRound2Settings(admin);
+
+      case "round2_settings_save":
+        return await saveRound2Settings(admin, actor, body);
+
+      case "correction_phones":
+        return jsonResponse({
+          ok: true,
+          phones: await correctionPhones(admin),
+        });
+
+      case "correction_phones_save":
+        return await saveCorrectionPhones(admin, actor, body);
+
+      case "whatsapp_links_save":
+        return await saveWhatsAppLinks(admin, actor, body);
+
+      case "privacy_policy_publish":
+        return await publishPrivacyPolicy(admin, actor, body);
+
       case "report": {
         const type = s(body.type) as ReportType;
         if (!REPORT_TYPES.includes(type))
@@ -296,59 +325,47 @@ async function handle(req: Request): Promise<Response> {
       }
 
       case "export": {
-        const [teamsRes, membersRes, paymentsRes, pptRes, draftsRes] =
-          await Promise.all([
-            fetchAll((a, b) =>
-              admin
-                .from("teams")
-                .select(
-                  "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
-                )
-                .order("created_at", { ascending: false })
-                .order("id")
-                .range(a, b),
-            ),
-            fetchAll((a, b) =>
-              admin
-                .from("team_members")
-                .select("*")
-                .order("member_number", { ascending: true })
-                .order("id")
-                .range(a, b),
-            ),
-            fetchAll((a, b) =>
-              admin
-                .from("payments")
-                .select(
-                  "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, submitted_at, verification_started_at, received_amount, received_on, created_at",
-                )
-                .order("id")
-                .range(a, b),
-            ),
-            fetchAll((a, b) =>
-              admin
-                .from("ppt_submissions")
-                .select(SUBMISSION_COLUMNS)
-                .order("team_id")
-                .range(a, b),
-            ),
-            fetchAll<ReservationRow>((a, b) =>
-              admin
-                .from("team_id_reservations")
-                .select(
-                  "team_id, team_name, team_size, created_at, expires_at, used_at",
-                )
-                .is("used_at", null)
-                .order("team_id")
-                .range(a, b),
-            ),
-          ]);
+        const [teamsRes, membersRes, paymentsRes, pptRes] = await Promise.all([
+          fetchAll((a, b) =>
+            admin
+              .from("teams")
+              .select(
+                "id, team_id, team_name, team_size, domain_id, problem_statement_id, registration_status, shortlisted_at, created_at",
+              )
+              .order("created_at", { ascending: false })
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("team_members")
+              .select("*")
+              .order("member_number", { ascending: true })
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("payments")
+              .select(
+                "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, reviewed_at, submitted_at, verification_started_at, received_amount, received_on, created_at",
+              )
+              .order("id")
+              .range(a, b),
+          ),
+          fetchAll((a, b) =>
+            admin
+              .from("ppt_submissions")
+              .select(SUBMISSION_COLUMNS)
+              .order("team_id")
+              .range(a, b),
+          ),
+        ]);
         if (
           teamsRes.error ||
           membersRes.error ||
           paymentsRes.error ||
-          pptRes.error ||
-          draftsRes.error
+          pptRes.error
         ) {
           return errorResponse("Could not export data.", 500);
         }
@@ -390,11 +407,8 @@ async function handle(req: Request): Promise<Response> {
             }).filter((c) => c.status !== "pass"),
           })),
           submissions: pptRes.data,
-          // Started on the website but never submitted.
-          drafts: openDrafts({
-            reservations: draftsRes.data,
-            teams: teamsRes.data,
-          }),
+          // The website built before this change still reads the list.
+          drafts: [],
         });
       }
 

@@ -1,15 +1,15 @@
 import { FileText, Rocket } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { ROUTES } from "@/constants/routes";
-import { ActionLink } from "@/components/ui/ActionLink";
+import { MagicButton } from "@/components/ui/MagicButton";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { useReveal } from "@/hooks/useReveal";
 
 const ROUND_ICONS = [FileText, Rocket] as const;
 
 /**
- * Hackathon Journey: the two rounds on one connected line — horizontal from
- * md up, vertical on phones.
+ * Hackathon Journey: the announced rounds on one connected line — horizontal
+ * from md up, vertical on phones.
  */
 export function HomeJourney() {
   const { ref, isVisible } = useReveal<HTMLElement>(0.05);
@@ -27,7 +27,11 @@ export function HomeJourney() {
       >
         <SectionHeading title="Hackathon Journey" align="center" />
 
-        <ol className="journey-line relative mt-12 grid grid-cols-1 gap-12 md:mt-16 md:grid-cols-2 md:gap-10">
+        <ol
+          className={`journey-line relative mt-12 grid grid-cols-1 gap-12 md:mt-16 md:gap-10 ${
+            siteConfig.event.rounds.length > 1 ? "md:grid-cols-2" : ""
+          }`}
+        >
           {siteConfig.event.rounds.map((round, index) => {
             const Icon = ROUND_ICONS[index] ?? Rocket;
             return (
@@ -62,10 +66,10 @@ export function HomeJourney() {
         </ol>
 
         <div className="mt-14 flex justify-center">
-          <ActionLink
+          <MagicButton
             to={ROUTES.DOMAINS}
             label="View Problem Statements"
-            variant="primary"
+            variant="simple"
           />
         </div>
       </div>

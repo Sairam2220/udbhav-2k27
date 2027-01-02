@@ -27,11 +27,11 @@ export function PaymentStateNote({
     <div className="flex items-start gap-2.5 text-left">
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${color}`} aria-hidden="true" />
       <div>
-        <p className="text-sm text-sage-muted">
-          Round 1 payment:{" "}
-          <strong className={`font-semibold ${color}`}>
-            {PAYMENT_STATE_LABELS[status]}
-          </strong>
+        <p
+          data-testid="payment-state"
+          className={`text-base font-semibold ${color}`}
+        >
+          {PAYMENT_STATE_LABELS[status]}
         </p>
         <p className="mt-0.5 text-sm leading-relaxed text-sage-bright">
           {message}

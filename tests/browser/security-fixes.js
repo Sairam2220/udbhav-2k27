@@ -42,10 +42,8 @@ const ok = (n, c, x) => {
     utr = "41230" + k;
   await p.goto(U + "/register");
   ok(
-    "register page links to Team ID recovery",
-    (await p
-      .getByRole("link", { name: "Find your Team ID" })
-      .getAttribute("href")) === "/round-2?find=utr",
+    "register page has no Team ID recovery link",
+    (await p.getByText(/Already registered|Find your Team ID/).count()) === 0,
   );
   await p.screenshot({ path: S + "/shots/fx-reg.png" });
   await p.fill("#teamName", "Fix " + k);
@@ -101,7 +99,7 @@ const ok = (n, c, x) => {
   await p.unroute(/submit-registration/);
   await go();
   await p.getByText("Registration Submitted").waitFor();
-  const id = (await txt(p)).match(/Team ID: (UDB27-T-\d+)/)?.[1];
+  const id = await p.getByTestId("team-id-large").innerText();
   const rows = (
     await pg.query(
       "select t.team_id from payments p join teams t on t.id=p.team_id where p.transaction_id=$1",
@@ -118,12 +116,12 @@ const ok = (n, c, x) => {
     [utr],
   );
   await p.reload();
-  await p.getByText("Team ID: " + id).waitFor();
-  await p.getByText("Reason: Blurred").waitFor();
+  await p.getByTestId("team-id-large").getByText(id).waitFor();
+  await p.getByTestId("correction-reason").getByText("Blurred").waitFor();
   let t = await txt(p);
   ok(
     "reload keeps the Team ID and shows the live status",
-    /Correction Requested/.test(t) &&
+    /Corrections Required – Action Needed/.test(t) &&
       !/AVENGER-2/.test(t) &&
       t.includes("Fix " + k),
     t.slice(0, 500),
@@ -140,26 +138,27 @@ const ok = (n, c, x) => {
     "another team starts with an empty form",
     (await p.inputValue("#teamName")) === "" && !(await txt(p)).includes(id),
   );
-  await p.getByRole("link", { name: "Find your Team ID" }).click();
+  await p.goto(U + "/correct-payment");
+  await p.getByRole("button", { name: "Lost your Team ID?" }).click();
   await p.locator("#paid-utr").waitFor();
-  await p.getByRole("button", { name: "Find My Team" }).click();
+  await p.getByRole("button", { name: "Continue" }).click();
   ok(
     "recovery form asks for both fields",
     (await p.getByText("Enter the UTR of your payment.").count()) === 1,
   );
   await p.fill("#paid-utr", utr);
-  await p.fill("#round2-email", "wrong@example.com");
-  await p.getByRole("button", { name: "Find My Team" }).click();
+  await p.fill("#correct-email", "wrong@example.com");
+  await p.getByRole("button", { name: "Continue" }).click();
   await p.getByText("Registration not found.").waitFor();
   ok("wrong email finds nothing", !(await txt(p)).includes(id));
   await p.screenshot({ path: S + "/shots/fx-find.png" });
-  await p.fill("#round2-email", em);
-  await p.getByRole("button", { name: "Find My Team" }).click();
+  await p.fill("#correct-email", em);
+  await p.getByRole("button", { name: "Continue" }).click();
   await p.getByText(id).waitFor();
   t = await txt(p);
   ok(
     "recovery shows Team ID; Round 1 still being checked",
-    /not verified yet/.test(t) &&
+    /Under Review[\s\S]*No correction is needed/.test(t) &&
       (await p.locator("#transactionId").count()) === 0,
     t,
   );
@@ -167,11 +166,11 @@ const ok = (n, c, x) => {
   await p.screenshot({ path: S + "/shots/fx-found.png" });
   await p.getByRole("button", { name: "Change team" }).click();
   await p.getByRole("button", { name: "I know my Team ID" }).click();
-  await p.locator("#round2-team-id").waitFor();
+  await p.locator("#correct-team-id").waitFor();
   ok(
     "switch back to Team ID",
-    (await p.locator("#round2-team-id").count()) === 1 &&
-      /\/round-2$/.test(p.url()),
+    (await p.locator("#correct-team-id").count()) === 1 &&
+      /\/correct-payment$/.test(p.url()),
   );
   // admin: reversed Round 1 under an approved Round 2
   const tid = (await pg.query("select id from teams where team_id=$1", [id]))
@@ -192,6 +191,7 @@ const ok = (n, c, x) => {
     [await pid(1), adm],
   );
   await pg.query("update teams set shortlisted_at=now() where id=$1", [tid]);
+  await p.goto(U + "/round-2");
   await p.fill("#round2-team-id", id);
   await p.fill("#round2-email", em);
   await p.getByRole("button", { name: "Find My Team" }).click();
@@ -214,13 +214,15 @@ const ok = (n, c, x) => {
   };
   await find();
   ok(
-    "confirmed and shortlisted: ₹800 form opens",
-    (await p.getByTestId("round2-total").innerText()) === "₹800",
+    "confirmed and shortlisted: ₹3,200 form opens",
+    (await p.getByTestId("round2-total").innerText()) === "₹3,200" &&
+      (await p.getByTestId("payment-qr").getAttribute("aria-label")) ===
+        "UDBHAV 2K27 Round 2 payment QR code for ₹3200",
   );
   await p.fill("#transactionId", "SBIN3221" + k + "1");
   await p.setInputFiles("#payment-screenshot", S + "/px.png");
   await p.getByRole("button", { name: "Submit Round 2 Payment" }).click();
-  await p.getByText(/Round 2 payment of ₹800/).waitFor();
+  await p.getByText(/Round 2 payment of ₹3,200/).waitFor();
   ok("Round 2 submitted with a NEFT reference", true);
   await pg
     .query(

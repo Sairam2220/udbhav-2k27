@@ -8,7 +8,6 @@ import {
   classifyTeams,
   istDay,
   loadDataset,
-  openDrafts,
   type ClassifiedTeam,
 } from "./metrics.ts";
 
@@ -213,7 +212,7 @@ export async function buildReport(
       };
       rows.push([
         `Round ${round}`,
-        round === 1 ? "₹50 per Avenger" : "₹800 per team",
+        round === 1 ? "₹50 per Avenger" : "₹800 per Avenger",
         ...part("approved"),
         ...part("pending", "under_review"),
         ...part("correction_requested"),
@@ -270,9 +269,9 @@ export async function buildReport(
   const teamColumns = [
     "Team ID",
     "Team Name",
-    "Team Leader",
-    "Leader Email",
-    "Leader Phone",
+    "Team Captain",
+    "Captain Email",
+    "Captain Phone",
     "Domain",
     "PS ID",
     "Avengers",
@@ -362,19 +361,8 @@ export async function buildReport(
         "Planned Avengers",
         "Status",
         "Started (IST)",
-        "Expires (IST)",
       ],
       rows: [
-        ...openDrafts(data)
-          .filter((d) => inRange(d.created_at))
-          .map((d): Cell[] => [
-            d.team_id,
-            d.team_name,
-            d.team_size,
-            d.stage,
-            time(d.created_at),
-            time(d.expires_at),
-          ]),
         ...selected
           .filter((t) => !t.complete)
           .map((t): Cell[] => [
@@ -383,7 +371,6 @@ export async function buildReport(
             t.team_size,
             t.stage,
             time(t.created_at),
-            null,
           ]),
       ],
     };

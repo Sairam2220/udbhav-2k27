@@ -185,3 +185,50 @@ export async function findSameRegistration(
       }
     : null;
 }
+
+export const TEAM_NAME_TAKEN =
+  "This team name already exists. Please choose another team name.";
+export const STUDENT_TAKEN = {
+  registrationNumber:
+    "this registration number is already registered in another team.",
+  email: "this email address is already registered in another team.",
+};
+export interface StudentConflict {
+  memberNumber: number;
+  field: keyof typeof STUDENT_TAKEN;
+}
+
+/** The students named in a STUDENT_ALREADY_REGISTERED error (0015). */
+export function studentConflicts(details: unknown): StudentConflict[] {
+  try {
+    const list = JSON.parse(String(details));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Whether this team name or one of these students is already registered. */
+export async function checkConflicts(
+  supabase: SupabaseClient,
+  teamName: unknown,
+  members: unknown,
+): Promise<{ teamNameTaken: boolean; members: StudentConflict[] }> {
+  const students = (Array.isArray(members) ? members.slice(0, 6) : []).map(
+    (m, i) => ({
+      memberNumber: [1, 2, 3, 4, 5, 6].includes(m?.memberNumber)
+        ? m.memberNumber
+        : i + 1,
+      registrationNumber: text(m?.registrationNumber).slice(0, 50),
+      email: text(m?.email).slice(0, 254),
+      collegeType: text(m?.collegeType).slice(0, 10),
+      collegeName: text(m?.collegeName).slice(0, 200),
+    }),
+  );
+  const { data, error } = await supabase.rpc("registration_conflicts", {
+    p_team_name: text(teamName).slice(0, 100),
+    p_members: students,
+  });
+  if (error) throw new Error(`registration_conflicts: ${error.message}`);
+  return data;
+}

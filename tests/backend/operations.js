@@ -246,7 +246,11 @@ let k = (Date.now() + 5e7) % 1e8;
     "select status,subject from email_logs where team_id=$1 and email_type='payment_correction_requested'",
     [a1.id],
   );
-  ok("a correction request sends no email by itself", em.length === 0, em);
+  ok(
+    "a correction request sends one email",
+    em.length === 1 && em[0].status === "sent",
+    em,
+  );
   m = await M();
   ok(
     "correction is separate from pending and revenue",
@@ -301,15 +305,22 @@ let k = (Date.now() + 5e7) % 1e8;
   );
   r = await re(a1);
   ok(
-    "rejected Round 1 payment can be resubmitted",
-    r.s === 200 &&
+    "rejected Round 1 payment cannot be resubmitted",
+    r.s === 409 &&
       (
         await q("select registration_status s from teams where id=$1", [a1.id])
-      )[0].s === "pending_payment",
+      )[0].s === "rejected",
     r,
   );
-  r = await pay(a1.p.id, "approve", yes(200));
-  ok("then approved", r.j.registrationStatus === "confirmed", r);
+  r = await pay(a1.p.id, "approve", {
+    ...yes(200),
+    overrideReason: "Found it in the statement",
+  });
+  ok(
+    "an admin can still approve it",
+    r.j.registrationStatus === "confirmed",
+    r,
+  );
   r = await re(a1);
   ok("no resubmission after approval", r.s === 409, r);
   {
@@ -335,7 +346,12 @@ let k = (Date.now() + 5e7) % 1e8;
     "select email_type from email_logs where team_id=$1 order by created_at",
     [a1.id],
   );
-  ok("no automatic emails at all", em.length === 0, em);
+  ok(
+    "emails: correction, notice to the reviewer, verified; none for the rejection",
+    em.map((x) => x.email_type).join() ===
+      "payment_correction_requested,resubmission_notice,payment_approved",
+    em,
+  );
   // ---- database guards even for the service role
   const db = async (s) => {
     try {
@@ -722,14 +738,18 @@ let k = (Date.now() + 5e7) % 1e8;
       },
     });
   r = await r2();
-  ok("Round 2 submitted", r.s === 200 && r.j.amount === 800, r);
+  ok("Round 2 submitted", r.s === 200 && r.j.amount === 4000, r);
   const p2 = (
     await q("select id from payments where team_id=$1 and round=2", [c1.id])
   )[0].id;
   r = await pay(p2, "details");
-  ok("Round 2 expected is ₹800 for 5 members", r.j.expectedAmount === 800, r);
-  r = await pay(p2, "approve", yes(250));
-  ok("Round 2 with ₹250 refused", r.s === 422, r);
+  ok(
+    "Round 2 expected is ₹4,000 for 5 members",
+    r.j.expectedAmount === 4000,
+    r,
+  );
+  r = await pay(p2, "approve", yes(800));
+  ok("Round 2 with only ₹800 refused", r.s === 422, r);
   r = await pay(p2, "request_correction", {
     reason: "Blurred",
     reasonCode: "Screenshot unclear",
@@ -742,11 +762,11 @@ let k = (Date.now() + 5e7) % 1e8;
   r = await r2();
   ok("Round 2 corrected", r.s === 200, r);
   const m3 = await M();
-  r = await pay(p2, "approve", yes(800));
+  r = await pay(p2, "approve", yes(4000));
   const m4 = await M();
   ok(
-    "Round 2 approval: +₹800, confirmed teams unchanged",
-    m4.payments.round2Revenue === m3.payments.round2Revenue + 800 &&
+    "Round 2 approval: +₹4,000, confirmed teams unchanged",
+    m4.payments.round2Revenue === m3.payments.round2Revenue + 4000 &&
       m4.registration.confirmed === m3.registration.confirmed,
     [m3, m4],
   );
@@ -840,29 +860,40 @@ let k = (Date.now() + 5e7) % 1e8;
       after.registration.incomplete === m.registration.incomplete,
     [m.registration, after.registration],
   );
-  // drafts and expiry
+  // forms that were never submitted
   m = await M();
   const dn = "Draft " + k;
   await fn("generate-team-id", { teamName: dn, teamSize: 4 });
-  await fn("generate-team-id", { teamName: dn, teamSize: 4 });
-  let mm = await M();
+  const listed = (await fn("admin-api", { action: "export" }, A)).j;
   ok(
-    "entering details does not raise the counts, the draft is listed once",
-    ["started", "complete", "incomplete", "confirmed"].every(
-      (x) => mm.registration[x] === m.registration[x],
-    ) && mm.registration.stages.DRAFT === m.registration.stages.DRAFT + 1,
-    [m.registration, mm.registration],
+    "a form that was not submitted is not shown or counted",
+    JSON.stringify((await M()).registration) ===
+      JSON.stringify(m.registration) && !JSON.stringify(listed).includes(dn),
+    m.registration,
   );
+  const ids = (name) =>
+    q(
+      "select used_at is not null used from team_id_reservations where team_name=$1",
+      [name],
+    );
   await q(
-    "update team_id_reservations set expires_at=now()-interval '1 day' where team_name=$1",
+    "update team_id_reservations set expires_at=now()-interval '1 day' where team_name=$1 or used_at is not null",
     [dn],
   );
+  const used = async () =>
+    (
+      await q(
+        "select count(*)::int n from team_id_reservations where used_at is not null",
+      )
+    )[0].n;
+  const usedBefore = await used();
   await fn("generate-team-id", { teamName: "Other " + k, teamSize: 4 });
-  mm = await M();
   ok(
-    "expired drafts stay counted as expired",
-    mm.registration.expired === m.registration.expired + 1,
-    mm.registration,
+    "once expired it is deleted; open forms and submitted teams are kept",
+    (await ids(dn)).length === 0 &&
+      (await ids("Other " + k)).length === 1 &&
+      (await used()) === usedBefore,
+    [usedBefore],
   );
   // reports
   const types = [

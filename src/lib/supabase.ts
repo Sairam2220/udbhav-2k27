@@ -1,9 +1,13 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-const env = import.meta.env as Record<string, string | undefined>;
-
-export const SUPABASE_URL = (env["VITE_SUPABASE_URL"] ?? "").trim();
-export const SUPABASE_ANON_KEY = (env["VITE_SUPABASE_ANON_KEY"] ?? "").trim();
+// Each setting is read by its full name. Using import.meta.env as a whole would
+// put every VITE_ setting of the build machine into the public files.
+export const SUPABASE_URL = (
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? ""
+).trim();
+export const SUPABASE_ANON_KEY = (
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? ""
+).trim();
 
 /** True when the frontend has been configured with a Supabase project. */
 export const isSupabaseConfigured =
@@ -22,9 +26,3 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       },
     })
   : null;
-
-/** Read a Vite env value trimmed, returning null when empty. */
-export function readEnv(name: string): string | null {
-  const raw = env[name];
-  return raw && raw.trim() !== "" ? raw.trim() : null;
-}

@@ -31,6 +31,7 @@ interface PaymentRecord {
   reviewed_by_role: string | null;
   received_amount: number | null;
   received_on: string | null;
+  resubmitted_at: string | null;
   created_at: string;
 }
 
@@ -50,7 +51,7 @@ export async function loadPaymentQueue(admin: SupabaseClient) {
   const [payments, teams, members, logs] = await Promise.all([
     read<PaymentRecord>(
       "payments",
-      "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, submitted_at, verification_started_at, verification_started_email, reviewed_at, reviewed_by_email, reviewed_by_role, received_amount, received_on, created_at",
+      "id, team_id, round, transaction_id, screenshot_path, amount, payment_status, rejection_reason, submitted_at, verification_started_at, verification_started_email, reviewed_at, reviewed_by_email, reviewed_by_role, received_amount, received_on, resubmitted_at, created_at",
     ),
     read<{
       id: string;
