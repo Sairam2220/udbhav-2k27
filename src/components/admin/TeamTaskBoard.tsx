@@ -30,7 +30,8 @@ import {
   type TeamTaskRow,
   type TeamTaskTeam,
 } from "@/lib/adminApi";
-import { domainName, domainOptions } from "@/lib/adminLabels";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { domainName } from "@/lib/adminLabels";
 import {
   TASK_PRIORITIES,
   TASK_STATUSES,
@@ -192,9 +193,7 @@ export function TeamTaskBoard({
             label="Domain"
             value={domain}
             onChange={setDomain}
-            options={domainOptions(tasks.map((t) => t.team.domain_id)).map(
-              (d) => [d.id, d.name],
-            )}
+            options={EVENT_DOMAINS.map((d) => [d.id, d.name])}
           />
           <Select
             id="board-status"

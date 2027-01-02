@@ -1,4 +1,4 @@
-import { ALL_DOMAINS, EVENT_DOMAINS, findDomain } from "@/data/heroDomains";
+import { findDomain } from "@/data/heroDomains";
 import type { AuditEntry, Stage } from "@/lib/adminApi";
 
 /** The one combined event role ("lab_tech_lead" in the database). */
@@ -14,12 +14,6 @@ export const roleLabel = (role: string) =>
   })[role] ?? "System";
 
 export const domainName = (id: string) => findDomain(id)?.name ?? id;
-
-/** Domains for filters: today's five, plus an old one only if it has teams. */
-export const domainOptions = (used: readonly string[] = []) =>
-  ALL_DOMAINS.filter(
-    (d) => EVENT_DOMAINS.some((e) => e.id === d.id) || used.includes(d.id),
-  );
 
 export const STAGE_LABELS: Record<Stage, string> = {
   INCOMPLETE: "Incomplete",

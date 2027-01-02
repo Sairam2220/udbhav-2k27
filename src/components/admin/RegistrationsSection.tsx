@@ -18,7 +18,8 @@ import {
   type AdminData,
   type Stage,
 } from "@/lib/adminApi";
-import { STAGE_LABELS, domainName, domainOptions } from "@/lib/adminLabels";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { STAGE_LABELS, domainName } from "@/lib/adminLabels";
 import { PAYMENT_STATUS_LABELS, memberHeading } from "@/lib/registration/data";
 
 interface Row {
@@ -235,7 +236,7 @@ export function RegistrationsSection({
             className={adminInputClass}
           >
             <option value="all">All domains</option>
-            {domainOptions(data.teams.map((t) => t.domain_id)).map((d) => (
+            {EVENT_DOMAINS.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>

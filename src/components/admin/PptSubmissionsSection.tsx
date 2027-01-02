@@ -24,7 +24,8 @@ import {
   type PptSubmissionSettings,
   type PptSubmissionStatus,
 } from "@/lib/adminApi";
-import { domainName, domainOptions } from "@/lib/adminLabels";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { domainName } from "@/lib/adminLabels";
 import { PAYMENT_STATE_LABELS, formatIst } from "@/lib/pptSubmission";
 
 const STATUS: Record<PptSubmissionStatus, string> = {
@@ -293,7 +294,7 @@ export function PptSubmissionsSection({
               className={adminInputClass}
             >
               <option value="all">All domains</option>
-              {domainOptions(all.map((r) => r.domainId)).map((d) => (
+              {EVENT_DOMAINS.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>

@@ -5,7 +5,7 @@ export interface NavItem {
   to: string;
 }
 
-export type DomainSlug = "aiml" | "cyber" | "iot" | "web" | "hma";
+export type DomainSlug = "aiml" | "cyber" | "iot" | "web";
 
 /**
  * Exact per-domain accent palette. These colours are the official domain
@@ -26,7 +26,7 @@ export interface DomainTheme {
 
 export interface OfficialDomain {
   id: DomainSlug;
-  code: "AIML" | "CYBER" | "IOT" | "WEB" | "HMA";
+  code: "AIML" | "CYBER" | "IOT" | "WEB";
   name: string;
   shortName: string;
   tagline: string;

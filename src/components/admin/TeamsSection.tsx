@@ -19,7 +19,8 @@ import {
   type AdminTeamRow,
   type Stage,
 } from "@/lib/adminApi";
-import { STAGE_LABELS, domainName, domainOptions } from "@/lib/adminLabels";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { STAGE_LABELS, domainName } from "@/lib/adminLabels";
 import { PAYMENT_STATUS_LABELS } from "@/lib/registration/data";
 
 /** Submitted teams with their payment, PPT, evaluation and Round 2 state. */
@@ -180,9 +181,7 @@ export function TeamsSection({
             label="Domain"
             value={domain}
             onChange={setDomain}
-            options={domainOptions(data.teams.map((t) => t.domain_id)).map(
-              (d) => [d.id, d.name],
-            )}
+            options={EVENT_DOMAINS.map((d) => [d.id, d.name])}
           />
           <Select
             id="team-stage"

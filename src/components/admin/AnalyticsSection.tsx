@@ -25,12 +25,8 @@ import {
   type LeadAnalyticsData,
   type Stage,
 } from "@/lib/adminApi";
-import {
-  LEAD_ROLE,
-  STAGE_LABELS,
-  domainName,
-  domainOptions,
-} from "@/lib/adminLabels";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { LEAD_ROLE, STAGE_LABELS, domainName } from "@/lib/adminLabels";
 import { findProblemStatement } from "@/data/heroDomains";
 import {
   PAYMENT_STATUS_LABELS,
@@ -191,9 +187,9 @@ function Filters({
           "Domain",
           filters.domain,
           (domain) => set({ domain }),
-          domainOptions()
-            .filter((d) => !domains || domains.includes(d.id))
-            .map((d) => [d.id, d.name]),
+          EVENT_DOMAINS.filter((d) => !domains || domains.includes(d.id)).map(
+            (d) => [d.id, d.name],
+          ),
         )}
         {reviewers ? (
           <>

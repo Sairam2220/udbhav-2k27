@@ -9,7 +9,7 @@ import {
 import { ActionLink } from "@/components/ui/ActionLink";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { ROUTES } from "@/constants/routes";
-import { ALL_DOMAINS, findDomain } from "@/data/heroDomains";
+import { EVENT_DOMAINS, findDomain } from "@/data/heroDomains";
 import { useAutoRefresh } from "@/hooks/useAutoRefresh";
 import { useLoad } from "@/hooks/useLoad";
 import {
@@ -51,7 +51,7 @@ export function TaskBoardPage() {
     () => (error ? [] : (data?.tasks ?? [])),
     [data, error],
   );
-  const domains = ALL_DOMAINS.filter((d) =>
+  const domains = EVENT_DOMAINS.filter((d) =>
     tasks.some((t) => t.domainId === d.id),
   );
   const rows = useMemo(() => {

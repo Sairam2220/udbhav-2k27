@@ -119,6 +119,46 @@ const U = "http://localhost:5174";
     statements.length,
   );
 
+  const sitemap = [
+    ...require("fs")
+      .readFileSync(process.env.ROOT + "/public/sitemap.xml", "utf8")
+      .matchAll(/<loc>https:\/\/srkrcsi\.online([^<]+)/g),
+  ].map((m) => m[1]);
+  ok(
+    "the sitemap names every problem statement and only pages that open",
+    statements.every((l) => sitemap.includes(l)) &&
+      sitemap.every(
+        (l) => seen.has(l) || ["/sample-ppt", "/privacy-policy"].includes(l),
+      ),
+    sitemap.filter((l) => !seen.has(l)),
+  );
+  await p.goto(U + "/first-year");
+  await p.getByText("UDB27-FY-020").waitFor();
+  ok(
+    "First-Year: one list, 001 to 020 in order",
+    (await p.locator("main ul[aria-label$='problem statements']").count()) ===
+      1 &&
+      (await p
+        .locator("main ul[aria-label$='problem statements'] li")
+        .evaluateAll((l) =>
+          l.every((x, i) =>
+            x.innerText.startsWith(
+              "UDB27-FY-" + String(i + 1).padStart(3, "0"),
+            ),
+          ),
+        )) &&
+      (await p.locator("main ul li a[href^='/first-year/']").count()) === 20,
+  );
+  await p.goto(U + "/domains/hma");
+  await p.getByText("Domain Not Found").waitFor();
+  await p.screenshot({ path: process.env.WORK + "/shots/hma.png" });
+  await p.goto(U + "/first-year");
+  await p.locator("h1").waitFor();
+  await p.screenshot({
+    path: process.env.WORK + "/shots/fy.png",
+    fullPage: true,
+  });
+
   // ---- one background everywhere
   const other = [];
   for (const at of [

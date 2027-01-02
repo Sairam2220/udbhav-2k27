@@ -1,10 +1,4 @@
-import {
-  BrainCircuit,
-  Code2,
-  Cpu,
-  HeartPulse,
-  ShieldCheck,
-} from "lucide-react";
+import { BrainCircuit, Code2, Cpu, ShieldCheck } from "lucide-react";
 import type {
   DomainSlug,
   DomainTheme,
@@ -15,14 +9,12 @@ import { AIML_PROBLEM_STATEMENTS } from "@/data/ps/aiml";
 import { CYBER_PROBLEM_STATEMENTS } from "@/data/ps/cyber";
 import { IOT_PROBLEM_STATEMENTS } from "@/data/ps/iot";
 import { WEB_PROBLEM_STATEMENTS } from "@/data/ps/web";
-import { HMA_PROBLEM_STATEMENTS } from "@/data/ps/hma";
 
 /**
  * Official per-domain colour identity.
- * Each of the five official domains keeps its own distinct accent — indigo
- * violet for AI & ML, sky blue for Cybersecurity, amber for IoT & Automation,
- * rose-pink for Web & App Dev, and fresh green for Healthcare, Medicine &
- * Agriculture — so cards are never visually interchangeable.
+ * Each official domain keeps its own distinct accent — indigo violet for AI,
+ * sky blue for Cybersecurity, amber for IoT & Automation and rose-pink for
+ * Web & App Dev — so cards are never visually interchangeable.
  */
 export const DOMAIN_THEMES: Record<DomainSlug, DomainTheme> = {
   aiml: {
@@ -53,13 +45,6 @@ export const DOMAIN_THEMES: Record<DomainSlug, DomainTheme> = {
     rgb: "251 113 133",
     label: "ROSE",
   },
-  hma: {
-    primary: "#34d399",
-    light: "#a7f3d0",
-    deep: "#022c22",
-    rgb: "52 211 153",
-    label: "EMERALD",
-  },
 };
 
 /**
@@ -85,10 +70,8 @@ export const FIRST_YEAR_EMERALD_THEME: DomainTheme = {
 };
 
 /**
- * Single centralized source of truth for the FIVE official UDBHAV 2K27 domains
- * and all 100 unique Problem Statements (20 per domain).
- *
- * Healthcare, Medicine & Agriculture is intentionally ONE combined HMA domain.
+ * The four technical domains of UDBHAV 2K27 with their 80 problem statements (20
+ * per domain). The fifth, First-Year, is in firstYearProblemStatements.ts.
  */
 export const OFFICIAL_DOMAINS: readonly OfficialDomain[] = [
   {
@@ -162,25 +145,6 @@ export const OFFICIAL_DOMAINS: readonly OfficialDomain[] = [
     theme: DOMAIN_THEMES.web,
     image: "/images/domain-web.jpg",
   },
-  {
-    id: "hma",
-    code: "HMA",
-    name: "Healthcare, Medicine & Agriculture",
-    shortName: "Health & Agriculture",
-    tagline: "Technology serving human well-being and food systems.",
-    description:
-      "Solve critical grassroots challenges across healthcare accessibility, hospital workflows, public health awareness, crop monitoring, farmer support, and perishable supply chains.",
-    focusAreas: [
-      "Healthcare Access",
-      "Public Health",
-      "Crop Intelligence",
-      "Agriculture Supply Chain",
-    ],
-    icon: HeartPulse,
-    accentGradient: "from-emerald-400/20 via-green-500/10 to-transparent",
-    theme: DOMAIN_THEMES.hma,
-    image: "/images/domain-hma.jpg",
-  },
 ] as const;
 
 export const ALL_PROBLEM_STATEMENTS: readonly ProblemStatement[] = [
@@ -188,7 +152,6 @@ export const ALL_PROBLEM_STATEMENTS: readonly ProblemStatement[] = [
   ...CYBER_PROBLEM_STATEMENTS,
   ...IOT_PROBLEM_STATEMENTS,
   ...WEB_PROBLEM_STATEMENTS,
-  ...HMA_PROBLEM_STATEMENTS,
 ] as const;
 
 export function getDomainById(

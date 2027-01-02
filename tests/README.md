@@ -65,7 +65,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/whatsapp-links`      |      9 | Editor in the Admin Panel, each button opens its own group                                                    |
 | `browser/terminology`         |      6 | Team Captain and Avengers on all pages, in emails and reports                                                 |
 | `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                                        |
-| `browser/site-quality`        |     23 | Security headers, background, intro, all links and problem statements, keyboard, no connection, HTML in names |
+| `browser/site-quality`        |     25 | Security headers, background, intro, all links and problem statements, keyboard, no connection, HTML in names |
 | `browser/auth-session`        |      8 | One admin on two devices, a sign-in that was ended                                                            |
 | `browser/unique-registration` |     10 | Used names and students are refused before paying                                                             |
 | `browser/downloads`           |      3 | Sample PPT and task files                                                                                     |

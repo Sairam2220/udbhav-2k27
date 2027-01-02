@@ -10,7 +10,8 @@ import {
 } from "@/components/admin/AdminShell";
 import { Pager, usePager } from "@/components/admin/Pager";
 import { formatDateTime, type Stage, type SubmissionRow } from "@/lib/adminApi";
-import { LEAD_ROLE, domainName, domainOptions } from "@/lib/adminLabels";
+import { EVENT_DOMAINS } from "@/data/heroDomains";
+import { LEAD_ROLE, domainName } from "@/lib/adminLabels";
 
 export interface EvaluationTeam {
   id: string;
@@ -112,7 +113,7 @@ export function EvaluationSection({
               className={adminInputClass}
             >
               <option value="all">All domains</option>
-              {domainOptions(teams.map((t) => t.domain_id)).map((d) => (
+              {EVENT_DOMAINS.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>

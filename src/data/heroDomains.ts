@@ -101,24 +101,14 @@ export const EVENT_DOMAINS: readonly EventDomain[] = [
   firstYear,
 ];
 
-/**
- * Every domain a stored registration can reference: the five event domains plus
- * Healthcare, Medicine & Agriculture, which is no longer offered but may appear
- * in existing records. Used by the admin and coordinator consoles.
- */
-export const ALL_DOMAINS: readonly EventDomain[] = [
-  ...EVENT_DOMAINS,
-  ...OFFICIAL_DOMAINS.filter((d) => !ORDER.includes(d.id)).map(fromOfficial),
-];
-
 export function findDomain(id: string | undefined): EventDomain | undefined {
-  return ALL_DOMAINS.find((d) => d.id === id);
+  return EVENT_DOMAINS.find((d) => d.id === id);
 }
 
 export function findProblemStatement(
   psId: string | undefined,
 ): (ProblemStatementRow & { domainId: string }) | undefined {
-  for (const domain of ALL_DOMAINS) {
+  for (const domain of EVENT_DOMAINS) {
     const ps = domain.problemStatements.find((p) => p.id === psId);
     if (ps) return { ...ps, domainId: domain.id };
   }

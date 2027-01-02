@@ -11,7 +11,6 @@ import { buildFirstYearPsRoute, ROUTES } from "@/constants/routes";
 import {
   FIRST_YEAR_CATEGORY,
   FIRST_YEAR_PROBLEM_STATEMENTS,
-  FIRST_YEAR_THEMES,
 } from "@/data/firstYearProblemStatements";
 import { FIRST_YEAR_EMERALD_THEME } from "@/data/problemStatements";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
@@ -51,16 +50,6 @@ export function FirstYearPage() {
   }, [query]);
 
   const hasActiveSearch = query.trim() !== "";
-
-  // Group filtered statements by theme for a clean, organised listing.
-  const grouped = useMemo(
-    () =>
-      FIRST_YEAR_THEMES.map((theme) => ({
-        theme,
-        items: filteredStatements.filter((ps) => ps.themeId === theme.id),
-      })).filter((group) => group.items.length > 0),
-    [filteredStatements],
-  );
 
   return (
     <div
@@ -218,7 +207,7 @@ export function FirstYearPage() {
             ) : null}
           </div>
 
-          {/* Empty state OR grouped listings — all 20 statements are shown */}
+          {/* Empty state OR rows — all 20 statements are shown */}
           {filteredStatements.length === 0 ? (
             <div className="surface-card mt-8 flex flex-col items-center rounded-3xl px-6 py-16 text-center">
               <Search
@@ -242,31 +231,15 @@ export function FirstYearPage() {
               </button>
             </div>
           ) : (
-            <div className="mt-10 space-y-12">
-              {grouped.map(({ theme, items }) => (
-                <div key={theme.id}>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="h-px w-8 bg-gradient-to-r from-emerald-300/70 to-transparent"
-                      aria-hidden="true"
-                    />
-                    <h2 className="font-mono text-xs font-medium tracking-[0.22em] text-emerald-300/90 uppercase">
-                      {theme.name}
-                    </h2>
-                  </div>
-
-                  <div className="mt-2">
-                    <ProblemStatementList
-                      items={items.map((ps) => ({
-                        id: ps.id,
-                        title: ps.title,
-                        to: buildFirstYearPsRoute(ps.id),
-                      }))}
-                      label={theme.name}
-                    />
-                  </div>
-                </div>
-              ))}
+            <div className="mt-4">
+              <ProblemStatementList
+                items={filteredStatements.map((ps) => ({
+                  id: ps.id,
+                  title: ps.title,
+                  to: buildFirstYearPsRoute(ps.id),
+                }))}
+                label="First-Year UI/UX Track"
+              />
             </div>
           )}
         </div>

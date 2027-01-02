@@ -191,14 +191,11 @@ export function FirstYearProblemStatementDetailPage() {
               </button>
             </div>
 
-            {/* Category + Theme */}
+            {/* Category */}
             <div className="relative mt-6 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium tracking-[0.16em] text-emerald-300 uppercase">
                 <GraduationCap className="h-4 w-4" aria-hidden="true" />
                 {FIRST_YEAR_CATEGORY.code} · UI-Based Innovation Challenge
-              </span>
-              <span className="rounded-full border border-emerald-400/20 bg-emerald-950/35 px-2.5 py-0.5 text-[11px] font-medium text-emerald-200/85">
-                {ps.themeName}
               </span>
             </div>
 
