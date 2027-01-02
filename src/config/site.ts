@@ -1,6 +1,13 @@
 import { ROUTES } from "@/constants/routes";
 import type { NavItem } from "@/types";
 
+/**
+ * Round 2 is not announced yet, so the public website does not mention it. Set
+ * this to true to show its fee, its date and its description again. The Admin
+ * Panel and Round 2 payments do not depend on it.
+ */
+export const SHOW_ROUND_2: boolean = false;
+
 export const siteConfig = {
   name: "UDBHAV 2K27",
   /** Overall event identity — a national-level hackathon, open to all eligible participants. */
@@ -44,15 +51,19 @@ export const siteConfig = {
         title: "Online PPT Submission",
         fee: "₹50 per Avenger",
         summary:
-          "Participants submit their innovative ideas through PPT. Ideas are reviewed based on innovation, feasibility, and impact. Shortlisted teams advance to the next round.",
+          "Participants submit their innovative ideas through PPT. Ideas are reviewed based on innovation, feasibility, and impact.",
       },
-      {
-        label: "Round 2",
-        title: "Build Your Prototype & Showcase",
-        fee: "₹800 per Avenger",
-        summary:
-          "Shortlisted teams develop working prototypes and present them to the evaluation panel.",
-      },
+      ...(SHOW_ROUND_2
+        ? [
+            {
+              label: "Round 2",
+              title: "Build Your Prototype & Showcase",
+              fee: "₹800 per Avenger",
+              summary:
+                "Shortlisted teams develop working prototypes and present them to the evaluation panel.",
+            },
+          ]
+        : []),
     ],
   },
 

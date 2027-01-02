@@ -130,7 +130,8 @@ const U = "http://localhost:5174";
       "/important-dates",
     ],
     ...["/round-2", "/sample-ppt", "/tasks", "/task-board", "/ppt-submission"],
-    ...["/payment-status", "/privacy-policy", "/nope", "/admin/login"],
+    ...["/payment-status", "/privacy-policy", "/correct-payment", "/nope"],
+    "/admin/login",
     ...["/task_adder/login", "/verifier/login", "/verifier/set-password"],
   ]) {
     await p.goto(U + at);

@@ -86,19 +86,23 @@ function QrPicture({
 export function ScreenshotField({
   file,
   error,
+  label = "Payment Screenshot",
+  required = true,
   onFile,
 }: {
   file: File | null;
   error?: string;
+  label?: string;
+  required?: boolean;
   onFile: (file: File | null) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <FieldShell
-      label="Payment Screenshot"
+      label={label}
       htmlFor="payment-screenshot"
       error={error}
-      required
+      required={required}
     >
       <input
         ref={inputRef}

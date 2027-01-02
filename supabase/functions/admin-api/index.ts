@@ -44,6 +44,10 @@
 
 import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
 import { publishPrivacyPolicy } from "../_shared/privacyPolicy.ts";
+import {
+  correctionPhones,
+  saveCorrectionPhones,
+} from "../_shared/corrections.ts";
 import { saveWhatsAppLinks } from "../_shared/whatsappLinks.ts";
 import {
   readRound2Settings,
@@ -278,6 +282,15 @@ async function handle(req: Request): Promise<Response> {
 
       case "round2_settings_save":
         return await saveRound2Settings(admin, actor, body);
+
+      case "correction_phones":
+        return jsonResponse({
+          ok: true,
+          phones: await correctionPhones(admin),
+        });
+
+      case "correction_phones_save":
+        return await saveCorrectionPhones(admin, actor, body);
 
       case "whatsapp_links_save":
         return await saveWhatsAppLinks(admin, actor, body);

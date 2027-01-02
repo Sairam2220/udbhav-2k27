@@ -96,6 +96,7 @@ async function handle(req: Request): Promise<Response> {
           "payment_approved",
           "payment_rejected",
           "payment_correction_requested",
+          "resubmission_notice",
           "verifier_invitation",
           "verifier_access_reset",
           "test",

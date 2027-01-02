@@ -1,4 +1,6 @@
-import { siteConfig } from "@/config/site";
+import { SHOW_ROUND_2, siteConfig } from "@/config/site";
+import { CorrectionNotice } from "@/components/registration/CorrectionNotice";
+import { TeamIdCard } from "@/components/registration/TeamIdCard";
 import {
   PaymentQr,
   ScreenshotField,
@@ -23,7 +25,6 @@ import {
   CalendarClock,
   Check,
   Clock3,
-  Copy,
   Fingerprint,
   Hourglass,
   LoaderCircle,
@@ -255,6 +256,7 @@ interface SubmittedStatus {
   paymentStatus: PaymentStatus;
   registrationStatus: string;
   rejectionReason: string | null;
+  correctionPhones: string[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -270,7 +272,6 @@ export function RegisterPage() {
   const [checking, setChecking] = useState(false);
   const [teamId, setTeamId] = useState<TeamIdState>(INITIAL_TEAM_ID);
   const [submitted, setSubmitted] = useState<SubmittedStatus | null>(null);
-  const [copiedTeamId, setCopiedTeamId] = useState(false);
   const submitLock = useRef(false);
   const teamIdLock = useRef(false);
   const restoredRef = useRef(false);
@@ -348,6 +349,7 @@ export function RegisterPage() {
         paymentStatus: "under_review",
         registrationStatus: "pending_payment",
         rejectionReason: null,
+        correctionPhones: [],
       });
       setStep(6);
       return;
@@ -767,6 +769,7 @@ export function RegisterPage() {
           "under_review") as PaymentStatus,
         registrationStatus: result.data.registrationStatus,
         rejectionReason: null,
+        correctionPhones: [],
       });
       setStep(6);
       justSubmitted.current = true;
@@ -781,7 +784,7 @@ export function RegisterPage() {
   useEffect(() => {
     if (!submitted || !justSubmitted.current) return;
     justSubmitted.current = false;
-    document.getElementById("submitted")?.scrollIntoView({ block: "center" });
+    document.getElementById("submitted")?.scrollIntoView({ block: "start" });
   }, [submitted]);
 
   /* ---------------- live payment status (after submission) ---------------- */
@@ -790,7 +793,10 @@ export function RegisterPage() {
   const currentTeamId = submitted?.teamId ?? null;
   const refreshStatus = useCallback(async () => {
     if (!currentTeamId) return;
-    const res = await getRegistration({ teamId: currentTeamId }, leaderEmail);
+    const res = await getRegistration({
+      teamId: currentTeamId,
+      email: leaderEmail,
+    });
     if (!res.ok) return;
     const payment = res.data.payment;
     setSubmitted((prev) =>
@@ -802,6 +808,7 @@ export function RegisterPage() {
             registrationStatus:
               res.data.team.registrationStatus ?? prev.registrationStatus,
             rejectionReason: payment?.rejectionReason ?? null,
+            correctionPhones: res.data.correctionPhones ?? [],
           }
         : prev,
     );
@@ -829,16 +836,6 @@ export function RegisterPage() {
   const isSubmitted = submitted !== null;
   // Re-checked regularly, so a page left open closes at the deadline too.
   const isClosed = isRegistrationClosed(useNow(5000));
-  const copyTeamId = async (value: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedTeamId(true);
-      window.setTimeout(() => setCopiedTeamId(false), 2000);
-    } catch {
-      // clipboard unavailable — ignore
-    }
-  };
-
   /* ---------------- render ---------------- */
 
   return (
@@ -858,8 +855,10 @@ export function RegisterPage() {
               .
             </p>
             <p className="mt-2 text-sm font-semibold text-emerald-300">
-              Round 1: {formatInr(FEE_PER_MEMBER)} per Avenger · Round 2:{" "}
-              {formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted
+              Round 1: {formatInr(FEE_PER_MEMBER)} per Avenger
+              {SHOW_ROUND_2
+                ? ` · Round 2: ${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted`
+                : ""}
             </p>
           </div>
         </section>
@@ -1034,8 +1033,6 @@ export function RegisterPage() {
                             onSubmit={handleSubmit}
                             onEdit={goToStep}
                             onRefreshStatus={refreshStatus}
-                            onCopyTeamId={copyTeamId}
-                            copiedTeamId={copiedTeamId}
                           />
                         ) : null}
                       </div>
@@ -1109,10 +1106,14 @@ function TeamSummary({
       label: "Round 1 fee",
       value: `${formatInr(fee)} (${teamSize} × ${formatInr(FEE_PER_MEMBER)})`,
     },
-    {
-      label: "Round 2 fee",
-      value: `${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted`,
-    },
+    ...(SHOW_ROUND_2
+      ? [
+          {
+            label: "Round 2 fee",
+            value: `${formatInr(ROUND_2_FEE_PER_MEMBER)} per Avenger, if shortlisted`,
+          },
+        ]
+      : []),
     { label: "Event dates", value: siteConfig.event.dates },
   ];
   return (
@@ -1807,8 +1808,6 @@ function StepReview({
   onSubmit,
   onEdit,
   onRefreshStatus,
-  onCopyTeamId,
-  copiedTeamId,
 }: {
   state: WizardState;
   fee: number;
@@ -1819,8 +1818,6 @@ function StepReview({
   onSubmit: () => void;
   onEdit: (step: number) => void;
   onRefreshStatus: () => void;
-  onCopyTeamId: (value: string) => void;
-  copiedTeamId: boolean;
 }) {
   const domain = findDomain(state.domainId);
   const ps = findProblemStatement(state.problemStatementId);
@@ -1829,34 +1826,34 @@ function StepReview({
   const statusStyle = PAYMENT_STATUS_STYLES[paymentStatus];
   const StatusIcon = statusStyle.icon;
   const isApproved = isSubmitted && paymentStatus === "approved";
-  // Both let the team send the payment details again on the payment page.
-  const isRejected =
-    isSubmitted &&
-    (paymentStatus === "rejected" || paymentStatus === "correction_requested");
+  const needsCorrection =
+    isSubmitted && paymentStatus === "correction_requested";
+  // Final: decided by an admin. Everything else can be corrected.
+  const isRejected = isSubmitted && paymentStatus === "rejected";
   // After a reload only the team itself is known here, not the whole form.
   const hasDetails = state.transactionId !== "";
 
   return (
     <div className="space-y-6">
-      <StepHeading
-        title={isSubmitted ? "Registration Submitted" : "Final Review"}
-        subtitle={
-          isSubmitted
-            ? "Payment status updates automatically."
-            : "Check your details before confirming your registration."
-        }
-      />
+      {isSubmitted ? null : (
+        <StepHeading
+          title="Final Review"
+          subtitle="Check your details before confirming your registration."
+        />
+      )}
 
       {/* Submitted banner with live payment status */}
       {submitted ? (
         <div
           id="submitted"
-          className={`relative overflow-hidden rounded-2xl border p-5 ${
+          className={`relative scroll-mt-28 overflow-hidden rounded-2xl border p-5 ${
             isApproved
               ? "border-emerald-300/60 bg-emerald-400/12"
               : isRejected
                 ? "border-rose-400/45 bg-rose-500/10"
-                : "border-emerald-400/40 bg-emerald-500/10"
+                : needsCorrection
+                  ? "border-amber-400/50 bg-amber-500/10"
+                  : "border-emerald-400/40 bg-emerald-500/10"
           }`}
           aria-live="polite"
         >
@@ -1872,6 +1869,11 @@ function StepReview({
                   className="h-6 w-6 text-rose-200 shrink-0"
                   aria-hidden="true"
                 />
+              ) : needsCorrection ? (
+                <TriangleAlert
+                  className="h-6 w-6 text-amber-200 shrink-0"
+                  aria-hidden="true"
+                />
               ) : (
                 <ShieldCheck
                   className="h-6 w-6 text-emerald-200 shrink-0"
@@ -1882,8 +1884,10 @@ function StepReview({
                 {isApproved
                   ? "Payment Approved — Registration Confirmed"
                   : isRejected
-                    ? `Payment ${PAYMENT_STATUS_LABELS[paymentStatus]}`
-                    : "Your registration has been submitted successfully!"}
+                    ? "Payment Not Approved"
+                    : needsCorrection
+                      ? "Corrections Required – Action Needed"
+                      : "Registration submitted successfully!"}
               </p>
             </div>
             <span
@@ -1895,57 +1899,30 @@ function StepReview({
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <p className="font-mono text-lg font-bold tracking-wide text-emerald-100">
-              Team ID: {submitted.teamId}
-            </p>
-            <button
-              type="button"
-              onClick={() => onCopyTeamId(submitted.teamId)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 px-3 py-1 text-xs font-medium text-emerald-200 transition-colors hover:border-emerald-300/70 hover:text-white"
-            >
-              {copiedTeamId ? (
-                <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  Copy
-                </>
-              )}
-            </button>
+          <div className="mt-4">
+            <TeamIdCard teamId={submitted.teamId} teamName={state.teamName}>
+              Save it for future use.
+            </TeamIdCard>
           </div>
 
           {isApproved ? (
-            <p className="mt-2 text-sm leading-relaxed text-sage-muted">
-              Your payment has been verified and your team is confirmed for
-              UDBHAV 2K27.
+            <p className="mt-2 text-sm text-sage-muted">
+              Your team is confirmed.
             </p>
           ) : isRejected ? (
-            <p className="mt-2 text-sm leading-relaxed text-rose-200/90">
+            <p className="mt-3 text-sm leading-relaxed text-rose-200/90">
               {submitted.rejectionReason
-                ? `Reason: ${submitted.rejectionReason}. `
-                : ""}
-              <a
-                href={ROUTES.ROUND_2}
-                className="font-semibold text-white underline underline-offset-4"
-              >
-                Submit your payment details again
-              </a>{" "}
-              with your Team ID and Team Captain email.
+                ? `Reason: ${submitted.rejectionReason}`
+                : "Your payment was not approved."}
             </p>
+          ) : needsCorrection ? (
+            <CorrectionNotice
+              teamId={submitted.teamId}
+              reason={submitted.rejectionReason}
+              phones={submitted.correctionPhones}
+            />
           ) : (
             <div className="mt-3">
-              <p className="text-sm leading-relaxed text-sage-bright">
-                Your payment verification is pending. Our organisers will review
-                your payment and update its status.
-              </p>
-              <p className="mt-2 text-sm leading-relaxed text-sage-bright">
-                Please check your payment status using the Know Your Status
-                section on the website.
-              </p>
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <Link
                   to={ROUTES.PAYMENT_STATUS}
@@ -1966,6 +1943,12 @@ function StepReview({
             </div>
           )}
         </div>
+      ) : null}
+
+      {!isSubmitted && teamId ? (
+        <TeamIdCard teamId={teamId} teamName={state.teamName}>
+          Save it for future use. It will not change.
+        </TeamIdCard>
       ) : null}
 
       {/* Team summary */}
@@ -2084,7 +2067,7 @@ function StepReview({
         </>
       ) : (
         <div className="space-y-4">
-          {isRejected ? (
+          {needsCorrection ? null : isRejected ? (
             <p className="rounded-2xl border border-rose-400/25 bg-rose-500/8 p-5 text-sm leading-relaxed text-sage-muted">
               For help, write to{" "}
               <a
@@ -2096,14 +2079,7 @@ function StepReview({
               .
             </p>
           ) : (
-            <>
-              <p className="rounded-2xl border border-emerald-400/20 bg-emerald-950/25 p-5 text-sm leading-relaxed text-sage-muted">
-                Keep your{" "}
-                <span className="font-semibold text-sage-bright">Team ID</span>{" "}
-                safe. You need it to check your status.
-              </p>
-              <WhatsAppGroups />
-            </>
+            <WhatsAppGroups />
           )}
 
           {isSubmitted ? (

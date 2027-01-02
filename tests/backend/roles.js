@@ -298,7 +298,12 @@ const auth = async (p, b, t, m = "POST") => {
     ).s === 422 && (await pay(t1.p.id, "approve", yes(200), V)).s === 422,
   );
   const m0 = await M();
+  // The mail server is down: the email that goes with the decision fails, and
+  // the reviewer sends it by hand below.
+  fs.writeFileSync("refuse", "1");
   r = await pay(t1.p.id, "approve", yes(250), V);
+  fs.rmSync("refuse");
+  const r0 = r;
   ok(
     "verifier verifies; team confirmed",
     r.j.paymentStatus === "approved" && r.j.registrationStatus === "confirmed",
@@ -330,27 +335,30 @@ const auth = async (p, b, t, m = "POST") => {
     au.actor_role === "payment_verifier" && au.actor_email === ve,
     au,
   );
-  ok("a decision sends no email", mails().length === n0);
+  ok(
+    "the decision stays when its email fails",
+    mails().length === n0 && /not sent/.test(r0.j.email.error),
+    r0,
+  );
   w = await row(t1.p.id);
   ok(
-    "queue: email not sent",
-    w.email.status === "not_sent" && w.email.type === "payment_approved",
+    "queue: email failed",
+    w.email.status === "failed" && w.email.type === "payment_approved",
     w.email,
   );
   // ---- manual email
   r = await pay(t1.p.id, "email_preview", {}, V);
   const pv = r.j.email;
   ok(
-    "preview: recipient, ID, name, round, amount, status",
+    "preview: recipient, ID, name, amount, status",
     pv.recipient === t1.email &&
       pv.type === "payment_approved" &&
       [
         t1.team_id,
-        "Round 1",
+        "Payment Status",
         "₹250",
         "Verified",
         "srkreccsibody@gmail.com",
-        "next",
       ].every((x) => pv.html.includes(x)),
     pv,
   );
@@ -419,15 +427,17 @@ const auth = async (p, b, t, m = "POST") => {
   ).map((x) => x.action);
   ok(
     "send and resend are audited",
-    ac.join() === "email_sent,email_resent",
+    ac.join() === "email_failed,email_sent,email_resent",
     ac,
   );
   // ---- decisions of verifier are final for them; admin can change
-  for (const a of ["reject", "request_correction"])
+  for (const [a, s] of [
+    ["reject", 403],
+    ["request_correction", 409],
+  ])
     ok(
       "verifier cannot change a decision: " + a,
-      (await pay(t1.p.id, a, { reason: "x", reasonCode: "Other" }, V)).s ===
-        409,
+      (await pay(t1.p.id, a, { reason: "x", reasonCode: "Other" }, V)).s === s,
     );
   r = await pay(t1.p.id, "reopen", { overrideReason: "x" }, V);
   ok("verifier cannot reopen", r.s === 403, r);
@@ -490,9 +500,10 @@ const auth = async (p, b, t, m = "POST") => {
   );
   r = await pay(t1.p.id, "email_preview", {}, A);
   ok(
-    "rejection preview: reason and how to resubmit",
+    "rejection preview: reason, final, no way to send again",
     r.j.email.html.includes("Bank reversed it") &&
-      /round-2/.test(r.j.email.html) &&
+      /final/.test(r.j.email.html) &&
+      !/correct-payment|round-2/.test(r.j.email.html) &&
       r.j.email.html.includes(t1.team_id),
     r.j.email?.subject,
   );
@@ -522,12 +533,14 @@ const auth = async (p, b, t, m = "POST") => {
   );
   r = await pay(t1.p.id, "reopen", { overrideReason: "x" }, A);
   ok("nothing to reopen twice", r.s === 409, r);
+  fs.writeFileSync("refuse", "1");
   r = await pay(
     t1.p.id,
     "request_correction",
     { reason: "Upload the full screenshot", reasonCode: "Screenshot unclear" },
     V,
   );
+  fs.rmSync("refuse");
   r = await pay(t1.p.id, "details", {}, V);
   ok(
     "correction stage",
@@ -584,13 +597,13 @@ const auth = async (p, b, t, m = "POST") => {
     [r, w.email],
   );
   ok(
-    "failure and retry audited",
+    "every failure is audited",
     (
       await q(
         "select action from audit_log where entity_id=$1 and action='email_failed'",
         [t1.p.id],
       )
-    ).length === 1,
+    ).length === 3,
   );
   // ---- history pages
   r = await fn(
@@ -929,7 +942,7 @@ const auth = async (p, b, t, m = "POST") => {
     "no email was sent for any of this",
     (
       await q(
-        "select 1 from email_logs where email_type like 'verifier%' or recipient_email = any($1)",
+        "select 1 from email_logs where email_type like 'verifier%' or (recipient_email = any($1) and email_type <> 'resubmission_notice')",
         [[ve, a2, old, "lead@test.local", "admin@test.local"]],
       )
     ).length === 0 &&

@@ -287,8 +287,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       transactionId: "3" + String(++k).padStart(11, "0"),
     },
   });
-  ok("H1 Round 1 can still be sent again", r.s === 200, r);
-  await pay(p1, "approve", yes(200));
+  ok("H1 a rejected Round 1 cannot be sent again", r.s === 409, r);
+  await pay(p1, "approve", { ...yes(200), overrideReason: "found it" });
   r = await R2();
   ok(
     "H1 verified again → Round 2 accepted",

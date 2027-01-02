@@ -149,11 +149,11 @@ const NO_MATCH =
     ],
     rejected: [
       "rejected",
-      "Your payment was not approved. Please contact the organisers or follow the correction instructions.",
+      "Your payment was not approved. Please contact the organisers.",
     ],
     correction: [
       "correction_required",
-      "Your payment details require correction. Please follow the instructions provided by the organisers.",
+      "Your payment needs a correction. Read the reason below, then correct and resubmit your payment. You do not need to register again.",
     ],
   };
   for (const s of Object.keys(T)) {
@@ -168,7 +168,9 @@ const NO_MATCH =
     );
     ok(
       "status " + s + ": exactly the public fields",
-      Object.keys(r.j).sort().join() === "message,ok,paymentStatus,teamName",
+      Object.keys(r.j).sort().join() ===
+        (s === "correction" ? "correction," : "") +
+          "message,ok,paymentStatus,teamName",
       r.j,
     );
   }
@@ -420,8 +422,7 @@ const NO_MATCH =
     pending:
       "Your payment is still under verification. PPT submission is unavailable until your payment is approved.",
     rejected: "Your payment was not approved. You cannot submit your PPT.",
-    correction:
-      "Please correct your payment details before submitting your PPT.",
+    correction: "Please correct your payment before submitting your PPT.",
   };
   for (const s of Object.keys(T)) {
     r = await check(T[s].id);

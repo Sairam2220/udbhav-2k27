@@ -24,10 +24,9 @@ export const STATUS_TEXT: Record<PaymentState, string> = {
   approved: "Your Round 1 payment has been verified successfully.",
   pending:
     "Your payment is currently under verification. Please wait for confirmation.",
-  rejected:
-    "Your payment was not approved. Please contact the organisers or follow the correction instructions.",
+  rejected: "Your payment was not approved. Please contact the organisers.",
   correction_required:
-    "Your payment details require correction. Please follow the instructions provided by the organisers.",
+    "Your payment needs a correction. Read the reason below, then correct and resubmit your payment. You do not need to register again.",
 };
 export const ELIGIBILITY_TEXT: Record<PaymentState, string> = {
   approved: "Your payment is verified. You are eligible to submit your PPT.",
@@ -35,7 +34,7 @@ export const ELIGIBILITY_TEXT: Record<PaymentState, string> = {
     "Your payment is still under verification. PPT submission is unavailable until your payment is approved.",
   rejected: "Your payment was not approved. You cannot submit your PPT.",
   correction_required:
-    "Please correct your payment details before submitting your PPT.",
+    "Please correct your payment before submitting your PPT.",
 };
 export const TEAM_NOT_FOUND =
   "Team ID not found. Please check your Team ID and try again.";
@@ -57,12 +56,21 @@ export async function publicTeam(admin: SupabaseClient, code: string) {
   if (!team) return null;
   const { data: payment, error: paymentError } = await admin
     .from("payments")
-    .select("payment_status")
+    .select("payment_status, rejection_reason")
     .eq("team_id", team.id)
     .eq("round", 1)
     .maybeSingle();
   if (paymentError) throw new Error(`payments: ${paymentError.message}`);
-  return { ...team, payment: paymentState(payment?.payment_status) };
+  const state = paymentState(payment?.payment_status);
+  return {
+    ...team,
+    payment: state,
+    /** What to correct; null in every other state. */
+    correctionReason:
+      state === "correction_required"
+        ? ((payment?.rejection_reason ?? null) as string | null)
+        : null,
+  };
 }
 
 export interface PptSettings {

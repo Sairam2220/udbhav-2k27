@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
+import { CorrectionNotice } from "@/components/registration/CorrectionNotice";
 import { PaymentStateNote } from "@/components/ui/PaymentStateNote";
 import {
   TEAM_ID_ERROR,
@@ -50,7 +51,7 @@ export function KnowYourStatus() {
               setTeamId(e.target.value);
               setTeam(null);
             }}
-            placeholder="UDB27-T-1001"
+            placeholder="UDB27-T-1000"
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
@@ -83,6 +84,13 @@ export function KnowYourStatus() {
               status={team.paymentStatus}
               message={team.message}
             />
+            {team.correction ? (
+              <CorrectionNotice
+                teamId={teamId.trim().toUpperCase()}
+                reason={team.correction.reason}
+                phones={team.correction.phones}
+              />
+            ) : null}
           </div>
         ) : null}
       </div>

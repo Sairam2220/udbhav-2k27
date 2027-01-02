@@ -42,6 +42,10 @@ export interface PaymentLookup {
 /** How a team is found: its Team ID, or a payment's transaction ID (UTR). */
 export type TeamKey = { teamId: string } | { transactionId: string };
 
+/** What opens one team's payment: its email's private link, or key and email. */
+export type TeamAccess =
+  (TeamKey & { email: string }) | { correctionToken: string };
+
 export interface RegistrationLookup {
   team: {
     teamId: string;
@@ -58,6 +62,8 @@ export interface RegistrationLookup {
   round2Payment: PaymentLookup | null;
   /** The UPI account for Round 2, only for a team that can pay it now. */
   round2Payee: { id: string; name: string } | null;
+  /** Empty unless a payment needs a correction. */
+  correctionPhones?: string[];
 }
 
 /** Convert a File to a base64 string (without the data: prefix). */
@@ -182,27 +188,26 @@ export function submitRegistration(args: SubmitRegistrationArgs) {
   return callFunction<SubmitRegistrationResult>("submit-registration", args);
 }
 
-export function getRegistration(key: TeamKey, email: string) {
-  return callFunction<RegistrationLookup>("get-registration", {
-    ...key,
-    email,
-  });
+export function getRegistration(access: TeamAccess) {
+  return callFunction<RegistrationLookup>("get-registration", access);
 }
 
 /**
  * Submit a shortlisted team's Round 2 payment, or replace a payment of either
- * round that was rejected or needs correction. The server sets the amount.
+ * round that needs a correction. The server sets the amount. Without a screenshot a
+ * correction keeps the one that was sent before.
  */
-export function submitRound2Payment(args: {
-  round: 1 | 2;
-  teamId: string;
-  email: string;
-  payment: {
-    transactionId: string;
-    screenshotBase64: string;
-    screenshotMime: string;
-  };
-}) {
+export function submitRound2Payment(
+  args: { round: 1 | 2 } & (
+    { teamId: string; email: string } | { correctionToken: string }
+  ) & {
+      payment: {
+        transactionId: string;
+        screenshotBase64?: string;
+        screenshotMime?: string;
+      };
+    },
+) {
   return callFunction<{ paymentStatus: string; amount: number }>(
     "submit-round2-payment",
     args,

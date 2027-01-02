@@ -5,16 +5,18 @@ export type PaymentState =
   "approved" | "pending" | "rejected" | "correction_required";
 
 export const PAYMENT_STATE_LABELS: Record<PaymentState, string> = {
-  approved: "Approved",
-  pending: "Pending",
-  rejected: "Rejected",
-  correction_required: "Correction Required",
+  approved: "Payment Verified",
+  pending: "Payment Under Review",
+  rejected: "Payment Not Approved",
+  correction_required: "Corrections Required – Action Needed",
 };
 
 export interface TeamStatus {
   teamName: string;
   paymentStatus: PaymentState;
   message: string;
+  /** Only while a correction is required. */
+  correction?: { reason: string | null; phones: string[] };
 }
 export interface PptWindow {
   open: boolean;

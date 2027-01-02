@@ -9,6 +9,8 @@ export const ROUTES = {
   IMPORTANT_DATES: "/important-dates",
   /** Fixed-fee payment for teams shortlisted after Round 1. */
   ROUND_2: "/round-2",
+  /** Correct a payment the organisers sent back, without registering again. */
+  CORRECT_PAYMENT: "/correct-payment",
   ADMIN_LOGIN: "/admin/login",
   ADMIN_DASHBOARD: "/admin",
   /** Lab Lead / Tech Lead dashboard (separate login and permissions). */

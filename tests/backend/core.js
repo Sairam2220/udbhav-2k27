@@ -745,7 +745,7 @@ const reg = (o = {}) => {
   r = await fn(
     "admin-payment",
     {
-      action: "reject",
+      action: "request_correction",
       paymentId: rows[1].id,
       reason: "Blurred screenshot",
       reasonCode: "Other",
@@ -754,20 +754,22 @@ const reg = (o = {}) => {
   );
   rows = await q1(T.code);
   ok(
-    "Round 2 reject keeps registration confirmed",
-    r.s === 200 && rows[0].rs === "confirmed" && rows[1].s === "rejected",
+    "Round 2 correction keeps registration confirmed",
+    r.s === 200 &&
+      rows[0].rs === "confirmed" &&
+      rows[1].s === "correction_requested",
     [r, rows],
   );
   r = await fn("get-registration", { teamId: T.code, email: T.email });
   ok(
-    "team sees the rejection reason",
+    "team sees what to correct",
     r.j.round2Payment?.rejectionReason === "Blurred screenshot",
     r,
   );
   r = await R2(T);
   rows = await q1(T.code);
   ok(
-    "rejected Round 2 payment can be resubmitted",
+    "corrected Round 2 payment can be resubmitted",
     r.s === 200 && rows.length === 2 && rows[1].s === "under_review",
     [r, rows],
   );
@@ -832,8 +834,13 @@ const reg = (o = {}) => {
     )
   ).rows;
   ok(
-    "no automatic email after registration, payments or decisions",
-    ml.length === 0,
+    "emails: one per verified or corrected payment, one to the reviewer",
+    ml
+      .map((x) => x.t)
+      .sort()
+      .join() ===
+      "payment_approved,payment_approved,payment_correction_requested,resubmission_notice" &&
+      ml.every((x) => x.s === "sent"),
     ml,
   );
   await pg.query(

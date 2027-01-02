@@ -42,6 +42,11 @@ function metaFor(pathname: string): { title: string; description: string } {
         "Find Your Team",
         "See your UDBHAV 2K27 Team ID and payment status.",
       );
+    case ROUTES.CORRECT_PAYMENT:
+      return page(
+        "Correct Your Payment",
+        "Correct and resubmit your UDBHAV 2K27 payment.",
+      );
     case ROUTES.SAMPLE_PPT:
       return page("Sample PPT");
     case ROUTES.TASK_BOARD:

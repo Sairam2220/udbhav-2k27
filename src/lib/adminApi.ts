@@ -307,6 +307,8 @@ export interface QueueRow
     Omit<AdminPaymentRow, "screenshot_path" | "submitted_at">,
     ReviewerColumns {
   submitted_at: string;
+  /** The team corrected this payment after a reviewer sent it back. */
+  resubmitted_at: string | null;
   team_code: string | null;
   team_name: string | null;
   leader_name: string | null;
@@ -314,6 +316,13 @@ export interface QueueRow
   member_count: number;
   expected_amount: number;
   email: EmailState;
+}
+
+/** What a decision answers. `email` is null when none is sent by itself. */
+export interface DecisionResult {
+  paymentStatus: string;
+  registrationStatus: string;
+  email: { sentTo: string | null; error: string | null } | null;
 }
 
 export interface PaymentEmail {
@@ -348,6 +357,7 @@ export interface PaymentDetails {
   payment: Omit<AdminPaymentRow, "warnings" | "screenshot_path"> &
     ReviewerColumns & {
       receipt_confirmed_at: string | null;
+      resubmitted_at: string | null;
     };
   team: AdminTeamRow & {
     member_count: number;
@@ -794,17 +804,14 @@ export const paymentApi = {
     receivedOn: string,
     overrideReason?: string,
   ) =>
-    invoke<{ paymentStatus: string; registrationStatus: string }>(
-      "admin-payment",
-      {
-        action: "approve",
-        paymentId,
-        receiptConfirmed: true,
-        receivedAmount,
-        receivedOn,
-        overrideReason,
-      },
-    ),
+    invoke<DecisionResult>("admin-payment", {
+      action: "approve",
+      paymentId,
+      receiptConfirmed: true,
+      receivedAmount,
+      receivedOn,
+      overrideReason,
+    }),
   decline: (
     action: "reject" | "request_correction",
     paymentId: string,
@@ -812,10 +819,13 @@ export const paymentApi = {
     reasonCode: string,
     overrideReason?: string,
   ) =>
-    invoke<{ paymentStatus: string; registrationStatus: string }>(
-      "admin-payment",
-      { action, paymentId, reason, reasonCode, overrideReason },
-    ),
+    invoke<DecisionResult>("admin-payment", {
+      action,
+      paymentId,
+      reason,
+      reasonCode,
+      overrideReason,
+    }),
 };
 
 export const adminApi = {
@@ -831,6 +841,13 @@ export const adminApi = {
     invoke<Round2Settings>("admin-api", {
       action: "round2_settings_save",
       ...settings,
+    }),
+  correctionPhones: () =>
+    invoke<{ phones: string[] }>("admin-api", { action: "correction_phones" }),
+  saveCorrectionPhones: (phones: string[]) =>
+    invoke<{ phones: string[] }>("admin-api", {
+      action: "correction_phones_save",
+      phones,
     }),
   /** An empty text takes the link off the website. */
   saveWhatsAppLinks: (links: Record<"captains" | "avengers", string>) =>
@@ -1057,6 +1074,7 @@ export type EmailType =
   | "payment_approved"
   | "payment_rejected"
   | "payment_correction_requested"
+  | "resubmission_notice"
   | "verifier_invitation"
   | "verifier_access_reset"
   | "test";

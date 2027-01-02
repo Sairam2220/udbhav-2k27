@@ -76,10 +76,11 @@ const U = "http://localhost:5174",
     await p.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
     return p;
   };
+  // While Round 2 is closed, /round-2 leads to the page for corrections.
   const find = async (p, t) => {
-    await p.fill("#round2-team-id", t.code);
-    await p.fill("#round2-email", t.email);
-    await p.getByRole("button", { name: "Find My Team" }).click();
+    await p.locator("#round2-team-id, #correct-team-id").fill(t.code);
+    await p.locator("#round2-email, #correct-email").fill(t.email);
+    await p.getByRole("button", { name: /Find My Team|Continue/ }).click();
     await p.getByText(t.code).waitFor();
   };
   const form = async (t, width) => {
@@ -162,13 +163,14 @@ const U = "http://localhost:5174",
   ok(
     "closed: a selected team sees no Round 2 payment, code or form",
     !/Round 2|₹800/.test(text) &&
-      /Round 1 payment of ₹300/.test(text) &&
+      /No correction is needed/.test(text) &&
       (await p.getByTestId("payment-qr").count()) === 0 &&
       (await p.locator("#transactionId").count()) === 0,
     text,
   );
   const t = await team(5, false);
   const r1 = await form(t, 390);
+  await r1.getByText("Do you need to pay again?").click();
   ok(
     "closed: a Round 1 correction still works, with the Round 1 code",
     (await code(r1)) === drawing(1, 250, t.code) &&

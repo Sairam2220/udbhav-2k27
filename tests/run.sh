@@ -98,8 +98,8 @@ suite() { local log=${1//\//-}.log
   if [ "$f" = 0 ] && [ "$p" = "$2" ] && [ $code = 0 ]; then echo "ok      $1  $p/$2"; else echo "FAILED  $1  $p/$2 (exit $code)"; grep -E '^(FAIL|STOP|CRASH)' "$log" | cut -c1-400; fi | tee -a results; }
 export EXPECT=sent CERT=1 VE=verifier$(date +%s)@test.local
 suite backend/auth-access 31; suite backend/access-matrix 39
-(suite backend/migration-0013 38; suite backend/migration-0014 12; suite backend/migration-0015 14; suite backend/migration-0017 9) & MIG=$!
-suite backend/core 104; suite backend/operations 153; suite backend/roles 144; suite backend/task-board 92; suite backend/admin-content 27; suite backend/privacy-policy 24; suite backend/whatsapp-links 21; suite backend/round2-settings 17; suite backend/unique-registration 32; suite backend/tshirts 20; suite backend/security-fixes 113; suite backend/ppt-submission 116
+(suite backend/migration-0013 38; suite backend/migration-0014 12; suite backend/migration-0015 14; suite backend/migration-0017 9; suite backend/migration-0020 18) & MIG=$!
+suite backend/core 104; suite backend/operations 153; suite backend/roles 144; suite backend/corrections 41; suite backend/task-board 92; suite backend/admin-content 27; suite backend/privacy-policy 24; suite backend/whatsapp-links 21; suite backend/round2-settings 17; suite backend/unique-registration 32; suite backend/tshirts 20; suite backend/security-fixes 113; suite backend/ppt-submission 116
 wait $MIG
 suite browser/downloads 3
 $SQL -d udb -c "update homepage_feature set task_board_visible=false,sample_ppt_visible=false" \
@@ -109,8 +109,8 @@ suite browser/registration-admin 59 & A+=($!)
 (suite browser/tshirts 24; suite browser/public-site 55) & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
-(suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)
-(suite browser/payment-step 15; suite browser/round2-qr 12; suite browser/whatsapp-links 9; suite browser/terminology 6; suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
+(suite browser/verifier 40; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)
+(suite browser/payment-step 18; suite browser/round2-qr 12; suite browser/whatsapp-links 9; suite browser/corrections 19; suite browser/terminology 6; suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log
 if echo "$UNIT" | grep -q '| 0 failed'; then echo "ok      unit tests  $(echo "$UNIT" | grep -oE '[0-9]+ passed')"; else echo "FAILED  unit tests"; fi | tee -a results

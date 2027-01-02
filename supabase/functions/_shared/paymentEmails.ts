@@ -1,11 +1,12 @@
-// UDBHAV 2K27 — payment emails, sent only when an admin or a Payment Verifier
-// clicks Send. Nothing here runs because a status changed.
+// UDBHAV 2K27 — payment emails. "Payment verified" and "Correction required" go
+// out with the decision (admin-payment). A rejection, a resend and a second try
+// after a failure are sent when an admin or a Payment Verifier clicks Send.
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.45.0";
 import { writeAudit, type Actor } from "./audit.ts";
 import {
-  paymentApprovedEmail,
-  paymentRejectedEmail,
+  decisionEmail,
+  resubmissionNoticeEmail,
   sendNotification,
   smtpConfigured,
 } from "./email.ts";
@@ -89,6 +90,7 @@ export function emailState(
 export async function buildPaymentEmail(
   admin: SupabaseClient,
   paymentId: string,
+  preview = false,
 ) {
   const { data: payment, error } = await admin
     .from("payments")
@@ -129,6 +131,7 @@ export async function buildPaymentEmail(
     transactionId: payment.transaction_id,
     rejectionReason: payment.rejection_reason,
   };
+  const content = (await decisionEmail(admin, payment, data, preview))!;
   return {
     state,
     email: {
@@ -139,12 +142,7 @@ export async function buildPaymentEmail(
       recipientName: leader.data.full_name as string,
       // Names one decision: a new decision gets its own email.
       key: `payment:${payment.id}:${payment.reviewed_at}`,
-      ...(state.type === "payment_approved"
-        ? paymentApprovedEmail(data)
-        : paymentRejectedEmail(
-            data,
-            state.type === "payment_correction_requested",
-          )),
+      ...content,
     },
   };
 }
@@ -251,4 +249,97 @@ export async function sendPaymentEmail(
     };
   const after = await buildPaymentEmail(admin, paymentId);
   return { ok: true, state: after!.state };
+}
+
+/**
+ * Send the email of a decision that was just made. The decision is already
+ * saved: whatever goes wrong here is logged and reported, never thrown.
+ */
+export async function sendDecisionEmail(
+  admin: SupabaseClient,
+  actor: Actor,
+  paymentId: string,
+): Promise<{ sentTo: string | null; error: string | null }> {
+  try {
+    const email = (await buildPaymentEmail(admin, paymentId))?.email;
+    if (!email) throw new Error("no email for this payment");
+    const sent = await sendPaymentEmail(admin, actor, paymentId, {
+      type: email.type,
+      recipient: email.recipient,
+      resend: false,
+    });
+    return sent.ok
+      ? { sentTo: email.recipient, error: null }
+      : { sentTo: null, error: sent.message };
+  } catch (err) {
+    console.error("decision email failed", (err as Error).message);
+    return { sentTo: null, error: "The email was not sent." };
+  }
+}
+
+/**
+ * Tell the reviewer who asked for the correction that it arrived. When that
+ * person cannot verify payments any more, every active Payment Verifier is told,
+ * and without one, the admins. Never throws: the correction is already saved.
+ */
+export async function notifyResubmission(
+  admin: SupabaseClient,
+  payment: {
+    id: string;
+    round: number;
+    transactionId: string;
+    reviewedBy: string | null;
+    reviewedByEmail: string | null;
+  },
+  team: { id: string; team_id: string; team_name: string },
+): Promise<void> {
+  try {
+    const { data: role } = payment.reviewedBy
+      ? await admin.rpc("payment_reviewer_role", { p_user: payment.reviewedBy })
+      : { data: null };
+    let recipients =
+      role && payment.reviewedByEmail ? [payment.reviewedByEmail] : [];
+    if (!recipients.length) {
+      const { data } = await admin
+        .from("payment_verifiers")
+        .select("email")
+        .eq("is_active", true)
+        .is("revoked_at", null)
+        .not("user_id", "is", null);
+      recipients = (data ?? []).map((v) => v.email);
+    }
+    if (!recipients.length) {
+      const { data } = await admin.from("admin_users").select("email");
+      recipients = (data ?? []).map((a) => a.email);
+    }
+    const { data: row } = await admin
+      .from("payments")
+      .select("resubmitted_at")
+      .eq("id", payment.id)
+      .maybeSingle();
+    const content = resubmissionNoticeEmail({
+      round: payment.round,
+      teamName: team.team_name,
+      teamCode: team.team_id,
+      transactionId: payment.transactionId,
+    });
+    await Promise.all(
+      recipients.map((to) =>
+        sendNotification({
+          admin,
+          actor: null,
+          emailType: "resubmission_notice",
+          teamRowId: team.id,
+          teamCode: team.team_id,
+          paymentId: payment.id,
+          recipientEmail: to,
+          ...content,
+          // One email per correction and person.
+          dedupeKey: `resubmitted:${payment.id}:${row?.resubmitted_at}:${to.toLowerCase()}`,
+        }),
+      ),
+    );
+  } catch (err) {
+    console.error("resubmission notice failed", (err as Error).message);
+  }
 }

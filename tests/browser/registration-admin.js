@@ -269,7 +269,7 @@ const ok = (n, c, x) => {
     await pg.getByRole("button", { name: "Yes, continue" }).click();
     await pg.getByText("Round 1 payment verified").waitFor();
     ok("approved", true);
-    await pg.getByText("The team has not been told").waitFor();
+    await pg.getByText("The email was sent to").waitFor();
     await shot(pg, "n-emaildue");
     await pg.keyboard.press("Escape");
     await pg.waitForTimeout(500);
@@ -343,7 +343,7 @@ const ok = (n, c, x) => {
         .getByRole("button", { name: /^Review:/ })
         .click();
       const d = pg.getByRole("dialog").first();
-      await d.getByRole("tab", { name: tab }).click();
+      await d.getByRole("tab", { name: tab, exact: true }).click();
       await d.locator("#reason-code").selectOption({ index: 1 });
       await d.locator("#reject-reason").fill(msg);
       await d.getByRole("button", { name: button }).click();
@@ -357,8 +357,8 @@ const ok = (n, c, x) => {
       await rp.getByRole("button", { name: "Find My Team" }).click();
     };
     await decide(
-      "Correction",
-      "Request Corrected Evidence",
+      "Correction Required",
+      "Request Correction",
       "Screenshot unreadable",
       "sent back for correction",
       "2",
@@ -375,17 +375,18 @@ const ok = (n, c, x) => {
       (await rp.locator("#transactionId").count()) === 0,
     );
     await decide(
-      "Rejected",
-      "Mark as Rejected",
+      "Reject",
+      "Reject Permanently",
       "Amount not received",
       "rejected",
       "2",
     );
     await again();
-    await rp.getByText("Reason: Amount not received").waitFor();
+    await rp.getByText("Round 2 payment of").waitFor();
     ok(
-      "rejected: team can pay again",
-      (await rp.locator("#transactionId").count()) === 1,
+      "rejected by an admin: final, no form",
+      /Rejected/.test(await rp.locator("main").innerText()) &&
+        (await rp.locator("#transactionId").count()) === 0,
     );
     const m2 = await conf();
     ok("rejected Round 2 adds no revenue", m2.r === m1.r && m2.c === m1.c, [

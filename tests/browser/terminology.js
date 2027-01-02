@@ -40,7 +40,13 @@ const OLD = /\b(team leaders?|leaders?|members?)\b/i;
   for (const at of [
     ...["/home", "/domains", "/domains/iot", "/first-year", "/important-dates"],
     ...["/register", "/round-2", "/round-2?find=utr", "/sample-ppt", "/tasks"],
-    ...["/task-board", "/ppt-submission", "/payment-status", "/nope"],
+    ...[
+      "/task-board",
+      "/ppt-submission",
+      "/payment-status",
+      "/correct-payment",
+      "/nope",
+    ],
     ...["/privacy-policy", "/admin/login", "/task_adder/login"],
     ...["/verifier/login", "/verifier/set-password"],
   ]) {
@@ -74,7 +80,7 @@ const OLD = /\b(team leaders?|leaders?|members?)\b/i;
     ...["overview", "registrations", "payments", "verifiers", "teams", "leads"],
     ...["taskboard", "evaluation", "submissions", "analytics", "operations"],
     ...["reports", "settings", "emails", "certificates", "ppt", "tasks"],
-    ...["homepage", "whatsapp", "round2", "privacy"],
+    ...["homepage", "whatsapp", "round2", "corrections", "privacy"],
   ]);
   ok("Admin Panel", !admin.wrong.length, admin.wrong);
   await admin.p.goto(U + "/admin#payments");
@@ -110,7 +116,7 @@ const OLD = /\b(team leaders?|leaders?|members?)\b/i;
       round,
       status,
       found(text),
-      /₹\d+ \(₹(50|800) × \d Avengers\)/.test(text),
+      status !== "approved" || /₹\d+ \(₹(50|800) × \d Avengers\)/.test(text),
     ]);
   }
   ok(

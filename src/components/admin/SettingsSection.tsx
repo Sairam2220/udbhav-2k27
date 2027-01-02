@@ -1,5 +1,6 @@
 import { AdminCard } from "@/components/admin/AdminShell";
 import { CertificateManagementSection } from "@/components/admin/CertificateManagementSection";
+import { CorrectionPhonesSection } from "@/components/admin/CorrectionPhonesSection";
 import { EmailManagementSection } from "@/components/admin/EmailManagementSection";
 import { HomepageFeatureSection } from "@/components/admin/HomepageFeatureSection";
 import { PrivacyPolicySection } from "@/components/admin/PrivacyPolicySection";
@@ -22,6 +23,7 @@ const TABS = [
   ["ppt", "Sample PPT"],
   ["tasks", "Tasks"],
   ["homepage", "Homepage feature"],
+  ["corrections", "Payment corrections"],
   ["round2", "Round 2 payment"],
   ["whatsapp", "WhatsApp groups"],
   ["privacy", "Privacy Policy"],
@@ -63,6 +65,7 @@ export function SettingsSection({
       {tab === "ppt" ? <SamplePptSection /> : null}
       {tab === "tasks" ? <TaskManagementSection /> : null}
       {tab === "homepage" ? <HomepageFeatureSection /> : null}
+      {tab === "corrections" ? <CorrectionPhonesSection /> : null}
       {tab === "round2" ? <Round2PaymentSection /> : null}
       {tab === "whatsapp" ? <WhatsAppLinksSection /> : null}
       {tab === "privacy" ? <PrivacyPolicySection /> : null}
@@ -83,7 +86,8 @@ const PERMISSIONS: [
     "Only with their payment",
   ],
   ["Contact details", "Yes", "No", "Team Captain only"],
-  ["Verify, reject or request a correction", "Yes", "No", "Yes"],
+  ["Verify or request a correction", "Yes", "No", "Yes"],
+  ["Reject a payment for good", "Yes, with a reason", "No", "No"],
   ["Change or reopen a decision", "Yes, with a reason", "No", "No"],
   ["Preview and send payment emails", "Yes", "No", "Yes"],
   ["Revenue totals", "Yes", "No", "No"],
@@ -105,6 +109,7 @@ const PERMISSIONS: [
   ["Certificates, settings and Privacy Policy", "Yes", "No", "No"],
   ["Round 2 payment settings", "Yes", "No", "No"],
   ["WhatsApp group links", "Yes", "No", "No"],
+  ["Phone numbers for corrections", "Yes", "No", "No"],
 ];
 
 function EventRules() {

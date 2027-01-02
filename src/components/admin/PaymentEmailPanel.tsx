@@ -22,8 +22,9 @@ const BUTTONS: Record<string, string> = {
 };
 
 /**
- * Preview and send the email about one decision. Nothing is sent until the
- * reviewer has seen the preview and clicked Send inside it.
+ * The email about one decision. "Verified" and "Correction" are emailed with the
+ * decision; here a reviewer sends a failed one again, resends it, or sends the
+ * email about a rejection after seeing the preview.
  */
 export function PaymentEmailPanel({
   paymentId,
@@ -98,8 +99,8 @@ export function PaymentEmailPanel({
           </p>
         ) : (
           <p>
-            The team has not been told about this decision. Emails are sent only
-            when you send them here.
+            The team has not been told about this decision yet. Send the email
+            here.
           </p>
         )}
 
@@ -113,6 +114,12 @@ export function PaymentEmailPanel({
               <dt className="text-slate-400">Subject</dt>
               <dd className="text-white">{preview.subject}</dd>
             </dl>
+            {preview.type === "payment_correction_requested" ? (
+              <p className="text-xs text-slate-400">
+                The team&apos;s email has its own private correction link, which
+                this preview does not show.
+              </p>
+            ) : null}
             <iframe
               title="Email preview"
               srcDoc={preview.html}

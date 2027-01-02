@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
-import { siteConfig } from "@/config/site";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { ROUTES } from "@/constants/routes";
 import { useLoad } from "@/hooks/useLoad";
 import { publicContentApi } from "@/lib/adminApi";
 import { FormAlert } from "@/components/registration/FormAlert";
@@ -31,14 +31,14 @@ const buttonClass =
   "cta-energy inline-flex w-full items-center justify-center rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-6 py-3 text-sm font-bold tracking-wide text-emerald-950 uppercase disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto";
 
 /**
- * A team finds itself by Team ID and Team Captain email, sees its payment status
- * and corrects a Round 1 payment. While an admin keeps Round 2 payments open, a
- * selected team also pays the Round 2 fee here; the server sets the amount.
- * A team that lost its Team ID finds it with its transaction ID (?find=utr).
+ * While an admin keeps Round 2 payments open, a selected team pays the Round 2
+ * fee here; the server sets the amount. A team finds itself by Team ID and Team
+ * Captain email, and can also correct a payment that was sent back. Until then
+ * nothing about Round 2 is shown: old links go to the correction page.
  */
 export function Round2Page() {
   // Nothing about Round 2 payments is shown until an admin opens them.
-  const { data: status } = useLoad(publicContentApi.round2Status);
+  const { data: status, loading } = useLoad(publicContentApi.round2Status);
   const round2Shown = status?.open === true;
   const [teamId, setTeamId] = useState("");
   const [params, setParams] = useSearchParams();
@@ -53,12 +53,12 @@ export function Round2Page() {
   const [busy, setBusy] = useState(false);
 
   const load = async (knownId?: string) => {
-    const res = await getRegistration(
-      byUtr && !knownId
+    const res = await getRegistration({
+      ...(byUtr && !knownId
         ? { transactionId: paidUtr }
-        : { teamId: knownId ?? teamId.trim() },
-      email.trim(),
-    );
+        : { teamId: knownId ?? teamId.trim() }),
+      email: email.trim(),
+    });
     if (res.ok) setTeam(res.data);
     else setFailure(res.errors[0] ?? "Could not find this team.");
   };
@@ -116,7 +116,7 @@ export function Round2Page() {
   };
 
   const needsResend = (status: string | undefined) =>
-    status === "rejected" || status === "correction_requested";
+    status === "correction_requested";
   // A Round 1 payment the organisers sent back is fixed first, on this page.
   const round = needsResend(team?.payment?.paymentStatus) ? 1 : 2;
   const payment =
@@ -129,6 +129,17 @@ export function Round2Page() {
   const round2 = round2Shown && !byUtr;
   const perMember = round === 1 ? FEE_PER_MEMBER : ROUND_2_FEE_PER_MEMBER;
   const fee = perMember * (team?.team.teamSize ?? 0);
+
+  if (!round2Shown)
+    return loading && !status ? null : (
+      <Navigate
+        to={{
+          pathname: ROUTES.CORRECT_PAYMENT,
+          search: byUtr ? "?find=utr" : "",
+        }}
+        replace
+      />
+    );
 
   return (
     <div className="mx-auto w-full max-w-3xl flex-1 px-5 pt-8 pb-20 sm:px-8 sm:pt-10">
@@ -305,17 +316,6 @@ export function Round2Page() {
           </>
         )}
       </div>
-
-      <p className="mt-6 text-sm text-sage-bright/90">
-        Need help? Write to{" "}
-        <a
-          href={`mailto:${siteConfig.contact.email}`}
-          className="font-medium text-emerald-300 underline underline-offset-4"
-        >
-          {siteConfig.contact.email}
-        </a>
-        .
-      </p>
     </div>
   );
 }

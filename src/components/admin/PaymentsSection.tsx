@@ -304,6 +304,11 @@ export function PaymentsSection({
                     </td>
                     <td className="max-w-48 px-3 py-3">
                       <StatusBadge status={queueStatus(p)} />
+                      {undecided(p) && p.resubmitted_at ? (
+                        <p className="mt-1.5 text-xs font-semibold text-sky-200">
+                          Corrected by the team
+                        </p>
+                      ) : null}
                       {undecided(p) && p.warnings.length > 0 ? (
                         <p
                           className="mt-1.5 flex items-start gap-1 text-xs text-amber-200"

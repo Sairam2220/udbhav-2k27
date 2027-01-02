@@ -104,7 +104,7 @@ const drawing = (amount, teamId) => {
     );
     ok(
       "fees shown, removed texts and account details are not",
-      /Round 2: ₹800 per Avenger/.test(first) &&
+      !/Round 2|₹800/.test(first + text) &&
         /Round 1 Payment QR/.test(text) &&
         !GONE.test(first + text) &&
         !/test-only@|Test Only/.test(text),
@@ -128,12 +128,12 @@ const drawing = (amount, teamId) => {
     );
     const at = async (l) => (await l.boundingBox()).y;
     ok(
-      "the payment note stands below both groups and above the buttons",
+      "the payment note stands above both groups, their buttons inside them",
       (await notice.innerText()) ===
         "After your payment is successfully verified by the organisers, your request to join the respective WhatsApp group will be accepted. Please wait until your payment verification is complete." &&
-        (await at(groups.nth(1))) < (await at(notice)) &&
-        (await at(notice)) <
-          (await at(box4.locator('[data-group="captains"]'))),
+        (await at(notice)) < (await at(groups.nth(0))) &&
+        (await at(groups.nth(0))) < (await at(groups.nth(1))) &&
+        (await groups.nth(0).locator("a").count()) === 1,
     );
     await notice.scrollIntoViewIfNeeded();
     await box4.screenshot({ path: process.env.WORK + "/shots/note-phone.png" });
@@ -150,6 +150,22 @@ const drawing = (amount, teamId) => {
     });
     await next();
     const send = p.getByRole("button", { name: /Confirm & Submit/ });
+    await send.waitFor();
+    const card = p.getByTestId("team-id-card");
+    ok(
+      "before submitting: the Team ID stands out and says to save it",
+      (await p.getByTestId("team-id-large").innerText()) === id &&
+        /Save it for future use/.test(await card.innerText()) &&
+        parseFloat(
+          await p
+            .getByTestId("team-id-large")
+            .evaluate((e) => getComputedStyle(e).fontSize),
+        ) >= 20,
+    );
+    await p
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"], { origin: U });
+    await p.screenshot({ path: process.env.WORK + "/shots/id-review.png" });
     await p.route(/submit-registration/, (r) => r.abort());
     await send.click();
     await p.getByText("Could not submit registration").waitFor();
@@ -159,13 +175,11 @@ const drawing = (amount, teamId) => {
     );
     await p.unroute(/submit-registration/);
     await send.click();
-    await p
-      .getByText("Your registration has been submitted successfully!")
-      .waitFor();
+    await p.getByText("Registration submitted successfully!").waitFor();
     const done = await p.locator("main").innerText();
     ok(
       "saved: pending, not confirmed, no WhatsApp note",
-      /payment verification is pending/.test(done) &&
+      /Under Review/.test(done) &&
         !/Payment Approved|Registration Confirmed|payment is approved/i.test(
           done,
         ) &&
@@ -174,16 +188,30 @@ const drawing = (amount, teamId) => {
         (await p.getByTestId("whatsapp-groups").count()) === 1,
       done.slice(0, 500),
     );
-    ok(
-      "one registration",
-      (await q("select 1 from teams where team_id=$1", [id])).length === 1,
-    );
     await p.waitForTimeout(1500);
     const message = await p.locator("#submitted").boundingBox();
     ok(
       "the message is on the screen without scrolling",
       message.y >= 60 && message.y < 400,
       message,
+    );
+    ok(
+      "the Team ID stays on one line",
+      await p.getByTestId("team-id-large").evaluate((e) => e.offsetHeight < 50),
+    );
+    await p.getByRole("button", { name: "Copy Team ID" }).click();
+    await p.getByRole("button", { name: "Copied" }).waitFor();
+    ok(
+      "after submitting: Team ID, Team Name and a working copy button",
+      (await p.getByTestId("team-id-large").innerText()) === id &&
+        /Team Name: Pay 4/.test(await card.innerText()) &&
+        /Save it for future use/.test(await card.innerText()) &&
+        (await p.evaluate(() => navigator.clipboard.readText())) === id,
+      await card.innerText(),
+    );
+    ok(
+      "one registration",
+      (await q("select 1 from teams where team_id=$1", [id])).length === 1,
     );
     await p.screenshot({ path: process.env.WORK + "/shots/pay-done.png" });
     await p.getByRole("link", { name: "Know Your Status" }).click();

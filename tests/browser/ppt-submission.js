@@ -162,7 +162,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
         n + ": approved team shown",
         r.includes("Iron Hackers") &&
           !r.includes(paid) &&
-          r.includes("Approved"),
+          r.includes("Payment Verified"),
         r,
       );
       await shot(p, "status-" + n);
@@ -172,7 +172,7 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
       r = await out.innerText();
       ok(
         n + ": the older answer is gone",
-        r.includes("Pending") && !r.includes("Iron"),
+        r.includes("Payment Under Review") && !r.includes("Iron"),
         r,
       );
       // The server that is live before this version answers like this.

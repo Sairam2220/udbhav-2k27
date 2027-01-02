@@ -246,7 +246,11 @@ let k = (Date.now() + 5e7) % 1e8;
     "select status,subject from email_logs where team_id=$1 and email_type='payment_correction_requested'",
     [a1.id],
   );
-  ok("a correction request sends no email by itself", em.length === 0, em);
+  ok(
+    "a correction request sends one email",
+    em.length === 1 && em[0].status === "sent",
+    em,
+  );
   m = await M();
   ok(
     "correction is separate from pending and revenue",
@@ -301,15 +305,22 @@ let k = (Date.now() + 5e7) % 1e8;
   );
   r = await re(a1);
   ok(
-    "rejected Round 1 payment can be resubmitted",
-    r.s === 200 &&
+    "rejected Round 1 payment cannot be resubmitted",
+    r.s === 409 &&
       (
         await q("select registration_status s from teams where id=$1", [a1.id])
-      )[0].s === "pending_payment",
+      )[0].s === "rejected",
     r,
   );
-  r = await pay(a1.p.id, "approve", yes(200));
-  ok("then approved", r.j.registrationStatus === "confirmed", r);
+  r = await pay(a1.p.id, "approve", {
+    ...yes(200),
+    overrideReason: "Found it in the statement",
+  });
+  ok(
+    "an admin can still approve it",
+    r.j.registrationStatus === "confirmed",
+    r,
+  );
   r = await re(a1);
   ok("no resubmission after approval", r.s === 409, r);
   {
@@ -335,7 +346,12 @@ let k = (Date.now() + 5e7) % 1e8;
     "select email_type from email_logs where team_id=$1 order by created_at",
     [a1.id],
   );
-  ok("no automatic emails at all", em.length === 0, em);
+  ok(
+    "emails: correction, notice to the reviewer, verified; none for the rejection",
+    em.map((x) => x.email_type).join() ===
+      "payment_correction_requested,resubmission_notice,payment_approved",
+    em,
+  );
   // ---- database guards even for the service role
   const db = async (s) => {
     try {

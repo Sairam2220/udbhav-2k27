@@ -7,7 +7,7 @@ removes it again:
 sudo bash tests/run.sh
 ```
 
-It uses the real migrations (0001 to 0019), the real Edge Functions, the real
+It uses the real migrations (0001 to 0020), the real Edge Functions, the real
 certificate worker and a production build of the website. PostgreSQL, PostgREST,
 Gmail, Cloudflare Turnstile and Google Drive run or are imitated on this computer.
 
@@ -50,15 +50,18 @@ dependencies do not change. A run takes about five minutes.
 | `backend/migration-0015`      |     14 | Data kept although old teams clash, new clashes refused, undo                                                 |
 | `backend/privacy-policy`      |     24 | Anyone reads, only an admin publishes, versions kept, undo                                                    |
 | `backend/migration-0017`      |      9 | Round 2 ₹800 per member: old payments kept, exact amount, undo                                                |
+| `backend/migration-0020`      |     18 | Team IDs from 1000, never twice, also at the same moment; corrections; undo                                   |
+| `backend/corrections`         |     41 | Payment emails, private correction link, status, resubmission, failures                                       |
 | `backend/unique-registration` |     32 | One team per student and per name, also at the same moment                                                    |
 | `browser/*` (first seven)     |    295 | Public pages, registration, dashboards, desktop and phone                                                     |
 | `browser/security-fixes`      |     18 | Recovery, Round 2 page, UTR field, CAPTCHA off                                                                |
 | `browser/gallery`             |     18 | The "Our Moments" row, group photograph and lightbox                                                          |
 | `browser/captcha`             |      9 | CAPTCHA on, with a stand-in for Cloudflare                                                                    |
 | `browser/ppt-submission`      |     50 | Status search, PPT page, admin section                                                                        |
-| `browser/payment-step`        |     15 | QR code with the amount, WhatsApp groups, screen after submitting                                             |
+| `browser/payment-step`        |     18 | QR code, WhatsApp groups, Team ID card, screen after submitting                                               |
 | `backend/whatsapp-links`      |     21 | Only an admin saves the links, only invite links, undo                                                        |
 | `browser/round2-qr`           |      9 | Round 2 QR code: own account, exact fee, same amount on the server                                            |
+| `browser/corrections`         |     19 | Correction from decision to second check; no Round 2 on public pages                                          |
 | `browser/whatsapp-links`      |      9 | Editor in the Admin Panel, each button opens its own group                                                    |
 | `browser/terminology`         |      6 | Team Captain and Avengers on all pages, in emails and reports                                                 |
 | `browser/privacy-policy`      |     15 | Public page, editor in the Admin Panel                                                                        |
@@ -68,7 +71,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/downloads`           |      3 | Sample PPT and task files                                                                                     |
 
 The first seven browser suites are task-board 32, home-buttons 20, public-site
-55, tshirts 24, registration-admin 59, verifier 39 and mobile 60.
+55, tshirts 24, registration-admin 59, verifier 40 and mobile 60.
 
 A suite counts as failed when one check fails or when fewer checks ran than
 expected. Update the number in `run.sh` when you add a check. Logs and

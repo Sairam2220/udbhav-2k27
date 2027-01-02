@@ -10,7 +10,7 @@ const pillClass =
 /**
  * The two WhatsApp groups. An admin saves their links in the Admin Panel, and a
  * change shows without a new build of the website. With `paymentNotice`, a note
- * between the groups and their buttons says when a join request is accepted.
+ * above the two groups says when a join request is accepted.
  */
 export function WhatsAppGroups({
   paymentNotice = false,
@@ -42,9 +42,20 @@ export function WhatsAppGroups({
 
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-testid="whatsapp-groups">
+      {paymentNotice ? (
+        <p
+          data-testid="whatsapp-notice"
+          className="rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-5 py-4 text-base leading-relaxed text-sage-bright sm:col-span-2"
+        >
+          After your payment is successfully verified by the organisers, your
+          request to join the respective WhatsApp group will be accepted. Please
+          wait until your payment verification is complete.
+        </p>
+      ) : null}
       {WHATSAPP_GROUPS.map(({ id, title, audience }) => (
         <section
           key={id}
+          data-group={id}
           aria-label={`${title} — ${audience}`}
           className="flex flex-col rounded-2xl border border-emerald-400/25 bg-[linear-gradient(150deg,rgba(6,32,22,0.85)_0%,rgba(2,12,8,0.9)_100%)] p-5"
         >
@@ -64,34 +75,9 @@ export function WhatsAppGroups({
               </p>
             </div>
           </div>
-          {paymentNotice ? null : (
-            <div className="mt-auto pt-4">{join(id, title)}</div>
-          )}
+          <div className="mt-auto pt-4">{join(id, title)}</div>
         </section>
       ))}
-      {paymentNotice ? (
-        <>
-          <p
-            data-testid="whatsapp-notice"
-            className="rounded-2xl border border-emerald-400/40 bg-emerald-500/10 px-5 py-4 text-base leading-relaxed text-sage-bright sm:col-span-2"
-          >
-            After your payment is successfully verified by the organisers, your
-            request to join the respective WhatsApp group will be accepted.
-            Please wait until your payment verification is complete.
-          </p>
-          {WHATSAPP_GROUPS.map(({ id, title }) => (
-            <div key={id} data-group={id}>
-              <p
-                className="mb-2 text-center text-sm font-semibold text-white"
-                aria-hidden="true"
-              >
-                {title}
-              </p>
-              {join(id, title)}
-            </div>
-          ))}
-        </>
-      ) : null}
     </div>
   );
 }
