@@ -5,6 +5,13 @@ import { ROUTES } from "@/constants/routes";
 import { findDomain, findProblemStatement } from "@/data/heroDomains";
 
 const SITE = "UDBHAV 2K27";
+/** The one address search engines should list, wherever the site is opened. */
+const ORIGIN = "https://srkrcsi.online";
+const NOT_FOUND = `Page not found | ${SITE}`;
+
+/** The path without slashes at its end. */
+const cleanPath = (pathname: string) => pathname.replace(/(.)\/+$/, "$1");
+
 const DEFAULT = {
   title: `${SITE} | National Level Hackathon | SRKR CSI Club`,
   description: siteConfig.description,
@@ -15,7 +22,7 @@ function metaFor(pathname: string): { title: string; description: string } {
     title: `${name} | ${SITE}`,
     description,
   });
-  switch (pathname.replace(/(.)\/$/, "$1")) {
+  switch (cleanPath(pathname)) {
     case ROUTES.HOME:
       return DEFAULT;
     case ROUTES.DOMAINS:
@@ -83,10 +90,22 @@ function metaFor(pathname: string): { title: string; description: string } {
   if (ps) return page(ps.title, `${ps.id}: ${ps.title}`);
   const domain = findDomain(id);
   if (domain) return page(domain.name, domain.description);
-  return page("Page not found");
+  return { title: NOT_FOUND, description: DEFAULT.description };
 }
 
-/** Keeps the document title and description in step with the route. */
+/** One canonical link in the head; none for a page that does not exist. */
+function setCanonical(url: string | null) {
+  let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!url) return link?.remove();
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "canonical";
+    document.head.append(link);
+  }
+  link.href = url;
+}
+
+/** Keeps the title, description and canonical URL in step with the route. */
 export function usePageMeta() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -99,5 +118,6 @@ export function usePageMeta() {
     ]) {
       document.querySelector(selector!)?.setAttribute("content", value!);
     }
+    setCanonical(title === NOT_FOUND ? null : ORIGIN + cleanPath(pathname));
   }, [pathname]);
 }
