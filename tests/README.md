@@ -56,7 +56,7 @@ dependencies do not change. A run takes about five minutes.
 | `browser/gallery`             |     18 | The "Our Moments" row, group photograph and lightbox                                                          |
 | `browser/captcha`             |      9 | CAPTCHA on, with a stand-in for Cloudflare                                                                    |
 | `browser/ppt-submission`      |     50 | Status search, PPT page, admin section                                                                        |
-| `browser/payment-step`        |     14 | QR code with the amount, WhatsApp groups, screen after submitting                                             |
+| `browser/payment-step`        |     15 | QR code with the amount, WhatsApp groups, screen after submitting                                             |
 | `backend/whatsapp-links`      |     21 | Only an admin saves the links, only invite links, undo                                                        |
 | `browser/round2-qr`           |      9 | Round 2 QR code: own account, exact fee, same amount on the server                                            |
 | `browser/whatsapp-links`      |      9 | Editor in the Admin Panel, each button opens its own group                                                    |

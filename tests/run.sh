@@ -110,7 +110,7 @@ suite browser/registration-admin 59 & A+=($!)
 wait "${A[@]}"; A=()
 # mobile signs in with the account made by verifier, which also decides payments.
 (suite browser/verifier 39; suite browser/mobile 60 & suite browser/ppt-submission 50; wait) & A+=($!)
-(suite browser/payment-step 14; suite browser/round2-qr 12; suite browser/whatsapp-links 9; suite browser/terminology 6; suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
+(suite browser/payment-step 15; suite browser/round2-qr 12; suite browser/whatsapp-links 9; suite browser/terminology 6; suite browser/privacy-policy 15; suite browser/site-quality 23; suite browser/auth-session 8; suite browser/unique-registration 10; suite browser/security-fixes 18; suite browser/captcha 9; suite browser/gallery 18) & A+=($!)
 wait "${A[@]}"
 UNIT=$("$DENO" test --allow-env --allow-read --node-modules-dir=none --no-check "$ROOT/supabase/functions/_shared/" 2>&1); echo "$UNIT" > unit.log
 if echo "$UNIT" | grep -q '| 0 failed'; then echo "ok      unit tests  $(echo "$UNIT" | grep -oE '[0-9]+ passed')"; else echo "FAILED  unit tests"; fi | tee -a results

@@ -92,8 +92,16 @@ const drawing = (amount, teamId) => {
       path: process.env.WORK + `/shots/pay-${width}.png`,
       fullPage: true,
     });
+    if (size === 5)
+      await p
+        .getByTestId("whatsapp-groups")
+        .screenshot({ path: process.env.WORK + "/shots/note-laptop.png" });
     if (size !== 4) continue;
-    const text = await p.locator("main").innerText();
+    // The WhatsApp note is checked below; it may speak of the organisers.
+    const text = (await p.locator("main").innerText()).replace(
+      await p.getByTestId("whatsapp-notice").innerText(),
+      "",
+    );
     ok(
       "fees shown, removed texts and account details are not",
       /Round 2: ₹800 per Avenger/.test(first) &&
@@ -102,18 +110,33 @@ const drawing = (amount, teamId) => {
         !/test-only@|Test Only/.test(text),
       text.match(GONE),
     );
-    const groups = p.getByTestId("whatsapp-groups").locator("section");
+    const box4 = p.getByTestId("whatsapp-groups");
+    const groups = box4.locator("section");
+    const notice = p.getByTestId("whatsapp-notice");
     ok(
       "two WhatsApp groups: a set link opens it, a missing one says so",
       (await groups.count()) === 2 &&
-        (await groups.nth(0).locator("a").getAttribute("href")) ===
-          "https://chat.whatsapp.com/TESTLEADERS" &&
+        (await box4
+          .locator('[data-group="captains"] a')
+          .getAttribute("href")) === "https://chat.whatsapp.com/TESTLEADERS" &&
         /For Team Captains/.test(await groups.nth(0).innerText()) &&
-        (await groups.nth(1).locator("a").count()) === 0 &&
-        /For all Avengers\s+Link coming soon/.test(
-          await groups.nth(1).innerText(),
+        /For all Avengers/.test(await groups.nth(1).innerText()) &&
+        (await box4.locator('[data-group="avengers"] a').count()) === 0 &&
+        /Link coming soon/.test(
+          await box4.locator('[data-group="avengers"]').innerText(),
         ),
     );
+    const at = async (l) => (await l.boundingBox()).y;
+    ok(
+      "the payment note stands below both groups and above the buttons",
+      (await notice.innerText()) ===
+        "After your payment is successfully verified by the organisers, your request to join the respective WhatsApp group will be accepted. Please wait until your payment verification is complete." &&
+        (await at(groups.nth(1))) < (await at(notice)) &&
+        (await at(notice)) <
+          (await at(box4.locator('[data-group="captains"]'))),
+    );
+    await notice.scrollIntoViewIfNeeded();
+    await box4.screenshot({ path: process.env.WORK + "/shots/note-phone.png" });
 
     // ---- submit: first a failure, then it is saved
     await p.fill("#transactionId", "60120" + k);
@@ -141,12 +164,14 @@ const drawing = (amount, teamId) => {
       .waitFor();
     const done = await p.locator("main").innerText();
     ok(
-      "saved: pending, not approved or confirmed",
+      "saved: pending, not confirmed, no WhatsApp note",
       /payment verification is pending/.test(done) &&
         !/Payment Approved|Registration Confirmed|payment is approved/i.test(
           done,
         ) &&
-        !GONE.test(done),
+        !GONE.test(done) &&
+        !/request to join/.test(done) &&
+        (await p.getByTestId("whatsapp-groups").count()) === 1,
       done.slice(0, 500),
     );
     ok(

@@ -1757,7 +1757,7 @@ function StepPayment({
         onFile={onFile}
       />
 
-      <WhatsAppGroups />
+      <WhatsAppGroups paymentNotice />
     </div>
   );
 }
