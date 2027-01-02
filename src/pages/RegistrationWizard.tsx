@@ -92,7 +92,7 @@ import {
 
 const STEPS = [
   { id: 1, label: "Team Details" },
-  { id: 2, label: "Team Leader" },
+  { id: 2, label: "Team Captain" },
   { id: 3, label: "Avengers" },
   { id: 4, label: "Domain & Problem" },
   { id: 5, label: "Payment" },
@@ -1466,8 +1466,8 @@ function StepLeader({
   return (
     <div className="space-y-5">
       <StepHeading
-        title="Team Leader Details"
-        subtitle="The team leader is the primary contact for UDBHAV 2K27."
+        title="Team Captain Details"
+        subtitle="The Team Captain is the primary contact for UDBHAV 2K27."
       />
       <MemberFormSection
         member={state.members[0]!}
@@ -1578,7 +1578,7 @@ function StepDomain({
                   </span>
                   <span className="block text-xs text-sage-muted">
                     {locked
-                      ? "For teams with a 1st Year leader"
+                      ? "For teams with a 1st Year Team Captain"
                       : `${d.problemStatements.length} problem statements`}
                   </span>
                 </span>
@@ -1930,7 +1930,7 @@ function StepReview({
               >
                 Submit your payment details again
               </a>{" "}
-              with your Team ID and leader email.
+              with your Team ID and Team Captain email.
             </p>
           ) : (
             <div className="mt-3">

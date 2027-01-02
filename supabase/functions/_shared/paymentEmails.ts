@@ -186,7 +186,7 @@ export async function sendPaymentEmail(
     return {
       ok: false,
       status: 422,
-      message: "The team leader's email address is not valid.",
+      message: "The Team Captain's email address is not valid.",
     };
   if (state.status === "sent" && !expected.resend)
     return {

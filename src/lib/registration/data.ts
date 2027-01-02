@@ -134,7 +134,7 @@ export function memberHeading(
 ): string {
   const base = MEMBER_LABELS[memberNumber - 1] ?? `AVENGER-${memberNumber}`;
   if (memberNumber === 1 && leaderName && leaderName.trim() !== "") {
-    // Format: AVENGER-1 (Team Leader Name) — with the leader's actual name.
+    // Format: AVENGER-1 (Team Captain Name) — with the captain's actual name.
     return `${base} (${leaderName.trim()})`;
   }
   return base;
@@ -167,28 +167,28 @@ export function getPaymentQrSrc(): string | null {
   return raw && raw.trim() !== "" ? raw : null;
 }
 
-/** The two WhatsApp groups. `url` is null until the organisers set the link. */
-export function getWhatsAppGroups() {
+export const WHATSAPP_GROUPS = [
+  {
+    id: "captains",
+    title: "Avengers Command Center",
+    audience: "For Team Captains",
+  },
+  { id: "avengers", title: "Avengers Assemble", audience: "For all Avengers" },
+] as const;
+export type WhatsAppUrls = Record<"captains" | "avengers", string | null>;
+
+/** The links of the build settings, used until an admin saves them. */
+export function defaultWhatsAppUrls(): WhatsAppUrls {
   const link = (raw: string | undefined) =>
-    raw?.trim().startsWith("https://") ? raw.trim() : null;
-  return [
-    {
-      id: "leaders",
-      title: "Avengers Command Center",
-      audience: "Team Leaders",
-      url: link(
-        import.meta.env.VITE_WHATSAPP_LEADERS_URL as string | undefined,
-      ),
-    },
-    {
-      id: "members",
-      title: "Avengers Assemble",
-      audience: "Team Members",
-      url: link(
-        import.meta.env.VITE_WHATSAPP_MEMBERS_URL as string | undefined,
-      ),
-    },
-  ];
+    raw?.trim().startsWith("https://chat.whatsapp.com/") ? raw.trim() : null;
+  return {
+    captains: link(
+      import.meta.env.VITE_WHATSAPP_LEADERS_URL as string | undefined,
+    ),
+    avengers: link(
+      import.meta.env.VITE_WHATSAPP_MEMBERS_URL as string | undefined,
+    ),
+  };
 }
 
 /** Configurable payment instructions shown on the Payment step. */

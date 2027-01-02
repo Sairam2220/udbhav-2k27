@@ -44,6 +44,7 @@
 
 import { DOMAIN_IDS } from "../_shared/problemStatements.ts";
 import { publishPrivacyPolicy } from "../_shared/privacyPolicy.ts";
+import { saveWhatsAppLinks } from "../_shared/whatsappLinks.ts";
 import {
   authFailure,
   errorResponse,
@@ -269,6 +270,9 @@ async function handle(req: Request): Promise<Response> {
 
       case "home_button_visibility":
         return await setHomeButton(admin, actor, body.button, body.visible);
+
+      case "whatsapp_links_save":
+        return await saveWhatsAppLinks(admin, actor, body);
 
       case "privacy_policy_publish":
         return await publishPrivacyPolicy(admin, actor, body);

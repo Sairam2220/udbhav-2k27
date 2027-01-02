@@ -135,7 +135,7 @@ function Review({
               <li key={m.member_number}>
                 <span className="font-medium text-white">
                   {m.member_number}. {m.full_name}
-                  {m.member_number === 1 ? " (leader)" : ""}
+                  {m.member_number === 1 ? " (Team Captain)" : ""}
                 </span>
                 <span className="block text-slate-400">
                   {m.year_of_study}, {m.branch},{" "}
@@ -209,7 +209,7 @@ function Review({
         </section>
 
         <section>
-          <Heading>Team leader</Heading>
+          <Heading>Team Captain</Heading>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <Item label="Name">{team.leader?.full_name ?? "—"}</Item>
             <Item label="Phone">{team.leader?.phone ?? "—"}</Item>

@@ -263,7 +263,7 @@ export function validateRegistration(input: unknown): ValidationResult {
         errors.push(
           isFirstYearLeader
             ? `AVENGER-${i}: 1st Year team requires every Avenger to be in 1st Year.`
-            : `AVENGER-${i}: Avengers must be in 2nd, 3rd or 4th Year (team leader is in ${leaderYearOfStudy}).`,
+            : `AVENGER-${i}: Avengers must be in 2nd, 3rd or 4th Year (the Team Captain is in ${leaderYearOfStudy}).`,
         );
       }
       if (!(BRANCH_OPTIONS as readonly string[]).includes(branch)) {
@@ -336,7 +336,7 @@ export function validateRegistration(input: unknown): ValidationResult {
       return !Number.isInteger(n) || n < 1 || n > teamSize;
     });
     if (extras.length > 0) {
-      errors.push("members: contains Avengers beyond the selected team size.");
+      errors.push("There are more Avengers than the selected team size.");
     }
   }
 

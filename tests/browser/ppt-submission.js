@@ -270,12 +270,12 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
     await m.fill("#ppt-team-id", waiting);
     await m.getByRole("button", { name: "Continue" }).click();
     const asked = await m
-      .getByText("Enter the team leader's email.")
+      .getByText("Enter the Team Captain's email.")
       .isVisible();
     await m.fill("#ppt-email", leader[paid]);
     await m.getByRole("button", { name: "Continue" }).click();
     await m
-      .getByText("This Team ID and team leader email do not match.")
+      .getByText("This Team ID and Team Captain email do not match.")
       .waitFor();
     ok(
       "email is required and must be this team's leader's",

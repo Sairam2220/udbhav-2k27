@@ -69,7 +69,7 @@ const status = (teamId) =>
 const check = (teamId, email = LEADER[teamId] ?? "nobody@example.com") =>
   fn("submit-ppt", { action: "check", teamId, email });
 const NO_MATCH =
-  "This Team ID and team leader email do not match. Please check both and try again.";
+  "This Team ID and Team Captain email do not match. Please check both and try again.";
 (async () => {
   const A = await login("admin@test.local"),
     L = await login("lead@test.local");

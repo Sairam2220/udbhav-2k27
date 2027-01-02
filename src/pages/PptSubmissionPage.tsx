@@ -48,7 +48,7 @@ export function PptSubmissionPage() {
     const wrongId = isTeamId(teamId) ? null : TEAM_ID_ERROR;
     const wrongEmail = /^\S+@\S+\.\S+$/.test(email.trim())
       ? null
-      : "Enter the team leader's email.";
+      : "Enter the Team Captain's email.";
     setFieldError(wrongId);
     setEmailError(wrongEmail);
     if (wrongId || wrongEmail) return;
@@ -180,7 +180,7 @@ export function PptSubmissionPage() {
                 />
                 <TextField
                   id="ppt-email"
-                  label="Team leader's email"
+                  label="Team Captain's email"
                   type="email"
                   value={email}
                   onChange={setEmail}

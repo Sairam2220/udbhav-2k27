@@ -16,7 +16,7 @@ export const DEFAULT_POLICY_DATE = "2027-01-01T00:00:00+05:30";
 export const DEFAULT_POLICY: readonly PolicySection[] = [
   {
     title: "What we collect and why",
-    body: `We collect your team and member details, the team leader’s mobile numbers, your payment details with a screenshot, and your PPT. We use them only to run UDBHAV 2K27: registration, payment checks, evaluation, contact and certificates.`,
+    body: `We collect your team and Avenger details, the Team Captain’s mobile numbers, your payment details with a screenshot, and your PPT. We use them only to run UDBHAV 2K27: registration, payment checks, evaluation, contact and certificates.`,
   },
   {
     title: "Corrections and deletion",

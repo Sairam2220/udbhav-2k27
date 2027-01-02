@@ -270,9 +270,9 @@ export async function buildReport(
   const teamColumns = [
     "Team ID",
     "Team Name",
-    "Team Leader",
-    "Leader Email",
-    "Leader Phone",
+    "Team Captain",
+    "Captain Email",
+    "Captain Phone",
     "Domain",
     "PS ID",
     "Avengers",

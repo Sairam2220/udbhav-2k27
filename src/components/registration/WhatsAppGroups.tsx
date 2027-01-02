@@ -1,11 +1,21 @@
 import { MessageCircle } from "lucide-react";
-import { getWhatsAppGroups } from "@/lib/registration/data";
+import { useAutoRefresh } from "@/hooks/useAutoRefresh";
+import { useLoad } from "@/hooks/useLoad";
+import { publicContentApi } from "@/lib/adminApi";
+import { WHATSAPP_GROUPS, defaultWhatsAppUrls } from "@/lib/registration/data";
 
-/** The two WhatsApp groups: one for team leaders, one for team members. */
+/**
+ * The two WhatsApp groups. An admin saves their links in the Admin Panel, and a
+ * change shows without a new build of the website.
+ */
 export function WhatsAppGroups() {
+  const { data, loading, reload } = useLoad(publicContentApi.whatsappLinks);
+  useAutoRefresh(() => void reload(), 60_000);
+  const urls = data?.savedAt ? data : defaultWhatsAppUrls();
+  const waiting = loading && !data;
   return (
     <div className="grid gap-4 sm:grid-cols-2" data-testid="whatsapp-groups">
-      {getWhatsAppGroups().map(({ id, title, audience, url }) => (
+      {WHATSAPP_GROUPS.map(({ id, title, audience }) => (
         <section
           key={id}
           aria-label={`${title} — ${audience}`}
@@ -28,9 +38,13 @@ export function WhatsAppGroups() {
             </div>
           </div>
           <div className="mt-auto pt-4">
-            {url ? (
+            {waiting ? (
+              <p className="rounded-full border border-emerald-400/20 bg-emerald-950/30 px-5 py-3 text-center text-sm text-sage-muted">
+                Loading…
+              </p>
+            ) : urls[id] ? (
               <a
-                href={url}
+                href={urls[id]}
                 target="_blank"
                 rel="noreferrer noopener"
                 className="cta-energy relative flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400 px-5 py-3 text-sm font-bold text-emerald-950 transition-all duration-200 active:scale-[0.98]"

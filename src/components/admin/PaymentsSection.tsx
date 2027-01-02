@@ -108,8 +108,8 @@ export function PaymentsSection({
         [
           "Team ID",
           "Team Name",
-          "Team Leader",
-          "Leader Email",
+          "Team Captain",
+          "Captain Email",
           "Round",
           "Avengers",
           "Expected Amount (INR)",
@@ -189,7 +189,7 @@ export function PaymentsSection({
               id="pay-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Team ID, name, leader, email or transaction ID"
+              placeholder="Team ID, name, Team Captain, email or transaction ID"
               className={adminInputClass}
             />
           </div>
@@ -249,7 +249,7 @@ export function PaymentsSection({
               <thead className="text-xs text-slate-400">
                 <tr>
                   <th className="px-3 py-2 font-medium">Team</th>
-                  <th className="px-3 py-2 font-medium">Leader</th>
+                  <th className="px-3 py-2 font-medium">Team Captain</th>
                   <th className="px-3 py-2 font-medium">Expected</th>
                   <th className="px-3 py-2 font-medium">Submitted</th>
                   <th className="px-3 py-2 font-medium">Evidence</th>

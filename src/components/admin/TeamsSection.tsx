@@ -123,7 +123,7 @@ export function TeamsSection({
       [
         "Team ID",
         "Team Name",
-        "Team Leader",
+        "Team Captain",
         "Avengers",
         "Team Size",
         "Domain",

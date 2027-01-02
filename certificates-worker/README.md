@@ -172,7 +172,7 @@ python test_http_worker.py          # HTTP auth + /generate
 
 - The certificate ID (`UDB27-CERT-1001`, …) is allocated by the database
   sequence `public.certificate_id_seq` — unique and never reused.
-- Each participant (team member) has exactly one certificate row
+- Each participant (Avenger) has exactly one certificate row
   (`certificates.member_id` is UNIQUE), so duplicate certificates are prevented.
 - A certificate is marked `sent` only after Gmail SMTP accepts the message; a
   failed send is stored as `failed` with the error and can be retried.

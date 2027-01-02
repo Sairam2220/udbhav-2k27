@@ -1,5 +1,6 @@
 import { FunctionsFetchError, isAuthApiError } from "@supabase/supabase-js";
 import type { PolicySection } from "@/data/privacyPolicy";
+import type { WhatsAppUrls } from "@/lib/registration/data";
 import { buildXlsx } from "@/lib/xlsx";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
 import type { TaskPriority, TeamTaskStatus } from "@/lib/taskBoard";
@@ -834,6 +835,12 @@ export const paymentApi = {
 export const adminApi = {
   ...evaluationApi("admin-api"),
   ...teamTaskApi("admin-api"),
+  /** An empty text takes the link off the website. */
+  saveWhatsAppLinks: (links: Record<"captains" | "avengers", string>) =>
+    invoke<WhatsAppLinks>("admin-api", {
+      action: "whatsapp_links_save",
+      ...links,
+    }),
   homeButtonVisibility: (button: keyof HomeButtons, visible: boolean) =>
     invoke<HomeButtons>("admin-api", {
       action: "home_button_visibility",
@@ -1324,7 +1331,12 @@ export interface PublishedPolicy {
   updatedAt: string | null;
 }
 
+/** `savedAt` is null until an admin saves the links for the first time. */
+export type WhatsAppLinks = WhatsAppUrls & { savedAt: string | null };
+
 export const publicContentApi = {
+  whatsappLinks: () =>
+    invoke<WhatsAppLinks>("public-content", { action: "whatsapp_links" }),
   privacyPolicy: () =>
     invoke<PublishedPolicy>("public-content", { action: "privacy_policy" }),
   homeButtons: () =>

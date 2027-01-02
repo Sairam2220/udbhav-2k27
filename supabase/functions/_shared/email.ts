@@ -422,7 +422,7 @@ function feeText(
 ): string {
   if (amount == null) return "—";
   const fee = round === 2 ? ROUND_2_FEE_PER_MEMBER : FEE_PER_MEMBER;
-  return `₹${amount} (₹${fee} × ${teamSize} members)`;
+  return `₹${amount} (₹${fee} × ${teamSize} Avengers)`;
 }
 
 function layout(title: string, bodyHtml: string): string {
@@ -495,7 +495,7 @@ export function registrationConfirmationEmail(data: RegistrationEmailData): {
       <p style="margin:0 0 12px 0;">Thank you for registering for <strong>${escapeHtml(BRAND.eventName)}</strong> at ${escapeHtml(BRAND.college)}, organised by ${escapeHtml(BRAND.club)}. Your team registration has been <strong>saved successfully</strong> and is now awaiting payment verification.</p>
     </td></tr>
     ${detailsTable([
-      ["Team Leader", data.leaderName],
+      ["Team Captain", data.leaderName],
       ["Team Name", data.teamName],
       ["Team ID", data.teamCode],
       ["Team Size", String(data.teamSize)],
@@ -509,7 +509,7 @@ export function registrationConfirmationEmail(data: RegistrationEmailData): {
       <p style="margin:0 0 8px 0;">1. Our organisers will verify your payment screenshot and details.</p>
       <p style="margin:0 0 8px 0;">2. Once approved, your registration is <strong>confirmed</strong> and you will receive another email.</p>
       <p style="margin:0 0 8px 0;">3. Keep your <strong>Team ID (${escapeHtml(data.teamCode)})</strong> safe — you will need it for status lookups and event updates.</p>
-      <p style="margin:0 0 8px 0;">4. Teams shortlisted for Round 2 pay <strong>₹${ROUND_2_FEE_PER_MEMBER} per member</strong>.</p>
+      <p style="margin:0 0 8px 0;">4. Teams shortlisted for Round 2 pay <strong>₹${ROUND_2_FEE_PER_MEMBER} per Avenger</strong>.</p>
     </td></tr>`,
   );
   const text = [
@@ -518,7 +518,7 @@ export function registrationConfirmationEmail(data: RegistrationEmailData): {
     `Thank you for registering for ${BRAND.eventName} at ${BRAND.college}.`,
     "Your team registration has been saved and is awaiting payment verification.",
     "",
-    `Team Leader: ${data.leaderName}`,
+    `Team Captain: ${data.leaderName}`,
     `Team Name: ${data.teamName}`,
     `Team ID: ${data.teamCode}`,
     `Team Size: ${data.teamSize}`,
@@ -531,7 +531,7 @@ export function registrationConfirmationEmail(data: RegistrationEmailData): {
     "1. Our organisers will verify your payment screenshot and details.",
     "2. Once approved, your registration is confirmed and you will receive another email.",
     `3. Keep your Team ID (${data.teamCode}) safe for status lookups and event updates.`,
-    `4. Teams shortlisted for Round 2 pay ₹${ROUND_2_FEE_PER_MEMBER} per member.`,
+    `4. Teams shortlisted for Round 2 pay ₹${ROUND_2_FEE_PER_MEMBER} per Avenger.`,
     "",
     `Warm regards,`,
     `${BRAND.club}`,
@@ -563,7 +563,7 @@ export function paymentApprovedEmail(data: PaymentEmailData): {
   const next =
     data.round === 2
       ? "The organisers will share the Round 2 schedule and instructions with your team."
-      : `The organisers will share the Round 1 PPT instructions with your team. Teams shortlisted after Round 1 pay ₹${ROUND_2_FEE_PER_MEMBER} per member for Round 2.`;
+      : `The organisers will share the Round 1 PPT instructions with your team. Teams shortlisted after Round 1 pay ₹${ROUND_2_FEE_PER_MEMBER} per Avenger for Round 2.`;
   const subject =
     data.round === 2
       ? `Round 2 payment verified — ${data.teamCode} · ${BRAND.eventName}`

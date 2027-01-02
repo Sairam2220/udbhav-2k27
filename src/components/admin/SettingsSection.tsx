@@ -5,6 +5,7 @@ import { HomepageFeatureSection } from "@/components/admin/HomepageFeatureSectio
 import { PrivacyPolicySection } from "@/components/admin/PrivacyPolicySection";
 import { SamplePptSection } from "@/components/admin/SamplePptSection";
 import { TaskManagementSection } from "@/components/admin/TaskManagementSection";
+import { WhatsAppLinksSection } from "@/components/admin/WhatsAppLinksSection";
 import { LEAD_ROLE, VERIFIER_ROLE } from "@/lib/adminLabels";
 import {
   FEE_PER_MEMBER,
@@ -20,6 +21,7 @@ const TABS = [
   ["ppt", "Sample PPT"],
   ["tasks", "Tasks"],
   ["homepage", "Homepage feature"],
+  ["whatsapp", "WhatsApp groups"],
   ["privacy", "Privacy Policy"],
 ] as const;
 export type SettingsTab = (typeof TABS)[number][0];
@@ -59,6 +61,7 @@ export function SettingsSection({
       {tab === "ppt" ? <SamplePptSection /> : null}
       {tab === "tasks" ? <TaskManagementSection /> : null}
       {tab === "homepage" ? <HomepageFeatureSection /> : null}
+      {tab === "whatsapp" ? <WhatsAppLinksSection /> : null}
       {tab === "privacy" ? <PrivacyPolicySection /> : null}
     </div>
   );
@@ -76,7 +79,7 @@ const PERMISSIONS: [
     "Teams in assigned domains",
     "Only with their payment",
   ],
-  ["Contact details", "Yes", "No", "Team leader only"],
+  ["Contact details", "Yes", "No", "Team Captain only"],
   ["Verify, reject or request a correction", "Yes", "No", "Yes"],
   ["Change or reopen a decision", "Yes, with a reason", "No", "No"],
   ["Preview and send payment emails", "Yes", "No", "Yes"],
@@ -97,6 +100,7 @@ const PERMISSIONS: [
   ["Reports and exports", "Yes", "No", "No"],
   ["Accounts and domain access", "Yes", "No", "No"],
   ["Certificates, settings and Privacy Policy", "Yes", "No", "No"],
+  ["WhatsApp group links", "Yes", "No", "No"],
 ];
 
 function EventRules() {

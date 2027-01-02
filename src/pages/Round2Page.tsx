@@ -65,7 +65,7 @@ export function Round2Page() {
       if (!isValidTransactionId(paidUtr))
         e.paidUtr = "Enter the UTR of your payment.";
     } else if (!teamId.trim()) e.teamId = "Enter your Team ID.";
-    if (!isValidEmail(email)) e.email = "Enter the team leader's email.";
+    if (!isValidEmail(email)) e.email = "Enter the Team Captain's email.";
     setErrors(e);
     setFailure(null);
     if (Object.keys(e).length > 0) return;
@@ -172,7 +172,7 @@ export function Round2Page() {
             )}
             <TextField
               id="round2-email"
-              label="Team Leader Email"
+              label="Team Captain Email"
               type="email"
               value={email}
               onChange={setEmail}

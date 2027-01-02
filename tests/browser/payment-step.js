@@ -107,9 +107,11 @@ const drawing = (amount, teamId) => {
       (await groups.count()) === 2 &&
         (await groups.nth(0).locator("a").getAttribute("href")) ===
           "https://chat.whatsapp.com/TESTLEADERS" &&
-        /Team Leaders/.test(await groups.nth(0).innerText()) &&
+        /For Team Captains/.test(await groups.nth(0).innerText()) &&
         (await groups.nth(1).locator("a").count()) === 0 &&
-        /Team Members\s+Link coming soon/.test(await groups.nth(1).innerText()),
+        /For all Avengers\s+Link coming soon/.test(
+          await groups.nth(1).innerText(),
+        ),
     );
 
     // ---- submit: first a failure, then it is saved
