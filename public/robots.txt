@@ -3,3 +3,5 @@ Disallow: /admin
 Disallow: /verifier
 Disallow: /task_adder
 Allow: /
+
+Sitemap: https://srkrcsi.online/sitemap.xml
